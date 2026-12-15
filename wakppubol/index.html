@@ -466,29 +466,31 @@
   const themeProperties = ['--theme', '--flavor-tint', '--core-light', '--core-middle', '--core-deep', '--core-glow'];
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const between = (min, max) => min + Math.random() * (max - min);
-  const shellHoldSeconds = 1.55;
+  const challengeHoldSeconds = 2.30;
+  const freeHoldSeconds = 1.55;
+  const nextBallDelay = 850;
   const sightThreshold = .72;
   const locations = {
     lecture: {
       actor: '교수님', start: '수업 시작', goal: 5,
-      sightSeconds: 2.35, escalation: .24,
+      sightSeconds: 3.10, escalation: .24,
       success: '종이 울렸다!'
     },
     barracks: {
       actor: '교관', start: '훈련 시작', goal: 6,
-      sightSeconds: 2.11, escalation: .20,
+      sightSeconds: 2.86, escalation: .20,
       success: '훈련 끝!'
     },
     office: {
       actor: '사장님', start: '회사 도전 시작', goal: 5,
       setup: '사장님 바로 뒤에서 몰래 깨기',
-      sightSeconds: 2.26, escalation: .25,
+      sightSeconds: 3.01, escalation: .25,
       success: '사장님 바로 뒤에서 성공!'
     },
     cafe: {
       actor: '전남친', start: '카페 도전 시작', goal: 5,
       setup: '카페에서 전남친 뒤에 앉아 몰래 깨기',
-      sightSeconds: 2.18, escalation: .24,
+      sightSeconds: 2.93, escalation: .24,
       success: '눈 마주치지 않고 성공!'
     }
   };
@@ -517,6 +519,7 @@
   let locationID = 'lecture';
   let phase = 'ready';
   let suspicion = 0;
+  let nextBallTimer = 0;
   let sightValue = -1;
   let activeScene = '';
 
@@ -702,7 +705,7 @@
   function updateInstructions() {
     const place = locations[locationID];
     let title = '';
-    let hint = shellBroken ? '속살 누르기' : '왁뿌볼 꾹 누르기';
+    let hint = shellBroken ? '곧 다음 왁뿌볼이 나와요' : '왁뿌볼 꾹 누르기';
     if (phase === 'ready') {
       title = place.setup || place.actor + ' 몰래 왁뿌볼 깨기';
       hint = '누르면 시선이 차고, 떼면 내려가요';
@@ -871,6 +874,7 @@
       playSound('won');
     } else if (phase !== 'free') {
       changePhase('writing');
+      nextBallTimer = setTimeout(showNextBall, nextBallDelay);
     }
     if (input) {
       lastDragX = targetX;
@@ -889,7 +893,8 @@
     jellyPulse = Math.max(0, jellyPulse - dt);
     const pressing = Boolean(input) || jellyPulse > 0;
     if (pressing) {
-      pressure = shellBroken ? Math.max(.42, pressure - dt * 3.2) : Math.min(1, pressure + pressureTime / shellHoldSeconds);
+      const holdSeconds = phase === 'free' ? freeHoldSeconds : challengeHoldSeconds;
+      pressure = shellBroken ? Math.max(.42, pressure - dt * 3.2) : Math.min(1, pressure + pressureTime / holdSeconds);
     } else {
       const decay = shellBroken ? 1.9 : (phase === 'free' ? .53 : .14);
       pressure = Math.max(0, pressure - pressureTime * decay);
@@ -1015,6 +1020,8 @@
   });
 
   function replaceBall(randomize) {
+    clearTimeout(nextBallTimer);
+    nextBallTimer = 0;
     releasePress();
     shellBroken = false;
     suspicion = 0;
@@ -1036,6 +1043,11 @@
     wake();
   }
 
+  function showNextBall() {
+    playSound('new');
+    replaceBall(true);
+  }
+
   function restart(next) {
     count = 0;
     get('count').textContent = '0';
@@ -1050,8 +1062,7 @@
     } else if (phase === 'caught' || phase === 'won') {
       restart('writing');
     } else {
-      playSound('new');
-      replaceBall(true);
+      showNextBall();
     }
   });
 
