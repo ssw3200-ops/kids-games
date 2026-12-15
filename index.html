@@ -43,9 +43,8 @@
     .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   }
   .support { margin: 24px 4px 0; padding-top: 6px; border-top: 1px solid #e9ebe7; color: #45514e; font-size: 13px; }
-  .support summary { display: list-item; width: fit-content; min-height: 44px; padding: 12px 4px; cursor: pointer; font-weight: 650; }
-  .support summary:focus-visible { outline: 2px solid #206554; outline-offset: 3px; }
-  .support p { margin: 0 4px 8px; }
+  .support a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 9px; background: #fee500; color: #202625; font-weight: 700; text-decoration: none; }
+  .support p { margin: 4px 0 0; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -57,11 +56,8 @@
   <ul class="catalog" id="games" aria-label="게임 목록"></ul>
 
   <footer class="support">
-    <details>
-      <summary>자율 후원 100원</summary>
-      <p>게임은 누구나 무료로 즐길 수 있어요.</p>
-      <p>카카오뱅크 <b>7942-06-97181</b> (서성원)</p>
-    </details>
+    <a href="https://qr.kakaopay.com/Ej79RmFJ63206009" target="_blank" rel="noopener noreferrer">카카오페이로 100원 후원하기</a>
+    <p>송금 화면에서 100원을 입력해 주세요.</p>
   </footer>
 </main>
 
