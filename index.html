@@ -7,30 +7,30 @@
 <meta name="description" content="세 아이 아빠가 만든 아이랑 게임 모음 — 꼬마 놀이학교, 공주님 꾸미기, 쑥쑥 무브, 수박 만들기">
 <meta property="og:title" content="아이랑 게임 · 세아이랩">
 <meta property="og:description" content="세 아이 아빠가 직접 만든 무료 게임, 링크 하나로 시작하세요.">
-<meta name="theme-color" content="#faf9f6">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
-  :root { color-scheme: light; background: #faf9f6; color: #202625; }
+  :root { color-scheme: light; background: #fff; color: #202625; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 15px/1.4 "Pretendard Variable", Pretendard, system-ui, sans-serif; }
   a { color: inherit; }
   a:focus-visible { outline: 2px solid #206554; outline-offset: 3px; }
-  .wrap { max-width: 560px; margin: auto; padding: 0 16px 24px; }
+  .wrap { max-width: 680px; margin: auto; padding: 0 16px 24px; }
   header { padding: 20px 4px 14px; }
   h1 { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.04em; }
   .tag { margin: 3px 0 0; font-size: 13px; color: #555f5c; }
-  .catalog { margin: 0; padding: 0 11px; list-style: none; background: #fff; border: 1px solid #e6e7e2; border-radius: 17px; }
-  .catalog li + li { border-top: 1px solid #e9ebe7; }
-  .game { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 72px; padding: 9px 0; text-decoration: none; }
-  .art { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; font-size: 24px; }
-  .name, .desc, .meta { display: block; overflow-wrap: anywhere; }
-  .name { font-size: 15px; font-weight: 750; letter-spacing: -.025em; }
-  .desc { margin-top: 2px; font-size: 12px; color: #45514e; }
-  .meta { margin-top: 2px; font-size: 11px; color: #535e5a; }
-  .play { min-width: 46px; padding: 6px 8px; border-radius: 8px; background: #e7f2ec; color: #205e43; font-size: 12px; font-weight: 750; text-align: center; }
-  .game:hover .play, .game:active .play { background: #cee8d9; }
-  .sub { display: flex; align-items: center; width: fit-content; min-height: 32px; margin: -4px 0 3px 56px; color: #445f56; font-size: 12px; text-underline-offset: 3px; }
+  .catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; margin: 0; padding: 0; list-style: none; }
+  .catalog li { min-width: 0; }
+  .game { display: block; border-radius: 16px; text-decoration: none; }
+  .art { aspect-ratio: 1; display: grid; place-items: center; border-radius: 22%; font-size: clamp(36px, 12vw, 57px); border: 1px solid #20262512; box-shadow: 0 2px 3px #20262518; }
+  .game:hover .art, .game:active .art { filter: brightness(.95); }
+  .name { display: block; margin: 7px 1px 0; font-size: 14px; font-weight: 700; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .desc { display: block; margin: 2px 1px 0; font-size: 11px; color: #555f5c; overflow-wrap: anywhere; }
+  .sub { display: inline-flex; align-items: center; min-height: 44px; margin: 0 1px; color: #445f56; font-size: 11px; text-underline-offset: 3px; }
+  @media (min-width: 540px) {
+    .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  }
   footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 5px 4px 0; color: #555f5c; font-size: 12px; }
   .blog { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; text-underline-offset: 3px; }
   footer p { margin: 0; }
@@ -56,12 +56,12 @@
   const BASE = "https://ssw3200-ops.github.io/";
   const GAMES = [
     {ico:"🏰", bg:"linear-gradient(135deg,#ffe0f0,#c9a8ff)", name:"꼬마 놀이학교",
-     desc:"한글·영어·숫자·색칠·꾸미기", meta:"3~7세 · 소리는 크롬에서", url:"https://claude.ai/artifact/2rJJ4oBEKfK3w3F6jnxZxP"},
+     desc:"3~7세 · 한글·숫자 놀이", url:"https://claude.ai/artifact/2rJJ4oBEKfK3w3F6jnxZxP"},
     {ico:"👑", bg:"linear-gradient(135deg,#fff0c2,#ffb3d1)", name:"공주님 꾸미기",
      desc:"드레스·네일·메이크업", url:"https://claude.ai/artifact/GM59nqJMJAb3WV5JpVzKoy"},
     {ico:"🌱", bg:"linear-gradient(135deg,#c7f5a8,#7fdc6b)", name:"쑥쑥 무브",
-     desc:"몸을 움직여 즐기는 교육 게임", meta:"카메라 필요 · 태블릿 + TV 추천", path:"ssuk-move/",
-     sub:{label:"예전 버전 (게임 20종) 하기", path:"ssuk-move/classic/"}},
+     desc:"동작 인식 · 카메라 필요", path:"ssuk-move/",
+     sub:{label:"예전 버전 · 게임 20종", path:"ssuk-move/classic/"}},
     {ico:"🍉", bg:"linear-gradient(135deg,#ffd0d6,#ff8a9a)", name:"수박 만들기",
      desc:"같은 과일을 합치는 퍼즐", path:"suika-game/"}
   ];
@@ -69,12 +69,8 @@
     <li>
       <a class="game" href="${game.url || BASE + game.path}" target="_blank" rel="noopener">
         <span class="art" style="background:${game.bg}" aria-hidden="true">${game.ico}</span>
-        <span>
-          <span class="name">${game.name}</span>
-          <span class="desc">${game.desc}</span>
-          ${game.meta ? `<span class="meta">${game.meta}</span>` : ""}
-        </span>
-        <span class="play">열기</span>
+        <span class="name">${game.name}</span>
+        <span class="desc">${game.desc}</span>
       </a>
       ${game.sub ? `<a class="sub" href="${BASE + game.sub.path}" target="_blank" rel="noopener">${game.sub.label} ›</a>` : ""}
     </li>`).join("");
