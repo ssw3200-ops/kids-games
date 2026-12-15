@@ -470,27 +470,28 @@
   const freeHoldSeconds = 1.55;
   const nextBallDelay = 850;
   const sightThreshold = .72;
+  const pressurePauseGrace = .60;
   const locations = {
     lecture: {
       actor: '교수님', start: '수업 시작', goal: 5,
-      sightSeconds: 3.10, escalation: .24,
+      reactionSeconds: .66,
       success: '종이 울렸다!'
     },
     barracks: {
       actor: '교관', start: '훈련 시작', goal: 6,
-      sightSeconds: 2.86, escalation: .20,
+      reactionSeconds: .54,
       success: '훈련 끝!'
     },
     office: {
       actor: '사장님', start: '회사 도전 시작', goal: 5,
       setup: '사장님 바로 뒤에서 몰래 깨기',
-      sightSeconds: 3.01, escalation: .25,
+      reactionSeconds: .61,
       success: '사장님 바로 뒤에서 성공!'
     },
     cafe: {
       actor: '전남친', start: '카페 도전 시작', goal: 5,
       setup: '카페에서 전남친 뒤에 앉아 몰래 깨기',
-      sightSeconds: 2.93, escalation: .24,
+      reactionSeconds: .58,
       success: '눈 마주치지 않고 성공!'
     }
   };
@@ -519,6 +520,7 @@
   let locationID = 'lecture';
   let phase = 'ready';
   let suspicion = 0;
+  let pressureRestSeconds = 0;
   let nextBallTimer = 0;
   let sightValue = -1;
   let activeScene = '';
@@ -708,7 +710,9 @@
     let hint = shellBroken ? '곧 다음 왁뿌볼이 나와요' : '왁뿌볼 꾹 누르기';
     if (phase === 'ready') {
       title = place.setup || place.actor + ' 몰래 왁뿌볼 깨기';
-      hint = '누르면 시선이 차고, 떼면 내려가요';
+      hint = '돌아보면 손을 뗐다가 다시 누르세요';
+    } else if (phase === 'warning') {
+      hint = '잠깐 손을 떼세요';
     } else if (phase === 'caught') {
       title = '앗, 들켰다!';
       hint = count + '개를 깼어요';
@@ -726,6 +730,8 @@
   }
 
   function updateSight() {
+    const startingTurn = input && !shellBroken && phase === 'writing' && suspicion >= .60;
+    stage.dataset.view = phase === 'warning' || phase === 'caught' ? 'look' : (startingTurn ? 'turn' : 'away');
     const value = suspicion === 1 ? 100 : Math.floor(suspicion * 100);
     if (value === sightValue) return;
     sightValue = value;
@@ -738,9 +744,11 @@
     if (phase !== 'writing' && phase !== 'warning') return;
     const crushing = Boolean(input) && !shellBroken;
     if (crushing) {
-      const place = locations[locationID];
-      const timeToNotice = place.sightSeconds - place.escalation * count;
-      suspicion = Math.min(1, suspicion + seconds / timeToNotice);
+      const glanceSeconds = challengeHoldSeconds / (2 ** (count + 1));
+      const approachRate = sightThreshold / glanceSeconds;
+      const approachSeconds = Math.min(seconds, Math.max(0, sightThreshold - suspicion) / approachRate);
+      const reactionRate = (1 - sightThreshold) / locations[locationID].reactionSeconds;
+      suspicion = Math.min(1, suspicion + approachSeconds * approachRate + (seconds - approachSeconds) * reactionRate);
       if (suspicion === 1) {
         getCaught();
       } else if (suspicion >= sightThreshold && phase === 'writing') {
@@ -755,7 +763,6 @@
   function updateClassroom() {
     const place = locations[locationID];
     stage.dataset.phase = phase;
-    stage.dataset.view = phase === 'warning' ? 'turn' : (phase === 'caught' ? 'look' : 'away');
     if (phase !== 'free' && activeScene !== locationID) {
       const selected = sceneSources[locationID];
       views.forEach((view, index) => { get('scene-' + view).src = selected[index]; });
@@ -893,11 +900,16 @@
     jellyPulse = Math.max(0, jellyPulse - dt);
     const pressing = Boolean(input) || jellyPulse > 0;
     if (pressing) {
+      pressureRestSeconds = 0;
       const holdSeconds = phase === 'free' ? freeHoldSeconds : challengeHoldSeconds;
       pressure = shellBroken ? Math.max(.42, pressure - dt * 3.2) : Math.min(1, pressure + pressureTime / holdSeconds);
     } else {
       const decay = shellBroken ? 1.9 : (phase === 'free' ? .53 : .14);
-      pressure = Math.max(0, pressure - pressureTime * decay);
+      pressureRestSeconds += pressureTime;
+      const decayTime = shellBroken || phase === 'free'
+        ? pressureTime
+        : clamp(pressureRestSeconds - pressurePauseGrace, 0, pressureTime);
+      pressure = Math.max(0, pressure - decayTime * decay);
     }
 
     if (!shellBroken) {
@@ -980,6 +992,7 @@
     const { kind, id } = input;
     input = null;
     if (phase === 'warning') changePhase('writing');
+    else updateSight();
     if (kind === 'pointer' && orb.hasPointerCapture(id)) orb.releasePointerCapture(id);
     wake();
   }
@@ -1025,6 +1038,7 @@
     releasePress();
     shellBroken = false;
     suspicion = 0;
+    pressureRestSeconds = 0;
     lastFrame = 0;
     pressure = crackLevel = squash = velocity = moveX = moveY = jellyPulse = 0;
     particles = [];
