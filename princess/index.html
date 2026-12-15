@@ -60,7 +60,10 @@ h1{font-size:22px;margin:0;color:#ff4f96;text-shadow:2px 2px 0 #fff;white-space:
 @keyframes bob{50%{transform:translateY(-4px)}}
 .blink{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
 @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
-.nail{cursor:pointer}
+.nail{cursor:pointer;touch-action:manipulation}
+#stage:has(.hand-art){background:radial-gradient(ellipse at 50% 37%,#fff8fb,#f8d1e8);}
+#stage .hand-art{width:100%;height:100%;display:block}
+.nail:focus-visible{outline:2px solid #a52660;outline-offset:-3px}
 #done{position:fixed;inset:0;background:rgba(255,228,242,.94);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;overflow:hidden}
 #done.show{display:flex}
 #done .pic{height:62vh;max-width:90vw;aspect-ratio:300/520;border-radius:24px;overflow:hidden;border:6px solid #fff;box-shadow:0 10px 30px rgba(255,79,150,.3);animation:pop .5s ease-out}
@@ -469,9 +472,6 @@ function crownSVG(){const g='url(#gGold)',gd='#c9951a';if(S.crown>4)return crown
  case 4:return `<path d="M178,70L150,54L152,84ZM178,70L206,54L204,84Z" fill="#ff4f86" stroke="#d62e6b" stroke-width="2"/><circle cx="178" cy="70" r="7" fill="#d62e6b"/>`;}
  return '';}
 /* ---------- 네일 (공주님 손) ---------- */
-const FING=[{bx:104,by:396,r:-54,L:108,wb:40,wt:27},{bx:124,by:322,r:-11,L:150,wb:30,wt:22},{bx:153,by:313,r:-2,L:168,wb:31,wt:23},{bx:181,by:319,r:7,L:152,wb:29,wt:21},{bx:206,by:336,r:17,L:116,wb:25,wt:18}];
-function fingerPath(f){const {L,wb,wt}=f,b=wb/2,t=wt/2;return `M${-b},0C${-b},${-L*.45} ${-t-1},${-L*.78} ${-t},${-L*.9}Q${-t*.9},${-L*1.02} 0,${-L*1.02}Q${t*.9},${-L*1.02} ${t},${-L*.9}C${t+1},${-L*.78} ${b},${-L*.45} ${b},0Z`;}
-function nailPath(f){const {L,wt}=f,w=wt*.8/2;return `M${-w},${-L*.72}C${-w-1},${-L*.86} ${-w*.55},${-L*.985} 0,${-L*.99}C${w*.55},${-L*.985} ${w+1},${-L*.86} ${w},${-L*.72}Q0,${-L*.685} ${-w},${-L*.72}Z`;}
 function nailArt2(i,x,y,w,h,n){let o='';const cx=x+w/2,acc=light(n.c)?'#ff4f86':'#fff';
  switch(n.d){
  case 1:[[.3,.22],[.7,.38],[.45,.58],[.22,.8],[.78,.72],[.58,.15],[.5,.88],[.3,.45]].forEach(([a,b],k)=>o+=`<circle cx="${x+a*w}" cy="${y+b*h}" r="${k%3?1.3:1.9}" fill="${k%2?'#fff':'#ffe27a'}"/>`);break;
@@ -482,36 +482,43 @@ function nailArt2(i,x,y,w,h,n){let o='';const cx=x+w/2,acc=light(n.c)?'#ff4f86':
  case 6:for(let a=0;a<3;a++)for(let b=0;b<4;b++)o+=`<circle cx="${x+w*(.2+a*.3)+(b%2?3:0)}" cy="${y+h*(.15+b*.23)}" r="1.8" fill="${acc}"/>`;break;
  case 7:o+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#og${i})"/>`;break;}
  return o;}
-function handSVG(){const c=shade(dressCol(),0);
- let o=`<svg viewBox="0 0 300 520" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="hb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0f7"/><stop offset="1" stop-color="#ffd9ea"/></linearGradient>
- <linearGradient id="gSk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1ea"/><stop offset=".6" stop-color="#fde0d2"/><stop offset="1" stop-color="#f6cdb9"/></linearGradient>
- <radialGradient id="gTip" cx=".5" cy=".2" r=".6"><stop offset="0" stop-color="#ffc4c0" stop-opacity=".55"/><stop offset="1" stop-color="#ffc4c0" stop-opacity="0"/></radialGradient>
- <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffd34d"/><stop offset="1" stop-color="#d9a520"/></linearGradient>`;
- S.nails.forEach((n,i)=>o+=`<linearGradient id="og${i}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${n.c}"/><stop offset="1" stop-color="#fff"/></linearGradient>`);
- o+=`</defs><rect x="-400" y="-20" width="1100" height="560" fill="url(#hb)"/>`;
- const bott=(x,col)=>`<g><rect x="${x}" y="398" width="12" height="16" rx="2" fill="#5a3a50"/><rect x="${x-6}" y="412" width="24" height="30" rx="8" fill="${col}" stroke="#fff" stroke-width="2"/><rect x="${x-1}" y="418" width="4" height="16" rx="2" fill="#fff" opacity=".5"/></g>`;
- o+=bott(14,'#ff4f86')+bott(44,'#b18cff')+bott(256,'#7fc8ff')+bott(284,'#ffd56b');
- for(let k=0;k<7;k++)o+=`<path d="${sp4(20+k*44,90+(k%2)*40,4+k%3*2)}" fill="#fff"/>`;
- o+=`<ellipse cx="158" cy="500" rx="150" ry="36" fill="#fff" opacity=".7"/>`;
- const fing=(i)=>{const f=FING[i],n=S.nails[i],nw=f.wt*.8,ny=-f.L*.99,nh=f.L*.29;
-  return `<g transform="translate(${f.bx},${f.by}) rotate(${f.r})"><path d="${fingerPath(f)}" fill="url(#gSk)" stroke="#e3ab95" stroke-width="1.4"/>
-  <ellipse cx="0" cy="${-f.L*.9}" rx="${f.wt*.5}" ry="${f.L*.12}" fill="url(#gTip)"/>
-  <path d="M${-f.wb*.28},${-f.L*.36}q${f.wb*.28},${-3} ${f.wb*.56},0M${-f.wt*.3},${-f.L*.6}q${f.wt*.3},-2.4 ${f.wt*.6},0" fill="none" stroke="#e3ab95" stroke-width="1.1" opacity=".5" stroke-linecap="round"/>
-  <g class="nail" data-nail="${i}"><ellipse cx="0" cy="${-f.L*.84}" rx="${f.wt*.9}" ry="${f.L*.22}" fill="transparent"/>
-  <clipPath id="nc${i}"><path d="${nailPath(f)}"/></clipPath>
-  <path d="${nailPath(f)}" fill="${n.c}" stroke="${shade(n.c,-.22)}" stroke-width="1"/><g clip-path="url(#nc${i})">${nailArt2(i,-nw/2-1,ny,nw+2,nh,n)}</g>
-  <path d="M${-nw*.22},${-f.L*.95}Q${-nw*.3},${-f.L*.85} ${-nw*.2},${-f.L*.76}" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".65"/></g></g>`;};
- o+=fing(0);
- o+=`<path d="M110,322C108,300 216,300 218,332C224,382 214,432 200,470C195,490 193,508 192,540L124,540C122,508 118,490 112,470C96,430 92,380 110,322Z" fill="url(#gSk)" stroke="#e3ab95" stroke-width="1.4"/>`;
- for(let i=1;i<5;i++)o+=fing(i);
- o+=`<path d="M124,334Q132,326 140,334M150,326Q158,318 166,326M178,332Q186,326 192,334" fill="none" stroke="#e3ab95" stroke-width="1.1" opacity=".45" stroke-linecap="round"/>`;
- o+=`<path d="M114,420Q130,440 126,470" fill="none" stroke="#efc2ae" stroke-width="2" opacity=".6"/>`;
- // 진주 팔찌 + 레이스 소매
- for(let k=0;k<12;k++){const t=k/11,x=120+t*76,y=486+Math.sin(t*Math.PI)*6;o+=`<circle cx="${x}" cy="${y}" r="3.6" fill="#fffaf2" stroke="#d9c8b4" stroke-width=".8"/>`;}
- o+=`<path d="${heart(158,500,5)}" fill="#ff6fa9" stroke="#ffd34d" stroke-width="1"/>`;
- o+=`<rect x="104" y="506" width="108" height="40" rx="8" fill="${c}" stroke="${shade(c,-.2)}" stroke-width="1.5"/>`;
- for(let k=0;k<10;k++)o+=`<circle cx="${109+k*11}" cy="508" r="6" fill="#fff" stroke="#f3d6e4"/>`;
- return o+'</svg>';}
+
+const NAIL_POSITIONS=[
+ [65,151,-43,'엄지'],[106,56,-12,'검지'],[154,36,-2,'중지'],
+ [200,59,8,'약지'],[238,105,16,'새끼']
+];
+function handSVG(){
+ const skin=/^#[0-9a-f]{6}$/i.test(S.skin)?S.skin:DEF.skin;
+ const color=dressCol();
+ const outline='M118 305C117 283 107 264 93 245C78 225 76 205 66 188L50 165C41 152 44 137 55 131C65 125 77 131 88 145L107 169C109 171 112 169 111 165L88 65C84 49 91 38 102 36C113 34 122 42 125 55L139 118C140 122 144 122 144 117L135 44C133 27 139 16 152 15C164 14 173 23 173 38L177 112C177 116 180 117 181 112L185 65C186 50 195 39 207 41C219 43 224 54 222 69L214 130C213 134 217 135 218 131L223 110C227 94 237 87 247 91C258 95 262 106 258 119L243 179C238 198 239 218 225 241C214 260 209 282 211 305Z';
+ const plate='M-11 7L-11-5Q-11-15 0-16Q11-15 11-5V7Q11 13 0 13Q-11 13-11 7Z';
+ const nails=NAIL_POSITIONS.map(([x,y,rotation,name],i)=>{
+  const saved=S.nails?.[i];
+  const n={c:NAILS.includes(saved?.c)?saved.c:'#ff9ecf',d:Number.isInteger(saved?.d)&&saved.d>=0&&saved.d<NAIL_D.length?saved.d:0};
+  return `<g class="nail" data-nail="${i}" role="button" tabindex="0" aria-label="${name} 손톱 칠하기" transform="translate(${x} ${y}) rotate(${rotation})">
+   <defs><clipPath id="nc${i}"><path d="${plate}"/></clipPath><linearGradient id="og${i}" x1="0%" y1="100%" x2="0%" y2="0%"><stop stop-color="${n.c}"/><stop offset="1" stop-color="#fff0f7"/></linearGradient></defs>
+   <rect x="-23" y="-27" width="46" height="50" rx="14" fill="transparent"/>
+   <path d="${plate}" fill="${n.c}" stroke="#9e506d" stroke-opacity=".75" stroke-width="1.5"/>
+   <g clip-path="url(#nc${i})" pointer-events="none">${nailArt2(i,-11,-16,22,29,n)}<path d="M-7-5Q-7-12-2-12" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2" stroke-linecap="round"/></g>
+  </g>`;
+ }).join('');
+ return `<svg class="hand-art" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-label="다섯 손톱을 칠할 수 있는 공주님의 손">
+ <defs>
+  <linearGradient id="handSkin" x1="5%" y1="15%" x2="96%" y2="78%"><stop stop-color="${shade(skin,-.15)}"/><stop offset=".32" stop-color="${skin}"/><stop offset=".62" stop-color="${shade(skin,.22)}"/><stop offset="1" stop-color="${shade(skin,-.23)}"/></linearGradient>
+  <radialGradient id="handGlow"><stop stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <clipPath id="handClip"><path d="${outline}"/></clipPath>
+ </defs>
+ <ellipse cx="158" cy="270" rx="121" ry="24" fill="#b776a0" opacity=".12"/>
+ <path d="${outline}" fill="url(#handSkin)" stroke="#9a625c" stroke-opacity=".64" stroke-width="1.6"/>
+ <g clip-path="url(#handClip)">
+  <ellipse cx="157" cy="199" rx="59" ry="67" fill="url(#handGlow)"/>
+  <path d="M99 91q9-5 17-3m-11 23q8-5 16-3m22-47q11-4 22 0m-20 24q10-3 21 0m24 10q9 0 17 4m-20 19q8 0 16 4m23 13q10 1 13 6M72 171q1-8 10-11M110 180q18 14 21 37m-2-66q5-8 15-7m11-9q10-5 19 0m12 10q9-3 15 3" fill="none" stroke="#9a625c" stroke-opacity=".34" stroke-linecap="round" stroke-width="1.5"/>
+  <path d="M112 278Q161 292 216 273V308H112Z" fill="${color}"/>
+ </g>
+ <path d="M116 270Q161 287 212 269" fill="none" stroke="#e2ba89" stroke-width="4"/>
+ ${Array.from({length:12},(_,i)=>`<circle cx="${118+i*8.3}" cy="${271+Math.sin(i*Math.PI/11)*8}" r="4.2" fill="#fff7ed" stroke="#d4ae8f" stroke-width=".7"/>`).join('')}
+ ${nails}</svg>`;
+}
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
@@ -531,9 +538,8 @@ function renderPanel(){
  if(tab==='acc')h=sec('머리 장식',obRow('crown',CROWNS,S.crown))+sec('목걸이',obRow('neck',NECKS,S.neck))+sec('귀걸이',obRow('ear',EARS,S.ear))+sec('날개',obRow('wing',WINGS,S.wing))+sec('🐾 펫 친구',obRow('pet',PETS,S.pet));
  if(tab==='bg')h=sec('배경',obRow('bg',BGS,S.bg));
  $('opts').innerHTML=h;}
-function fit(){if(tab!=='nail')return;const st=$('stage'),sv=st.querySelector('svg');if(!sv)return;const r=st.getBoundingClientRect();const H=530,w=Math.max(300,H*r.width/Math.max(r.height,1));sv.setAttribute('viewBox',`${150-w/2} 20 ${w} ${H}`);}
-function renderStage(){$('stage').innerHTML=(tab==='nail'?handSVG()+'<div class="hint">💅 손톱을 눌러서 칠해 보세요</div>':sceneHTML()+(tab==='makeup'?'<div class="hint">💄 얼굴을 크게 보면서 꾸며요</div>':''));fit();if(tab!=='nail')paintAll();}
-window.addEventListener('resize',fit);
+function renderStage(){$('stage').innerHTML=(tab==='nail'?handSVG()+'<div class="hint">💅 손톱을 눌러서 칠해 보세요</div>':sceneHTML()+(tab==='makeup'?'<div class="hint">💄 얼굴을 크게 보면서 꾸며요</div>':''));if(tab!=='nail')paintAll();}
+
 function render(){renderStage();renderPanel();}
 
 let ac;function chime(n){if(!sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;(n||[880,1320]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;const s=t+i*.07;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.12,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+.35);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.4);});}catch(e){}}
@@ -549,6 +555,15 @@ $('opts').onclick=e=>{
  S[k]=v;save();render();sparkle();chime();};
 $('stage').onclick=e=>{const n=e.target.closest('[data-nail]');if(!n)return;const i=+n.dataset.nail;S.nails[i]={...brush};save();
  const r=$('stage').getBoundingClientRect();renderStage();sparkle(e.clientX-r.left,e.clientY-r.top,5);chime([1046,1318,1568]);};
+$('stage').addEventListener('keydown',e=>{
+ const nail=e.target.closest('[data-nail]');
+ if(!nail||(e.key!=='Enter'&&e.key!==' '))return;
+ e.preventDefault();
+ const index=nail.dataset.nail;
+ S.nails[Number(index)]={...brush};
+ save();renderStage();chime([1046,1318,1568]);
+ $('stage').querySelector('[data-nail="'+index+'"]').focus();
+});
 const pick=a=>a[Math.floor(Math.random()*a.length)],ri=a=>Math.floor(Math.random()*a.length);
 $('rnd').onclick=()=>{Object.assign(S,{hairColor:pick(HCOLS)[0],hairLen:ri(LENS),ombre:Math.random()<.4?ri(OMBRES):0,hacc:ri(HACC),eyeColor:pick(EYECS)[0],lipColor:pick(LIPCS)[0],dress:ri(DRESSES),blush:ri(BLUSHES),sticker:ri(STICKERS),crown:ri(CROWNS),neck:ri(NECKS),ear:ri(EARS),wing:ri(WINGS),bg:ri(BGS),dc:Math.random()<.35?'orig':pick(DCOLS)[0],dgrad:Math.random()<.25?ri(DGRAD):0,dpat:Math.random()<.5?ri(DPAT):0,pet:ri(PETS),fx:ri(FX)});
  const nc=pick(NAILS),nd=ri(NAIL_D);S.nails=S.nails.map(()=>({c:nc,d:nd}));save();if(tab==='nail')tab='dress';render();sparkle(null,null,10);chime([784,988,1175,1568]);};
