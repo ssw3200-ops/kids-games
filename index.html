@@ -49,6 +49,8 @@
   .pay-icon { position: relative; display: inline-grid; place-items: center; width: 25px; height: 17px; border-radius: 50%; background: #202625; color: #fee500; font: 700 10px/1 system-ui, sans-serif; }
   .pay-icon::after { position: absolute; bottom: -2px; left: 5px; width: 5px; height: 5px; background: #202625; transform: skewY(-35deg); content: ""; }
   .support p { margin: 8px 0 0; font-size: 12px; line-height: 1.55; }
+  .feedback-link { display: inline-flex; align-items: center; min-height: 44px; margin: 18px 4px 0; padding: 0 13px; border: 1px solid #dbe4df; border-radius: 9px; color: #21483b; background: #f3f8f5; font-weight: 700; text-decoration: none; }
+  .feedback-link:hover { background: #e8f2ec; }
 </style>
 </head>
 <body>
@@ -59,6 +61,7 @@
 
   <ul class="catalog" id="games" aria-label="게임 목록"></ul>
 
+  <a class="feedback-link" href="https://tally.so/r/4a260r" target="_blank" rel="noopener noreferrer">게임 개선 건의하기 ↗</a>
   <footer class="support">
     <a href="https://qr.kakaopay.com/Ej79RmFJ63206009" target="_blank" rel="noopener noreferrer" aria-label="카카오페이로 100원 후원"><span class="pay-icon" aria-hidden="true">pay</span>100원 후원</a>
     <p>배고픈 개발자가 오늘도 잠을 줄여 게임을 만들고 있습니다.<br>여러분의 따뜻한 후원 부탁드립니다.</p>
