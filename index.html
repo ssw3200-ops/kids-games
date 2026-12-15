@@ -42,6 +42,10 @@
   @media (min-width: 540px) {
     .catalog { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   }
+  .support { margin: 24px 4px 0; padding-top: 6px; border-top: 1px solid #e9ebe7; color: #45514e; font-size: 13px; }
+  .support summary { display: list-item; width: fit-content; min-height: 44px; padding: 12px 4px; cursor: pointer; font-weight: 650; }
+  .support summary:focus-visible { outline: 2px solid #206554; outline-offset: 3px; }
+  .support p { margin: 0 4px 8px; }
 </style>
 </head>
 <body>
@@ -52,6 +56,13 @@
 
   <ul class="catalog" id="games" aria-label="게임 목록"></ul>
 
+  <footer class="support">
+    <details>
+      <summary>자율 후원 100원</summary>
+      <p>게임은 누구나 무료로 즐길 수 있어요.</p>
+      <p>카카오뱅크 <b>7942-06-97181</b> (서성원)</p>
+    </details>
+  </footer>
 </main>
 
 <script>
