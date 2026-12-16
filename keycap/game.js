@@ -265,6 +265,84 @@ keyConfig.items=Array.from({length:16},(_,i)=>{
  const it=keyConfig.items[i]||{};
  return {model:models.some(m=>m[0]===it.model)?it.model:'classic',paint:Number.isInteger(it.paint)&&shades[it.paint]?it.paint:keyConfig.paint,finish:Object.hasOwn(finishes,it.finish)?it.finish:keyConfig.finish};
 });
+// Manual-tap streaks and a lightweight overlay. Never affects ranking score.
+const comboCanvas=$('key-effects'), comboCtx=comboCanvas.getContext('2d');
+const comboChip=$('combo-chip'),comboNumber=$('combo-count'),comboBestNumber=$('combo-best'),comboTimer=$('combo-timer');
+const comboWindow=1000;
+let combo=0,comboBest=0,lastComboTap=-Infinity,fxWidth=0,fxHeight=0,fxDirty=false;
+let particles=[],bursts=[],floatLabels=[],milestone=null,comboPop=null;
+const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;
+const fxColors=['#ff806f','#ffc154','#35cbb3','#82a8ff','#b892f9','#f57bb0'];
+try{comboBest=Math.max(0,Math.floor(Number(localStorage.getItem('keycapBestCombo'))||0))}catch(e){}
+comboBestNumber.textContent=String(comboBest);
+function resizeCombo(w,h){
+ if(!comboCtx)return;const ratio=Math.min(window.devicePixelRatio||1,2);fxWidth=w;fxHeight=h;comboCanvas.width=Math.max(1,Math.round(w*ratio));comboCanvas.height=Math.max(1,Math.round(h*ratio));comboCtx.setTransform(ratio,0,0,ratio,0,0);fxDirty=true;
+}
+function comboTier(n){return n>=50?3:n>=25?2:n>=10?1:0}
+function clearCombo(clearEffects=false){
+ combo=0;lastComboTap=-Infinity;comboNumber.textContent='0';comboChip.setAttribute('data-tier','0');comboTimer.style.transform='scaleX(0)';
+ if(clearEffects){particles=[];bursts=[];floatLabels=[];milestone=null;fxDirty=true}
+}
+function keyEffectPosition(index,pointer){
+ const box=stage.getBoundingClientRect();
+ if(pointer){return {x:T.MathUtils.clamp(pointer.clientX-box.left,8,box.width-8),y:T.MathUtils.clamp(pointer.clientY-box.top,8,box.height-8)}}
+ const point=capsByKey[index].assembly.getWorldPosition(new T.Vector3());point.y+=.30;point.project(keyCamera);
+ return {x:(point.x*.5+.5)*box.width,y:(.5-point.y*.5)*box.height};
+}
+function recordCombo(index,pointer,now=performance.now()){
+ combo=now-lastComboTap<=comboWindow?combo+1:1;
+ lastComboTap=now;comboNumber.textContent=String(combo);comboChip.setAttribute('data-tier',String(comboTier(combo)));
+ comboTimer.style.transform='scaleX(1)';
+ if(combo>comboBest){comboBest=combo;comboBestNumber.textContent=String(comboBest);try{localStorage.setItem('keycapBestCombo',String(comboBest))}catch(e){}}
+ if(!reducedMotion&&comboChip.animate){comboPop?.cancel();comboPop=comboChip.animate([{transform:'scale(1.13)'},{transform:'scale(1)'}],{duration:210,easing:'cubic-bezier(.15,.8,.3,1)'})}
+ if(!comboCtx)return;
+ const {x,y}=keyEffectPosition(index,pointer),color=fxColors[(combo-1)%fxColors.length];
+ const special=combo===10||combo===25||combo===50||combo%100===0;
+ bursts.push({x,y,t:now,color,special});if(bursts.length>12)bursts.shift();
+ // Keep one label per nearby tap so rapid hits stay readable.
+ floatLabels=floatLabels.filter(f=>Math.hypot(f.x-x,f.y-tweenSafeY(y))>48);
+ floatLabels.push({x,y:tweenSafeY(y),t:now,color,text:combo===1?'+1':'×'+combo});if(floatLabels.length>7)floatLabels.shift();
+ if(special){const message=combo>=100?'환상적이야!':combo>=50?'대단해!':combo>=25?'멋져!':'좋아!';milestone={n:combo,message,t:now};}
+ if(!reducedMotion){
+  const amount=special?32:combo>=10?15:10;
+  for(let i=0;i<amount;i++){
+   const a=Math.random()*Math.PI*2,s=(special?110:65)+Math.random()*(special?130:100);
+   particles.push({x,y,t:now,vx:Math.cos(a)*s,vy:Math.sin(a)*s-42,duration:450+Math.random()*260,size:3+Math.random()*4,color:fxColors[Math.floor(Math.random()*fxColors.length)],rotation:Math.random()*Math.PI,star:i%3===0});
+  }
+  if(particles.length>210)particles.splice(0,particles.length-210);
+ }
+ fxDirty=true;
+}
+function tweenSafeY(y){return Math.max(93,y-17)}
+function starPath(ctx,x,y,r,rotation){ctx.beginPath();for(let i=0;i<8;i++){const a=rotation+Math.PI*i/4,rad=i%2?r*.38:r;const px=x+Math.cos(a)*rad,py=y+Math.sin(a)*rad;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath()}
+function renderCombo(now){
+ if(combo){const left=Math.max(0,1-(now-lastComboTap)/comboWindow);comboTimer.style.transform='scaleX('+left+')';if(!left)clearCombo()}
+ if(!comboCtx||!fxWidth||!fxHeight)return;
+ const hasFX=particles.length||bursts.length||floatLabels.length||milestone;
+ if(!hasFX&&!fxDirty)return;
+ const c=comboCtx;c.clearRect(0,0,fxWidth,fxHeight);fxDirty=Boolean(hasFX);
+ bursts=bursts.filter(b=>now-b.t<420);
+ for(const b of bursts){
+  const p=T.MathUtils.clamp((now-b.t)/420,0,1),radius=10+(b.special?68:40)*p;
+  c.globalAlpha=(1-p)*.85;c.strokeStyle=b.color;c.lineWidth=2.6*(1-p)+.6;c.beginPath();c.arc(b.x,b.y,radius,0,Math.PI*2);c.stroke();
+  c.globalAlpha=(1-p)*.30;c.strokeStyle='#fff';c.lineWidth=4;c.beginPath();c.arc(b.x,b.y,Math.max(3,radius*.72),0,Math.PI*2);c.stroke();
+ }
+ particles=particles.filter(p=>now-p.t<p.duration);
+ for(const p of particles){const t=(now-p.t)/1000,progress=t*1000/p.duration,x=p.x+p.vx*t,y=p.y+p.vy*t+98*t*t;
+  c.globalAlpha=Math.max(0,1-progress);c.fillStyle=p.color;
+  if(p.star){starPath(c,x,y,p.size*(1-progress*.35),p.rotation+t*3);c.fill()}
+  else{c.beginPath();c.arc(x,y,p.size*.57,0,Math.PI*2);c.fill()}
+ }
+ floatLabels=floatLabels.filter(f=>now-f.t<560);
+ for(const f of floatLabels){const p=T.MathUtils.clamp((now-f.t)/560,0,1);c.globalAlpha=Math.min(1,(1-p)*2.4);c.font='900 '+(f.text==='+1'?23:26)+'px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.96)';c.fillStyle=f.color;const y=f.y-38*p;c.strokeText(f.text,f.x,y);c.fillText(f.text,f.x,y)}
+ if(milestone){
+  const p=(now-milestone.t)/1150;
+  if(p>=1)milestone=null;
+  else{const x=fxWidth/2,y=Math.max(92,fxHeight*.20)-(reducedMotion?0:p*15),size=Math.min(fxWidth*.11,44);c.globalAlpha=Math.min(1,(1-p)*3);c.textAlign='center';c.textBaseline='middle';c.font='900 '+size+'px system-ui';c.lineJoin='round';c.lineWidth=7;c.strokeStyle='white';c.fillStyle=fxColors[comboTier(milestone.n)+2];c.strokeText(milestone.n+' COMBO!',x,y);c.fillText(milestone.n+' COMBO!',x,y);c.font='800 15px system-ui';c.lineWidth=4;c.strokeText(milestone.message,x,y+size*.75);c.fillText(milestone.message,x,y+size*.75)}
+ }
+ c.globalAlpha=1;
+}
+
 function addKeyMesh(parent, geometry, material, y) {const mesh=new T.Mesh(geometry,material);mesh.position.y=y;parent.add(mesh);return mesh}
 const matPool=new Map();
 function detailMat(color){if(!matPool.has(color))matPool.set(color,new T.MeshPhysicalMaterial({color,roughness:.40,clearcoat:.28}));return matPool.get(color)}
@@ -486,10 +564,10 @@ $('auto-speed').onchange=e=>{keyConfig.speed=e.target.value;saveKeyOptions()};
 $('keycap-target').onchange=e=>selectKey(Number(e.target.value));
 $('keycap-quantity').onchange=e=>{
  const n=Number(e.target.value);if(!quantityOptions.includes(n)||n===keyConfig.count)return;
- stopAuto();keyConfig.count=n;populateTargets();makeKeyBoard();saveKeyOptions();
+ stopAuto();clearCombo(true);keyConfig.count=n;populateTargets();makeKeyBoard();saveKeyOptions();
 };
 function setEditing(value){
- editing=value;if(editing)stopAuto();pressedKeys.clear();grab=null;
+ editing=value;if(editing){stopAuto();clearCombo(true)}pressedKeys.clear();grab=null;
  $('keycap-settings').hidden=!editing;$('app').classList.toggle('editing',editing);
  $('keycap-more').classList.toggle('on',editing);$('keycap-more').setAttribute('aria-expanded',String(editing));
  $('keycap-more').textContent=editing?'교체 완료':'키캡 교체';
@@ -498,7 +576,7 @@ function setEditing(value){
 }
 $('keycap-more').onclick=()=>setEditing(!editing);
 function resetWorkshop(){
- stopAuto();
+ stopAuto();clearCombo(true);
  if(editing)setEditing(false);
  Object.assign(keyConfig,{count:1,paint:0,led:'none',finish:'matte',depth:'standard',sound:0,speed:'normal',
  items:Array.from({length:16},()=>({model:'classic',paint:0,finish:'matte'}))});
@@ -531,7 +609,7 @@ function processAuto(now){
  autoLast=index;holdKey('auto',index);autoRelease=now+60+Math.random()*45;
  const interval={slow:620,normal:320,fast:155}[keyConfig.speed];autoNext=now+interval*(.76+Math.random()*.50);
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAuto();pressedKeys.clear();grab=null}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAuto();clearCombo(true);pressedKeys.clear();grab=null}});
 
 function keyAt(event) {
   const box = keyCanvas.getBoundingClientRect();
@@ -541,7 +619,7 @@ function keyAt(event) {
   return hit?.object.userData.keyIndex;
 }
 
-function holdKey(source, index) {
+function holdKey(source, index, pointer) {
   if (!capsByKey[index] || pressedKeys.has(source) || editing) return;
   const alreadyHeld = Array.from(pressedKeys.values()).includes(index);
   pressedKeys.set(source,index);
@@ -549,7 +627,7 @@ function holdKey(source, index) {
   capsByKey[index].travel = keyDepth[keyConfig.depth] * .60;
   switchSound(index);
   const key=capsByKey[index];key.flash=1;key.glow=keyConfig.led==='rainbow'?new T.Color().setHSL(Math.random(),.9,.56).getHex():ledColors[keyConfig.led];keyFrameDirty=true;
-  if(source!=='auto'){buzz(9);completed()}
+  if(source!=='auto'){buzz(9);recordCombo(index,pointer);completed()}
 }
 function releaseKey(source) {
   const index = pressedKeys.get(source);
@@ -563,7 +641,7 @@ keyCanvas.addEventListener('pointerdown',event=>{
   keyCanvas.focus({preventScroll:true});
   keyCanvas.setPointerCapture(event.pointerId);
   const index = keyAt(event);
-  if (index !== undefined) {if(editing)selectKey(index);else holdKey(event.pointerId,index)}
+  if (index !== undefined) {if(editing)selectKey(index);else holdKey(event.pointerId,index,event)}
   else if (!grab) grab = {id:event.pointerId, x:event.clientX, y:event.clientY};
 });
 keyCanvas.addEventListener('pointermove',event=>{
@@ -589,7 +667,7 @@ keyCanvas.addEventListener('keydown',event=>{
   if(editing)selectKey(index);else holdKey(event.code,index);
 });
 window.addEventListener('keyup',event=>releaseKey(event.code));
-window.addEventListener('blur',()=>{ stopAuto();pressedKeys.clear(); grab=null; });
+window.addEventListener('blur',()=>{ stopAuto();clearCombo(true);pressedKeys.clear(); grab=null; });
 keyCanvas.addEventListener('blur',()=>{
   for (const source of pressedKeys.keys()) if (typeof source === 'string'&&source!=='auto') releaseKey(source);
 });
@@ -598,7 +676,7 @@ populateTargets();makeKeyBoard();
 updateKeyOptions();
 keyCanvas.tabIndex=0;
 keyCanvas.setAttribute('aria-label','3D 키캡. 스페이스로 첫 키를 누를 수 있습니다.');
-function resize(){const width=stage.clientWidth,height=stage.clientHeight;if(!width||!height)return;renderer.setSize(width,height,false);fitKeyCamera();}
+function resize(){const width=stage.clientWidth,height=stage.clientHeight;if(!width||!height)return;renderer.setSize(width,height,false);resizeCombo(width,height);fitKeyCamera();}
 new ResizeObserver(resize).observe(stage);resize();$('status').hidden=true;
 function renderKeyWorkshop(now){
  processAuto(now);
@@ -625,5 +703,6 @@ function renderKeyWorkshop(now){
  if(moving||keyFrameDirty)renderer.render(keyScene,keyCamera);
  keyFrameDirty=false;
 }
-function loop(now){renderKeyWorkshop(now);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function loop(now){renderKeyWorkshop(now);renderCombo(now);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+
 
