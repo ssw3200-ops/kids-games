@@ -59,7 +59,7 @@
   const play = details.querySelector('.hub-rank-play');
   const tabs = [...details.querySelectorAll('[data-period]')];
   const groups = [
-    ['인기 게임',[["suika","🍉 수박 만들기"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"]]],
+    ['인기 게임',[["suika","🍉 수박 만들기"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["wax","왁뿌볼"],["keycap","키캡 ASMR"],["princess","공주님 꾸미기"],["gem","보석 탐험대"],["snake","뱀과 사다리"],["same-picture","똑같은 그림 찾기"],["animal-match","동물 친구 짝 맞추기"]]],
     ['쑥쑥 무브',[["move-0","방울 팡팡"],["move-1","좌우 퀴즈"],["move-2","과녁 맞추기"],["move-3","포즈 따라 하기"],["move-4","순서 기억하기"],["move-5","리듬 흔들기"]]],
     ['쑥쑥 무브 · 클래식',[["classic-0","과일 닌자"],["classic-1","두더지 잡기"],["classic-2","벽 피하기"],["classic-3","별 잡기"],["classic-4","동작 미션"],["classic-5","무궁화 놀이"],["classic-6","신호등 반응"],["classic-7","박수 챌린지"],["classic-8","수학놀이"],["classic-9","숫자 순서 터치"],["classic-10","수 세기"],["classic-11","다른 하나 찾기"],["classic-12","순서 기억"],["classic-13","짝 맞추기"],["classic-14","한글 낱말"],["classic-15","첫소리 찾기"],["classic-16","영어 단어"],["classic-17","알파벳 짝꿍"],["classic-18","색깔 찾기"],["classic-19","모양 찾기"]]]
   ];
@@ -71,12 +71,12 @@
   function gameUrl(game){
     if(game==='suika')return 'https://ssw3200-ops.github.io/suika-game/';
     if(game==='worm')return 'https://ssw3200-ops.github.io/worm-game/';
-    if(game==='aquarium')return 'https://ssw3200-ops.github.io/kids-games/aquarium/';
+    const path={aquarium:'aquarium',wax:'wakppubol',keycap:'keycap',princess:'princess',gem:'gem-jungle',snake:'snake-ladders','same-picture':'same-picture','animal-match':'animal-match'}[game];if(path)return 'https://ssw3200-ops.github.io/kids-games/'+path+'/';
     return 'https://ssw3200-ops.github.io/ssuk-move/';
   }
   function token(){
     try {
-      const session=JSON.parse(localStorage.getItem('sb-axzrmvscefigrttrbier-auth-token')||'null');
+      const session=JSON.parse(localStorage.getItem('kids-ranking-auth-v1')||'null');
       if(session?.access_token && (!session.expires_at || session.expires_at > Date.now()/1000+5)) return session.access_token;
     }catch{}
     return null;
@@ -117,7 +117,7 @@
       if(!entries.length)empty('✨ 아직 등록된 기록이 없어요. 첫 번째 주인공이 되어 보세요!');
       else list.replaceChildren(...entries.slice(0,5).map(row));
       const me=entries.find(r=>r.is_me);
-      mine.textContent=me?me.rank+'위 · '+Number(me.score).toLocaleString('ko-KR')+'점 · '+me.nickname:'아직 표시할 내 기록이 없어요.';
+      mine.textContent=me?me.rank+'위 · '+Number(me.score).toLocaleString('ko-KR')+(window.KidsRank?.games.find(g=>g.id===game)?.unit||'점')+' · '+me.nickname:'아직 표시할 내 기록이 없어요.';
       status.textContent='TOP 5 · 한국 시간';
     }catch(e){
       if(id!==request)return;
@@ -132,6 +132,7 @@
   const wide=matchMedia('(min-width:920px)');
   details.open=wide.matches;
   wide.addEventListener?.('change',e=>{details.open=e.matches});
+  window.addEventListener('kids-ranking-joined',()=>{if(details.open)load()});
   window.addEventListener('focus',()=>{if(details.open)load()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&details.open)load()});
   setInterval(()=>{if(!document.hidden&&details.open)load()},60000);
