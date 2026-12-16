@@ -212,6 +212,28 @@
     line-height: 1;
     filter: drop-shadow(0 2px 2px #6c0a1d);
   }
+
+  /* Gem Jungle: miniature puzzle-board art matching the game. */
+  .art.gem-jungle {
+    position: relative; isolation: isolate; overflow: hidden;
+    background: radial-gradient(ellipse at 16% 5%, #9acb77, transparent 48%),
+                radial-gradient(ellipse at 90% 100%, #679458, transparent 52%),
+                linear-gradient(140deg, #367951, #173b33);
+    box-shadow: inset 0 0 14px #183d3099, 0 2px 4px #20262524;
+  }
+  .art.gem-jungle .gem-board {
+    position: absolute; width: 72%; aspect-ratio: 1; left: 14%; bottom: 7%;
+    display: grid; grid-template-columns: repeat(5,1fr); grid-template-rows: repeat(5,1fr);
+    gap: 3%; padding: 5%; border-radius: 12%; box-sizing: border-box;
+    background: linear-gradient(140deg,#c59b64,#795231);
+    border: 2px solid #6e4a29; box-shadow: 0 3px 0 #513c27,0 5px 10px #142d29aa;
+  }
+  .art.gem-jungle .gem-board i { border-radius: 22%; background:#674b36; box-shadow:inset 0 1px 2px #3d2c28aa; }
+  .art.gem-jungle .gem-board i:nth-child(1),.art.gem-jungle .gem-board i:nth-child(2),.art.gem-jungle .gem-board i:nth-child(6) { background:linear-gradient(135deg,#91e6dc,#29999e); }
+  .art.gem-jungle .gem-board i:nth-child(7),.art.gem-jungle .gem-board i:nth-child(8),.art.gem-jungle .gem-board i:nth-child(13),.art.gem-jungle .gem-board i:nth-child(18) { background:linear-gradient(135deg,#ffd889,#e99430); }
+  .art.gem-jungle .gem-board i:nth-child(11),.art.gem-jungle .gem-board i:nth-child(12),.art.gem-jungle .gem-board i:nth-child(16),.art.gem-jungle .gem-board i:nth-child(21) { background:linear-gradient(135deg,#e2befa,#9962ce); }
+  .art.gem-jungle .gem-board i:nth-child(14),.art.gem-jungle .gem-board i:nth-child(15),.art.gem-jungle .gem-board i:nth-child(19),.art.gem-jungle .gem-board i:nth-child(20) { background:linear-gradient(135deg,#f6ddad,#c3a375); }
+  .art.gem-jungle .gem-jewel { position:absolute; z-index:2; left:50%; top:2%; transform:translateX(-50%); font-size:clamp(20px,5vw,40px); line-height:1; filter:drop-shadow(0 2px 2px #174338); }
 </style>
 </head>
 <body>
@@ -252,12 +274,14 @@
     {cover:"keycap", name:"키캡 ASMR",
      desc:"기계식 키캡을 눌러 즐기는 3D ASMR", path:"kids-games/keycap/"},
     {cover:"santa", name:"산타 룰렛",
-     desc:"룰렛을 돌려 크리스마스 선물 고르기", path:"santa-roulette/"}
+     desc:"룰렛을 돌려 크리스마스 선물 고르기", path:"santa-roulette/"},
+    {cover:"gem-jungle", name:"보석 탐험대",
+     desc:"블록을 맞추는 정글 보석 퍼즐", path:"kids-games/gem-jungle/"}
   ];
   document.getElementById("games").innerHTML = GAMES.map(game => `
     <li>
       <a class="game" href="${game.url || BASE + game.path}" target="_blank" rel="noopener">
-        <span class="art ${game.cover}" aria-hidden="true">${game.cover === "santa" ? '<span class="santa-pin">🎅</span>' : ""}</span>
+        <span class="art ${game.cover}" aria-hidden="true">${game.cover === "santa" ? '<span class="santa-pin">🎅</span>' : game.cover === "gem-jungle" ? '<span class="gem-jewel">💎</span><span class="gem-board">' + "<i></i>".repeat(25) + "</span>" : ""}</span>
         <span class="name">${game.name}</span>
         <span class="desc">${game.desc}</span>
       </a>
