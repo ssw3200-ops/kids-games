@@ -58,11 +58,7 @@
   const mine = details.querySelector('.hub-rank-mine span');
   const play = details.querySelector('.hub-rank-play');
   const tabs = [...details.querySelectorAll('[data-period]')];
-  const groups = [
-    ['인기 게임',[["suika","🍉 수박 만들기"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["wax","왁뿌볼"],["keycap","키캡 ASMR"],["princess","공주님 꾸미기"],["gem","보석 탐험대"],["snake","뱀과 사다리"],["same-picture","똑같은 그림 찾기"],["animal-match","동물 친구 짝 맞추기"]]],
-    ['쑥쑥 무브',[["move-0","방울 팡팡"],["move-1","좌우 퀴즈"],["move-2","과녁 맞추기"],["move-3","포즈 따라 하기"],["move-4","순서 기억하기"],["move-5","리듬 흔들기"]]],
-    ['쑥쑥 무브 · 클래식',[["classic-0","과일 닌자"],["classic-1","두더지 잡기"],["classic-2","벽 피하기"],["classic-3","별 잡기"],["classic-4","동작 미션"],["classic-5","무궁화 놀이"],["classic-6","신호등 반응"],["classic-7","박수 챌린지"],["classic-8","수학놀이"],["classic-9","숫자 순서 터치"],["classic-10","수 세기"],["classic-11","다른 하나 찾기"],["classic-12","순서 기억"],["classic-13","짝 맞추기"],["classic-14","한글 낱말"],["classic-15","첫소리 찾기"],["classic-16","영어 단어"],["classic-17","알파벳 짝꿍"],["classic-18","색깔 찾기"],["classic-19","모양 찾기"]]]
-  ];
+  const groups = [["인기 게임",[["suika","🍉 수박 만들기"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["gem","보석 탐험대"],["snake","뱀과 사다리"],["same-picture","똑같은 그림 찾기"],["animal-match","동물 친구 짝 맞추기"]]]];
   groups.forEach(([title,items])=>{
     const group=document.createElement('optgroup');group.label=title;
     items.forEach(([id,name])=>group.append(new Option(name,id)));select.append(group);
@@ -71,8 +67,8 @@
   function gameUrl(game){
     if(game==='suika')return 'https://ssw3200-ops.github.io/suika-game/';
     if(game==='worm')return 'https://ssw3200-ops.github.io/worm-game/';
-    const path={aquarium:'aquarium',wax:'wakppubol',keycap:'keycap',princess:'princess',gem:'gem-jungle',snake:'snake-ladders','same-picture':'same-picture','animal-match':'animal-match'}[game];if(path)return 'https://ssw3200-ops.github.io/kids-games/'+path+'/';
-    return 'https://ssw3200-ops.github.io/ssuk-move/';
+    const path={aquarium:'aquarium',gem:'gem-jungle',snake:'snake-ladders','same-picture':'same-picture','animal-match':'animal-match'}[game];if(path)return 'https://ssw3200-ops.github.io/kids-games/'+path+'/';
+    return 'https://ssw3200-ops.github.io/kids-games/';
   }
   function token(){
     try {
