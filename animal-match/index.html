@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fff8e9">
-<title>동물 친구 짝 맞추기</title>
+<title>짝 맞추기</title>
 <style>
 :root{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#3e4b40;background:#fff8e9;font-synthesis:none;--green:#438c62;--dark:#346449;--cream:#fffdf6;--shadow:#d7d9b7}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;background:radial-gradient(ellipse at 12% 14%,#fff 0,transparent 22%),linear-gradient(180deg,#e2f3ff 0,#f3fbef 45%,#fff8df 100%)}button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:inherit;user-select:none}button:focus-visible{outline:4px solid #387ac8;outline-offset:5px}button:disabled{cursor:default}button:not(:disabled):active{transform:translateY(3px)}[hidden]{display:none!important}
@@ -110,14 +110,14 @@ h1{color:#28583f;text-shadow:0 3px 0 #dce9d5;position:relative;letter-spacing:-.
 <main>
 <section id="start" class="screen intro" aria-label="난이도 선택">
 <div class="hero" aria-hidden="true"><div class="hero-card"><span data-art="🐶">🐶</span></div><div class="hero-card"><span data-art="🐰">🐰</span></div><div class="hero-card"><span data-art="🐱">🐱</span></div></div>
-<h1>동물 친구<br>짝 맞추기</h1><p>같은 동물 친구를 찾아요!</p>
+<h1>짝 맞추기</h1><p>같은 동물 친구를 찾아요!</p>
 <div class="choose">
 <button class="mode easy" data-pairs="3"><div class="mode-animals" aria-hidden="true"><span data-art="🐶">🐶</span><span data-art="🐱">🐱</span><span data-art="🐰">🐰</span></div><strong>쉬움</strong><small>카드 6장 · 3쌍</small><span class="mode-theme">우리 집 동물 친구</span></button>
 <button class="mode normal" data-pairs="6"><div class="mode-animals" aria-hidden="true"><span data-art="🦁">🦁</span><span data-art="🐘">🐘</span><span data-art="🦒">🦒</span></div><strong>보통</strong><small>카드 12장 · 6쌍</small><span class="mode-theme">동물원 친구</span></button>
 <button class="mode hard" data-pairs="10"><div class="mode-animals" aria-hidden="true"><span data-art="🐙">🐙</span><span data-art="🦋">🦋</span><span data-art="🐢">🐢</span></div><strong>어려움</strong><small>카드 20장 · 10쌍</small><span class="mode-theme">자연 탐험 친구</span></button>
 </div>
 </section>
-<section id="game" class="screen game" aria-label="동물 친구 짝 맞추기 게임" hidden>
+<section id="game" class="screen game" aria-label="짝 맞추기 게임" hidden>
 <div class="game-head"><div class="game-top"><span class="mode-tag" id="modeLabel"></span><span class="count" id="count"></span></div><div class="stars" id="stars" aria-hidden="true"></div><p class="message" id="message" role="status" aria-live="polite">카드를 두 장 골라요!</p></div>
 <div class="board" id="board" role="group" aria-label="카드"></div>
 <div class="actions"><button class="small-btn" id="restart">↻ 다시 하기</button><button class="small-btn" id="levels">난이도 선택</button></div>
