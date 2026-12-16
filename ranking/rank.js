@@ -12,6 +12,7 @@ let clientPromise, currentNickname=null, identityPromise;
 const sessions=new Map();
 const askedKey='kids-ranking-offered-v2';
 let consentPromise=null, nicknameDialogActive=false;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const autoStyle=()=>1+Math.floor(Math.random()*styleNames.length);
 function offered(){try{return localStorage.getItem(askedKey)==='1'}catch{return false}}
 function markOffered(){try{localStorage.setItem(askedKey,'1')}catch{}}
@@ -42,13 +43,30 @@ function begin(id){
  if(!games.some(g=>g.id===id))return;
  const ready=allowRanking();
  const state={score:0,last:0,busy:false,started:Date.now(),day:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),run:null};
- state.promise=ready.then(ok=>ok?identity():null).then(n=>n?rpc('rank_start',{p_game:id}):null).then(run=>state.run=run).catch(()=>null);
+ state.promise=ready.then(ok=>ok?identity():null).then(n=>n?rpc('rank_start',{p_game:id}):null).then(run=>{state.run=run;state.runReadyAt=Date.now();return run}).catch(()=>null);
  sessions.set(id,state);
 }
 async function send(id,score,continuous=false){
- let state=sessions.get(id);if(!state||!Number.isSafeInteger(score)||score<0)return false;
+ const state=sessions.get(id);
+ if(!state||!Number.isSafeInteger(score)||score<0||(!continuous&&state.finished))return false;
  if(continuous){state.score=Math.max(state.score,score);if(state.busy||Date.now()-state.last<11000)return false;score=state.score}
- state.busy=true;try{const run=await state.promise;if(!run||!readOpt()||sessions.get(id)!==state)return false;let ok=await rpc('rank_submit',{p_run:run,p_score:score});if(ok){state.last=Date.now();queueRankName(id,state,score,continuous);return true}return false}catch{return false}finally{state.busy=false}
+ else {if(state.busy)return false;state.finished=true}
+ state.busy=true;
+ try{
+  const run=await state.promise;
+  if(!run||!readOpt()||(continuous&&sessions.get(id)!==state))return false;
+  // Sessions are created asynchronously. Give short rounds the server's required minimum duration.
+  const wait=1100-(Date.now()-state.runReadyAt);
+  if(wait>0)await delay(wait);
+  if(!readOpt()||(continuous&&sessions.get(id)!==state))return false;
+  let ok;
+  for(let attempt=0;attempt<2;attempt++){
+   try{ok=await rpc('rank_submit',{p_run:run,p_score:score});break}
+   catch(error){if(attempt||!(error instanceof TypeError||!error?.code||String(error.code).startsWith('5')))throw error;await delay(650)}
+  }
+  if(ok){state.last=Date.now();queueRankName(id,state,score,continuous);return true}
+  return false;
+ }catch{return false}finally{state.busy=false}
 }
 function activity(id,amount=1){
  if(!games.some(g=>g.id===id)||(!readOpt()&&offered()&&!consentPromise))return;
@@ -80,28 +98,63 @@ function best(id,score){
  };
  schedule(2500);
 }
-// Result-only nickname prompt. Continuous games wait until play settles.
-const prompted=new Set(), checking=new Set();
+// Show the nickname editor from a finished game, without opening the leaderboard.
+// A new completed round can qualify again. Endless games prompt once per play session
+// after input settles, so the modal never interrupts each tap or catch.
+const roundActivity=new Set(['gem','snake']);
+const pendingNames=[];
+let nameQueueTimer=null;
+function pumpRankNames(){
+ clearTimeout(nameQueueTimer);nameQueueTimer=null;
+ if(!readOpt()){pendingNames.length=0;return}
+ if(!pendingNames.length)return;
+ if(nicknameDialogActive||document.getElementById('kr-dialog')){nameQueueTimer=setTimeout(pumpRankNames,300);return}
+ const entry=pendingNames.shift();
+ if(sessions.get(entry.id)!==entry.state){pumpRankNames();return}
+ showRankName(entry.game,entry.period,entry.record);
+}
 function queueRankName(id,state,score,continuous){
- if(score<=0||prompted.has(id))return;
+ const once=continuous&&!roundActivity.has(id);
+ if(score<=0||(once&&state.namePrompted))return;
  clearTimeout(state.nameTimer);
- const check=async()=>{
-  if(!readOpt()||prompted.has(id)||sessions.get(id)!==state)return;
-  if(continuous&&Date.now()-(state.lastAction||0)<3000){state.nameTimer=setTimeout(check,3100);return}
-  if(nicknameDialogActive||document.getElementById('kr-dialog')){state.nameTimer=setTimeout(check,2000);return}
-  if(checking.has(id))return;checking.add(id);
+ const check=async(attempt=0)=>{
+  if(!readOpt()||(once&&state.namePrompted)||sessions.get(id)!==state)return;
+  if(continuous&&!roundActivity.has(id)&&Date.now()-(state.lastAction||0)<3000){
+   state.nameTimer=setTimeout(()=>check(attempt),Math.max(150,3050-(Date.now()-state.lastAction)));return
+  }
+  if(state.nameChecking){state.nameTimer=setTimeout(()=>check(attempt),300);return}
+  state.nameChecking=true;
+  let failed=false;
   try{
    const game=id.startsWith('suika-')?'suika':id;
-   for(const period of (id==='wax'?['week']:['week','day','all'])){
-    const rows=await rpc('rank_board',{p_game:game,p_period:period}), me=rows?.find(x=>x.is_me);
-    if(!me||Number(me.rank)>3||Number(me.score)<=0)continue;
-    if(!continuous&&Number(me.score)!==score)continue;
-    if(nicknameDialogActive||document.getElementById('kr-dialog')){state.nameTimer=setTimeout(check,2000);return}
-    prompted.add(id);showRankName(game,period,me);break;
+   const periods=id==='wax'?['week']:['week','day','all'];
+   const rows=await Promise.allSettled(periods.map(p_period=>rpc('rank_board',{p_game:game,p_period})));
+   if(!readOpt()||sessions.get(id)!==state)return;
+   if(once&&Date.now()-(state.lastAction||0)<3000){state.nameTimer=setTimeout(()=>check(attempt),Math.max(150,3050-(Date.now()-state.lastAction)));return}
+   failed=rows.some(x=>x.status==='rejected');
+   // Preserve the existing weekly-first policy (wax always uses weekly standings).
+   for(let i=0;i<rows.length;i++){
+    const result=rows[i];
+    if(result.status!=='fulfilled')continue;
+    const me=result.value?.find(x=>x.is_me);
+    const rank=Number(me?.rank),savedScore=Number(me?.score);
+    if(!Number.isInteger(rank)||rank<1||rank>3||!(savedScore>0))continue;
+    // For high-score games, qualify only if this round matches the actual board record.
+    if(!continuous&&savedScore!==score)continue;
+    if(once)state.namePrompted=true;
+    if(continuous){
+     const signature=periods[i]+':'+rank+':'+savedScore;
+     if(state.lastNameSignature===signature)return;
+     state.lastNameSignature=signature;
+    }
+    pendingNames.push({id,game,period:periods[i],record:me,state,continuous});
+    pumpRankNames();return;
    }
-  }catch{}finally{checking.delete(id)}
+  }catch{failed=true}
+  finally{state.nameChecking=false}
+  if(failed&&attempt<2&&readOpt())state.nameTimer=setTimeout(()=>check(attempt+1),700*(attempt+1));
  };
- state.nameTimer=setTimeout(check,continuous?3500:350);
+ state.nameTimer=setTimeout(()=>check(),continuous&&!roundActivity.has(id)?Math.max(0,3050-(Date.now()-(state.lastAction||0))):0);
 }
 function showRankName(id,period,record){
  installStyle();nicknameDialogActive=true;
@@ -109,10 +162,11 @@ function showRankName(id,period,record){
  const d=el('dialog',null,{id:'kr-dialog','aria-label':'랭킹 진입 축하'});
  const heading=el('h2','🏆 '+label+' '+record.rank+'위 달성!');
  const msg=el('p',(game?.title||'게임')+' · '+Number(record.score).toLocaleString('ko-KR')+(game?.unit||''));
- const input=el('input',null,{type:'text',maxlength:'12',placeholder:'닉네임 (선택)','aria-label':'랭킹 닉네임',autocomplete:'off'});
+ const current=el('p','현재 저장된 별명: '+String(record.nickname||currentNickname||'자동 별명'));
+ const input=el('input',null,{type:'text',maxlength:'12',placeholder:'새 닉네임 (선택)','aria-label':'랭킹 닉네임',autocomplete:'off'});
  input.style.cssText='width:100%;padding:12px;border:1px solid #b8cec3;border-radius:10px;font:inherit;color:#213c34;background:white';
- const help=el('p','2~12자 한글·영문·숫자·밑줄로 별명을 정해요. 실명과 연락처는 쓰지 마세요. 별명은 모든 게임에 함께 적용돼요.');
- const status=el('p','',{'aria-live':'polite'}), actions=el('div',null,{class:'kr-controls'}), save=el('button','저장',{class:'kr-button',type:'button'}), auto=el('button','자동 별명으로 저장',{class:'kr-secondary',type:'button'});
+ const help=el('p','2~12자 한글·영문·숫자·밑줄로 별명을 정해요. 실명과 연락처는 쓰지 마세요. 빈칸으로 저장하면 현재 별명이 유지돼요. 별명은 모든 게임에 함께 적용돼요.');
+ const status=el('p','',{'aria-live':'polite'}), actions=el('div',null,{class:'kr-controls'}), save=el('button','저장',{class:'kr-button',type:'button'}), auto=el('button','현재 별명으로 저장',{class:'kr-secondary',type:'button'});
  const close=()=>{d.close();window.dispatchEvent(new Event('kids-ranking-joined'))};
  auto.onclick=close;
  save.onclick=async()=>{
@@ -124,9 +178,9 @@ function showRankName(id,period,record){
   catch(e){status.textContent=e?.code==='23505'?'이미 사용 중인 별명이에요. 다른 별명을 골라 주세요.':'별명을 저장하지 못했어요. 자동 별명으로 남기거나 다시 시도해 주세요.';save.disabled=auto.disabled=false}
  };
  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save.click()}});
- actions.append(save,auto);d.append(heading,msg,input,help,status,actions);document.body.append(d);
+ actions.append(save,auto);d.append(heading,msg,current,input,help,status,actions);document.body.append(d);
  d.addEventListener('cancel',e=>{e.preventDefault();if(!save.disabled)close()});
- d.addEventListener('close',()=>{nicknameDialogActive=false;d.remove()},{once:true});d.showModal();
+ d.addEventListener('close',()=>{nicknameDialogActive=false;d.remove();pumpRankNames()},{once:true});d.showModal();
 }
 const el=(tag,txt,attrs={})=>{const e=document.createElement(tag);if(txt!==null)e.textContent=txt;for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e};
 function installStyle(){if(document.getElementById('kr-style'))return;const s=el('style',`

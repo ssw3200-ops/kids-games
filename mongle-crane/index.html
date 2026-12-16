@@ -1313,8 +1313,7 @@ function initGame(C){
       const stat=node('div');stat.append(node('strong',value),node('span',title));stats.append(stat);
     }
     const retry=node('button','다시 하기','primary');retry.onclick=closePanel;
-    const ranks=node('button','랭킹 보기','chip');ranks.onclick=()=>{newRound();el('rankingBtn').click();};
-    modalBody.append(stats,node('p',`이 기기 최고 ${number(bestRecord?.score||0)}점`),retry,ranks);retry.focus();
+    modalBody.append(stats,node('p',`이 기기 최고 ${number(bestRecord?.score||0)}점`),retry);retry.focus();
   }
   newRound=()=>{
     x=startX;y=topY;z=0;vx=vz=0;travelSpeed=0;angle=.74;lastMoveSound=0;coins=5;score=combo=dollCount=feverCount=charge=fever=turnWins=0;
