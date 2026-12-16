@@ -966,7 +966,7 @@ function initGame(C){
   const cabinetWidth=610,centerX=cabinetWidth/2,back=-172,front=172;
   const floor=320,trayY=348,trayBottom=385,divider=88,dividerTop=293,chuteBack=front-104;
   const homeX=divider/2,homeZ=(front+chuteBack)/2,railY=54,topY=77,startX=338;
-  const minZ=back+27,maxZ=front-27,stepTime=.0125,baseClawScale=1.16;
+  const minZ=back+27,maxZ=front-27,stepTime=.0125,baseClawScale=1.12;
   const categories={wall:1,doll:2,claw:4,divider:8};
   const plushMaterial=new Material("plush"),padMaterial=new Material("claw pad");
   const profile=[[0,0],[7,11],[13,25],[13,38],[8,49],[-4,56]];
@@ -1009,7 +1009,9 @@ function initGame(C){
   function addDoll(def,px,py,pz,spin=0,sizeFactor=1,heading=0){
     const scale=1.67*(def.variant?def.scale:Math.min(1.27,def.scale*.85))*sizeFactor;
     const collisionScale=scale*.96;
-    const baseMass=def.id==='royal'?3.4:def.id==='chick'?.66:def.id==='bunny'?.82:1.05;
+    const baseMass=def.id==='royal'?3.4:def.id==='chick'?.66:def.id==='bunny'?.82:
+      ['capy','whale','toast','panda','robot','teddy'].includes(def.id)?1.24:
+      ['berry','shrimp','sushi','bee','cloud'].includes(def.id)?.79:1.05;
     const mass=baseMass*sizeFactor*sizeFactor;
     const body=new Body({mass,material:plushMaterial,position:new Vec3(px,py,pz),linearDamping:.26,angularDamping:.62,
       collisionFilterGroup:categories.doll,collisionFilterMask:categories.wall|categories.doll|categories.claw|categories.divider,
@@ -1043,7 +1045,7 @@ function initGame(C){
     world.defaultContactMaterial.contactEquationStiffness=8e5;
     world.defaultContactMaterial.contactEquationRelaxation=4;
     world.addContactMaterial(new ContactMaterial(plushMaterial,padMaterial,{
-      friction:.53,restitution:0,contactEquationStiffness:52000,contactEquationRelaxation:8
+      friction:.41,restitution:0,contactEquationStiffness:52000,contactEquationRelaxation:8
     }));
     const depth=front-back,wallHeight=trayBottom+24;
     block(-45,wallHeight/2,0,90,wallHeight,depth+180);
@@ -1120,7 +1122,7 @@ function initGame(C){
       if(phase==='down'&&!contactAge&&Math.hypot(p.x-x,p.z-z)<33*clawScale)contactAge=age;
       if(!hitIds.has(doll.body.id)){
         hitIds.add(doll.body.id);
-        gainFever(9);
+        gainFever(5);
         if(doll.def.id==='bomb'&&doll.armed)bombQueue.add(doll);
       }
     }
@@ -1134,7 +1136,7 @@ function initGame(C){
     el('machine').classList.toggle('fevers',fever>0);
   }
   const messages={
-    aim:['조준 대기','조이스틱으로 조준 · 화면 드래그로 회전'],
+    aim:['조준 대기','가벼운 인형의 몸통 중앙을 조준하세요 · 드래그로 회전'],
     down:['집게 하강','집게가 내려가는 중'],
     closing:['SUPER GRIP','타이밍 링이 겹치는 순간 한 번 더!'],
     lift:['집게 상승','인형을 들어 올리는 중'],
@@ -1198,13 +1200,20 @@ function initGame(C){
   function grip(doll,kind,pinch,quality){
     const body=doll.body;
     const offset=body.pointToWorldFrame(pinch).vsub(rail.position);
-    const force=body.mass*(1190+quality*1200);
+    // Motor strength is limited independently of toy mass. A large or poorly
+    // centered toy is therefore more likely to slip under its own weight.
+    const boost=kind==='perfect'?260:kind==='fever'?160:kind==='magnet'?230:0;
+    const motorForce=1050+quality*970+boost;
+    // The crown lion has an existing two-stage loosening mechanic: it must
+    // still lift briefly before a failed attempt can make it lighter.
+    const force=doll.def.id==='royal'&&doll.damage<2
+      ?Math.max(motorForce,body.mass*(kind==='heavy'?1640:1450)):motorForce;
     const link=new PointToPointConstraint(rail,offset,body,pinch,force);
-    for(const eq of link.equations)eq.setSpookParams(15500+quality*18000,5,stepTime);
+    for(const eq of link.equations)eq.setSpookParams(12500+quality*16000,5,stepTime);
     world.addConstraint(link);
     body.collisionFilterMask&=~categories.claw;
     body.wakeUp();
-    grips.push({doll,link,kind,quality,reserve:.30+quality*.84});
+    grips.push({doll,link,kind,quality,force,reserve:Math.max(kind==='heavy'?.72:0,.24+quality*.88)});
     const py=body.position.y;
     snapshots.set(doll,{start:py,min:py,damaged:false});
   }
@@ -1215,22 +1224,27 @@ function initGame(C){
   function findGrips(){
     const target=dolls.map(doll=>{
       const p=doll.body.position;
-      const pads=(touches.get(doll)||[]).filter(hit=>world.time-hit.at<(perfect?.27:.21));
+      const pads=(touches.get(doll)||[]).filter(hit=>world.time-hit.at<(perfect?.23:.18));
       const offCenter=Math.hypot(p.x-x,p.z-z)/(doll.scale*19);
       return {doll,pads,offCenter,dy:p.y-y};
     }).filter(({dy,offCenter,pads})=>{
-      const maxOffset=(pads.length>=2?1.05:.56)+(perfect?.16:0);
-      return (pads.length>=2||(pads.length===1&&offCenter<.44))&&dy>=4&&dy<=96*clawScale&&offCenter<=maxOffset;
-    }).sort((a,b)=>a.offCenter-b.offCenter+(b.pads.length-a.pads.length)*.30)[0];
-    if(!target)return;
+      // At least two fingers must actually make recent contact. Brushing a
+      // single ear or side is not enough to attach a toy to the claw.
+      const maxOffset=(pads.length>=3?.96:.78)+(perfect?.12:0)+(fever?.07:0);
+      return pads.length>=2&&dy>=4&&dy<=90*clawScale&&offCenter<=maxOffset;
+    }).sort((a,b)=>a.offCenter-b.offCenter+(b.pads.length-a.pads.length)*.32)[0];
+    if(!target){announce('집게가 헛잡았어요',.78);return;}
     const {doll,pads,offCenter}=target;
     const pinch=new Vec3();
     for(const {point} of pads)pinch.vadd(point,pinch);
     pinch.scale(1/pads.length,pinch);
-    const extra=(perfect?.20:0)+(fever?.12:0);
+    const extra=(perfect?.18:0)+(fever?.09:0);
     const heavy=doll.def.id==='royal'&&doll.damage<2&&!fever&&!perfect;
     const bruisedRoyal=doll.def.id==='royal'&&doll.damage>=2;
-    const quality=clamp(.45+(pads.length-2)*.25+(1-clamp(offCenter,0,1))*.35+extra+(bruisedRoyal?.10:0),.13,1);
+    const pinchOffset=Math.hypot(pinch.x,pinch.z)/(doll.scale*19);
+    const loadPenalty=Math.max(0,doll.body.mass-1)*.12;
+    const quality=clamp(.50+(pads.length-2)*.20+(1-clamp(offCenter,0,1))*.32
+      -Math.max(0,pinchOffset-.35)*.10-loadPenalty+extra+(bruisedRoyal?.10:0),.12,1);
     grip(doll,heavy?'heavy':perfect?'perfect':fever?'fever':'friction',pinch,quality);
     if(doll.def.id==='magnet'&&pads.length>=2){
       const closest=dolls.filter(other=>other!==doll&&other.def.id!=='royal'&&other.def.id!=='magnet')
@@ -1249,8 +1263,25 @@ function initGame(C){
     for(const item of grips){
       const body=item.doll.body;
       const offset=body.quaternion.vmult(item.link.pivotB);
-      item.reserve-=amount*(1.05-item.quality);
-      body.applyImpulse(new Vec3(0,body.mass*amount*78,0),new Vec3(offset.x*.75,0,offset.z*.75));
+      item.reserve-=amount*(1.20-item.quality)*(1+Math.max(0,body.mass-1)*.35);
+      body.applyImpulse(new Vec3(0,body.mass*amount*92,0),new Vec3(offset.x*.75,0,offset.z*.75));
+    }
+  }
+  function sendToTray(doll){
+    const body=doll.body;
+    dispensed.add(doll);
+    // Once the plush is over the opening, let it fall into the prize chute
+    // without snagging on stock outside the chute. Still require the actual
+    // tray-volume check before awarding it.
+    if(Math.abs(body.position.x-homeX)<divider*.39&&Math.abs(body.position.z-homeZ)<42){
+      body.collisionFilterMask&=~(categories.divider|categories.doll|categories.claw);
+      body.velocity.x=clamp(body.velocity.x*.16+(homeX-body.position.x)*.7,-18,18);
+      body.velocity.z=clamp(body.velocity.z*.16+(homeZ-body.position.z)*.7,-18,18);
+      body.angularVelocity.scale(.35,body.angularVelocity);
+    }else{
+      body.velocity.x=clamp(body.velocity.x*.45+(homeX-body.position.x),-35,35);
+      body.velocity.z=clamp(body.velocity.z*.45+(homeZ-body.position.z),-35,35);
+      body.angularVelocity.scale(.68,body.angularVelocity);
     }
   }
   function monitorGrips(dt){
@@ -1259,20 +1290,33 @@ function initGame(C){
       const error=rail.pointToWorldFrame(link.pivotA).distanceTo(body.pointToWorldFrame(link.pivotB));
       const transport=phase==='lift'||phase==='return';
       if(transport){
-        const wear=Math.max(0,.77-quality)*3.8+Math.max(0,error-12)*.024;
-        item.reserve-=wear*dt;
+        const load=body.mass*1050/item.force;
+        // Continuous time-based wear, not a fixed/hidden win quota. Marginal
+        // grips can lift first and gradually give way during the return.
+        const wear=.055+Math.max(0,.84-quality)*2.1+Math.max(0,load-.65)*.24
+          +Math.max(0,error-10)*.032+(phase==='return'?.045:0);
+        item.reserve-=wear*dt*(kind==='perfect'?.85:1);
+        const pressure=clamp(.58+item.reserve*.45,.58,1);
+        for(const eq of link.equations){eq.maxForce=item.force*pressure;eq.minForce=-eq.maxForce;}
         const offset=link.pivotA;
-        offset.x+=clamp(clamp(offset.x,-23,23)-offset.x,-.65,.65);
-        offset.z+=clamp(clamp(offset.z,-23,23)-offset.z,-.65,.65);
+        // Slip a little downwards before breaking free, instead of dropping
+        // an otherwise perfectly rigid attachment without warning.
+        offset.y+=dt*(Math.max(0,.56-item.reserve)*7+Math.max(0,load-.85)*4);
+        offset.x+=clamp(clamp(offset.x,-23,23)-offset.x,-.45,.45);
+        offset.z+=clamp(clamp(offset.z,-23,23)-offset.z,-.45,.45);
       }
       const heavy=kind==='heavy'&&phase==='lift'&&age>.49;
       const lostMagnet=kind==='magnet'&&transport&&!grips.some(other=>other.doll.def.id==='magnet');
-      if(!heavy&&!lostMagnet&&item.reserve>0&&error<66)continue;
+      if(!heavy&&!lostMagnet&&item.reserve>0&&error<48)continue;
       releaseGrip(item);
+      if(phase==='release'&&Math.abs(body.position.x-homeX)<divider*.39&&Math.abs(body.position.z-homeZ)<42){
+        sendToTray(doll);
+      }
       if(kind!=='magnet'&&transport){
-        heavyRelease=.22;
+        heavyRelease=.28;
         body.wakeUp();
-        el('hint').textContent='집게에서 인형이 미끄러졌어요';
+        el('hint').textContent='집게 힘이 풀려 인형을 놓쳤어요';
+        announce('앗! 미끄러졌어요',.85);
         tone(138,.13,'triangle',.055,0,68);
       }
     }
@@ -1333,7 +1377,7 @@ function initGame(C){
     if(phase==='aim'&&(coins||practice)){
       if(clawScale!==(baseClawScale*(fever?1.16:1)))claw(baseClawScale*(fever?1.16:1));
       if(!practice)coins--;
-      turnWins=0;perfect=timingUsed=false;hitIds=new Set();touches.clear();for(const doll of [...snapshots.keys(),...dispensed])doll.body.collisionFilterMask|=categories.claw|categories.divider;snapshots.clear();dispensed.clear();contactAge=0;heavyRelease=0;vx=vz=0;
+      turnWins=0;perfect=timingUsed=false;hitIds=new Set();touches.clear();for(const doll of [...snapshots.keys(),...dispensed])doll.body.collisionFilterMask|=categories.claw|categories.divider|categories.doll;snapshots.clear();dispensed.clear();contactAge=0;heavyRelease=0;vx=vz=0;
       setPhase('down');fx('drop');haptic(12);updateHUD();
     }else if(phase==='closing'&&!timingUsed){
       timingUsed=true;
@@ -1373,21 +1417,22 @@ function initGame(C){
     }else if(phase==='lift'){
       heavyRelease=Math.max(0,heavyRelease-dt);
       const weakest=grips.find(item=>item.kind!=='magnet')?.reserve??1;
-      angle=heavyRelease>.10?.68:-.46+Math.max(0,.48-weakest)*.42;
+      angle=heavyRelease>.10?.68:-.46+Math.max(0,.64-weakest)*.68;
       const speed=Math.min(lerp(56,fever?258:230,clamp(age/.34,0,1)),Math.max(44,(y-topY)*7));
       y=Math.max(topY,y-dt*speed);
       monitorGrips(dt);
-      if(y<=topY){strainGrips(.24);travelSpeed=0;setPhase('return');}
+      if(y<=topY){strainGrips(.38);travelSpeed=0;setPhase('return');}
     }else if(phase==='return'){
       heavyRelease=Math.max(0,heavyRelease-dt);
-      angle=heavyRelease>.10?.68:-.46;
+      const weakest=grips.find(item=>item.kind!=='magnet')?.reserve??1;
+      angle=heavyRelease>.10?.68:-.46+Math.max(0,.64-weakest)*.68;
       const dx=homeX-x,dz=homeZ-z,remaining=Math.hypot(dx,dz);
       travelSpeed=Math.min(travelSpeed+635*dt,210,Math.max(30,Math.sqrt(2*640*remaining)));
       const step=remaining>0?Math.min(1,travelSpeed*dt/remaining):0;
       x+=dx*step;z+=dz*step;
       monitorGrips(dt);
       if(remaining<.12){
-        strainGrips(.32);
+        strainGrips(.38);
         grips.sort((a,b)=>b.doll.body.position.y-a.doll.body.position.y);
         nextRelease=.38;
         setPhase('release');
@@ -1403,11 +1448,7 @@ function initGame(C){
         link.pivotA.z=lerp(link.pivotA.z,pinch.z,.16);
         if(age>=nextRelease){
           releaseGrip(item);
-          dispensed.add(doll);
-          if(Math.abs(body.position.x-homeX)<divider*.39&&Math.abs(body.position.z-homeZ)<42)body.collisionFilterMask&=~categories.divider;
-          body.velocity.x=clamp(body.velocity.x*.45+(homeX-body.position.x),-35,35);
-          body.velocity.z=clamp(body.velocity.z*.45+(homeZ-body.position.z),-35,35);
-          body.angularVelocity.scale(.68,body.angularVelocity);
+          sendToTray(doll);
           nextRelease=age+.32;
         }
       }
