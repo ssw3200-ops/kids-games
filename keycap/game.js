@@ -287,14 +287,18 @@ function shapeMesh(group,geo,material,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
 function ell(group,material,x,y,z,sx,sy,sz){return shapeMesh(group,sphereGeo,material,x,y,z,sx,sy,sz)}
 function makeCap(key,index){
  const it=keyConfig.items[index], model=it.model;
- const paint=key.paint;paint.color.set(shades[it.paint][1]);Object.assign(paint,finishes[it.finish]);paint.transparent=paint.opacity<1;paint.depthWrite=!paint.transparent;paint.needsUpdate=true;
+ // The surface finish belongs only to the mechanical keycap base.
+ // Sculpted toppings and characters keep their own opaque materials.
+ const paint=key.paint;paint.color.set(shades[it.paint][1]);Object.assign(paint,{roughness:.40,clearcoat:.28,opacity:1,transparent:false,depthWrite:true});paint.needsUpdate=true;
+ const base=key.basePaint;const baseColors={donut:0xe8b775,flower:0xfff5e5,star:0xf8e9bc,duck:0xfff5e5,berry:0xfff5e5,cloud:0xfff5e5};
+ base.color.set(baseColors[model]??shades[it.paint][1]);Object.assign(base,finishes[it.finish]);base.transparent=base.opacity<1;base.depthWrite=!base.transparent;base.needsUpdate=true;
  const g=key.modelGroup;g.clear();
  const add=(geo,material,y)=>addKeyMesh(g,geo,material,y), d=color=>detailMat(color), E=(material,x,y,z,sx,sy,sz)=>ell(g,material,x,y,z,sx,sy,sz);
  const white=d(0xfff5e5),dark=d(0x35404d),pink=d(0xff91ad),orange=d(0xff9b46),leaf=d(0x5abc6a);
  const face=(y,z,span=.16)=>{for(const side of [-1,1]){E(dark,side*span,y,z,.038,.05,.026);E(white,side*span-.010,y+.019,z+.021,.012,.013,.008)}};
- if(model==='classic'){add(keyCapGeometry,paint,0)}
+ if(model==='classic'){add(keyCapGeometry,base,0)}
  else if(['cat','bear','frog'].includes(model)){
-  add(shortCap,paint,0);E(paint,0,.35,0,.415,.255,.397);
+  add(shortCap,base,0);E(paint,0,.35,0,.415,.255,.397);
   if(model==='cat'){
    for(const side of [-1,1]){shapeMesh(g,coneGeo,paint,side*.245,.59,-.045,.17,.32,.16,0,-Math.PI/2,side*-.24);shapeMesh(g,coneGeo,pink,side*.245,.60,.046,.10,.20,.06,0,-Math.PI/2,side*-.24)}
    face(.43,.344);E(pink,0,.365,.395,.046,.028,.022);
@@ -307,34 +311,34 @@ function makeCap(key,index){
    E(dark,0,.347,.397,.091,.02,.024);
   }
  } else if(model==='paw'){
-  add(lowCap,paint,0);E(pink,0,.30,.13,.224,.102,.185);
+  add(lowCap,base,0);E(pink,0,.30,.13,.224,.102,.185);
   for(let j=0;j<4;j++){const x=(j-1.5)*.18,z=-.22+Math.abs(j-1.5)*.065;E(pink,x,.28,z,.086,.095,.097)}
  } else if(model==='donut'){
-  add(shortCap,d(0xe8b775),0);shapeMesh(g,torusGeo,d(0xd99c57),0,.32,0,1,1,1,Math.PI/2);
+  add(shortCap,base,0);shapeMesh(g,torusGeo,d(0xd99c57),0,.32,0,1,1,1,Math.PI/2);
   shapeMesh(g,torusGeo,paint,0,.39,0,.96,.96,.82,Math.PI/2);
   for(let i=0;i<14;i++){let a=i*2*Math.PI/14;shapeMesh(g,sphereGeo,d([0xffd64e,0x77d6d1,0xfef9e7,0xb7a3ed][i%4]),Math.cos(a)*.293,.474,Math.sin(a)*.293,.038,.012,.015,0,-a,0)}
  } else if(model==='flower'){
-  add(shortCap,white,0);
+  add(shortCap,base,0);
   for(let j=0;j<6;j++){let a=j*Math.PI/3;shapeMesh(g,sphereGeo,paint,Math.cos(a)*.23,.34,Math.sin(a)*.23,.21,.14,.15,0,-a,0)}
   E(d(0xffd45b),0,.39,0,.18,.16,.18);for(const side of [-1,1])E(dark,side*.058,.48,.09,.017,.023,.014);
  } else if(model==='star'){
-  add(shortCap,d(0xf8e9bc),0);add(starGeo,paint,.17);
+  add(shortCap,base,0);add(starGeo,paint,.17);
   for(const side of [-1,1])E(dark,side*.078,.433,.017,.026,.010,.037);
   E(pink,0,.432,.089,.037,.009,.021);
  } else if(model==='duck'){
-  add(shortCap,white,0);E(paint,0,.33,-.06,.36,.22,.37);
+  add(shortCap,base,0);E(paint,0,.33,-.06,.36,.22,.37);
   E(paint,0,.54,.13,.24,.25,.23);E(orange,0,.47,.331,.125,.065,.13);
   face(.58,.307,.106);E(paint,-.31,.4,-.27,.12,.105,.14);
  } else if(model==='berry'){
-  add(shortCap,white,0);E(paint,0,.38,0,.36,.29,.36);
+  add(shortCap,base,0);E(paint,0,.38,0,.36,.29,.36);
   for(let j=0;j<3;j++)for(let i=0;i<8;i++){let a=i*Math.PI/4+j*.32,b=.26+j*.25,r=.34*Math.sin(b+1.0);E(d(0xffe2a0),r*Math.cos(a),.29+j*.12,r*Math.sin(a),.025,.033,.022)}
   for(let j=0;j<5;j++){let a=j*Math.PI*2/5;shapeMesh(g,sphereGeo,leaf,Math.cos(a)*.13,.65,Math.sin(a)*.13,.19,.035,.075,0,-a,0)}E(leaf,0,.70,0,.035,.09,.035);
  } else if(model==='sushi'){
-  add(shortCap,paint,0);for(let i=0;i<5;i++)E(paint,(i-2)*.13,.22,.25,.095,.095,.105);
+  add(shortCap,base,0);for(let i=0;i<5;i++)E(paint,(i-2)*.13,.22,.25,.095,.095,.105);
   add(sushiTop,d(0xff966f),.32);
   for(let i=0;i<4;i++)shapeMesh(g,sphereGeo,white,(i-1.5)*.17,.415,0,.025,.014,.28,0,.36,0);
  } else if(model==='cloud'){
-  add(shortCap,white,0);for(const [x,y,z,r] of [[-.24,.33,.02,.22],[.22,.34,.02,.24],[0,.42,-.06,.28],[0,.29,.20,.25]])E(paint,x,y,z,r,r*.80,r);
+  add(shortCap,base,0);for(const [x,y,z,r] of [[-.24,.33,.02,.22],[.22,.34,.02,.24],[0,.42,-.06,.28],[0,.29,.20,.25]])E(paint,x,y,z,r,r*.80,r);
   face(.34,.375,.13);E(pink,0,.27,.404,.038,.025,.013);
  }
  g.traverse(o=>{if(o.isMesh)o.userData.keyIndex=index});key.cap=g;keyFrameDirty=true;
@@ -368,7 +372,7 @@ function fitKeyCamera() {
 }
 
 function makeKeyBoard(){
- for(const key of capsByKey){key.paint.dispose();key.led.material.dispose()}
+ for(const key of capsByKey){key.paint.dispose();key.basePaint.dispose();key.led.material.dispose()}
  keyBoard.clear();capsByKey.length=0;pressedKeys.clear();baseGeometry.forEach(g=>g.dispose());
  const quantity=keyConfig.count,columns=quantity===4?2:quantity===9?3:Math.min(quantity,4),rows=Math.ceil(quantity/columns),pitch=1.085;
  keyWidth=columns*pitch+.15;keyLength=rows*pitch+.15;
@@ -382,7 +386,7 @@ function makeKeyBoard(){
   const selection=addKeyMesh(seat,selectionGeo,selectionMat,.275);selection.visible=false;
   const assembly=new T.Group();assembly.position.y=.623;seat.add(assembly);addKeyMesh(assembly,keyStem,keyStemMat,-.103);
   const modelGroup=new T.Group();assembly.add(modelGroup);
-  const key={cap:modelGroup,modelGroup,assembly,led,selection,paint:paintMaterial.clone(),travel:0,velocity:0,flash:0,glow:0,swapStarted:0,swapPending:false};
+  const key={cap:modelGroup,modelGroup,assembly,led,selection,paint:paintMaterial.clone(),basePaint:paintMaterial.clone(),travel:0,velocity:0,flash:0,glow:0,swapStarted:0,swapPending:false};
   capsByKey.push(key);makeCap(key,i);
  }
  fitKeyCamera();
@@ -493,6 +497,17 @@ function setEditing(value){
  updateKeyOptions();requestAnimationFrame(()=>fitKeyCamera());
 }
 $('keycap-more').onclick=()=>setEditing(!editing);
+function resetWorkshop(){
+ stopAuto();
+ if(editing)setEditing(false);
+ Object.assign(keyConfig,{count:1,paint:0,led:'none',finish:'matte',depth:'standard',sound:0,speed:'normal',
+ items:Array.from({length:16},()=>({model:'classic',paint:0,finish:'matte'}))});
+ selectedKey=0;orbit.azimuth=.46;orbit.elevation=.72;pressedKeys.clear();grab=null;
+ populateTargets();makeKeyBoard();saveKeyOptions();
+}
+$('reset').onclick=()=>{
+ if(window.confirm('키캡 구성과 설정을 처음 상태로 되돌릴까요? 타건 횟수는 유지됩니다.'))resetWorkshop();
+};
 function stopAuto(){
  if(!autoRunning)return;
  autoRunning=false;releaseKey('auto');autoNext=0;autoRelease=0;
@@ -611,3 +626,4 @@ function renderKeyWorkshop(now){
  keyFrameDirty=false;
 }
 function loop(now){renderKeyWorkshop(now);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+
