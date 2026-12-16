@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f4ff">
-<title>DOBBLE(도블) | 세아이랩</title>
+<title>같은 그림 찾기 | 세아이랩</title>
 <style>
 :root{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;color:#24465a;background:#fef9ec;font-weight:700;--purple:#7760df;--blue:#4b91e8;--pink:#ed769d;--green:#20a886;--ink:#263654}
 *{box-sizing:border-box}body{margin:0;min-height:100dvh; background:radial-gradient(circle at 12% 14%,#ffe4a7 0,transparent 26%),radial-gradient(circle at 87% 12%,#d5f3e5 0,transparent 31%),radial-gradient(circle at 85% 90%,#ffe2d8,transparent 38%),#fffaf0}
@@ -63,7 +63,7 @@ h1{color:#214d57;text-shadow:0 4px #fff;letter-spacing:-.07em}
 <header><div class="brand"><span class="logo" aria-hidden="true">✿</span>세아이랩 게임허브</div><div class="controls"><button class="mini" id="homeBtn" aria-label="처음으로" title="처음으로" hidden>🏠</button><button class="mini" id="soundBtn" aria-label="소리 끄기" aria-pressed="true" title="소리 켜기 / 끄기">🔊</button></div></header>
 <main id="home">
 <div class="hero" aria-hidden="true"><div class="preview"><span class="p0" data-art="0"></span><span class="p1" data-art="15"></span><span class="p2 same" data-art="23"></span><span class="p3" data-art="31"></span><span class="p4" data-art="10"></span><span class="p5" data-art="13"></span></div><div class="preview right"><span class="p0" data-art="1"></span><span class="p1 same" data-art="23"></span><span class="p2" data-art="16"></span><span class="p3" data-art="9"></span><span class="p4" data-art="29"></span><span class="p5" data-art="8"></span></div><span class="spark">✦</span></div>
-<h1>DOBBLE(도블)</h1><p class="intro">두 카드에서 똑같은 그림 하나를 찾아요!</p>
+<h1>같은 그림 찾기</h1><p class="intro">두 카드에서 똑같은 그림 하나를 찾아요!</p>
 <div class="mode-grid"><button class="mode" id="soloBtn"><span class="mode-icon" aria-hidden="true">🧒</span><b>혼자 연습하기</b><small>10문제 빨리 맞히기</small><span class="mode-arrow">시작 ▶</span></button><button class="mode duel" id="duelBtn"><span class="mode-icon" aria-hidden="true">👫</span><b>둘이서 대결하기</b><small>먼저 별 5개를 모아요</small><span class="mode-arrow">시작 ▶</span></button></div>
 </main>
 <main id="game" hidden><div class="topbar" id="topbar"></div><p class="hint" id="hint"></p><div class="boards" id="boards"></div></main>
