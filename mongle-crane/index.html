@@ -592,9 +592,9 @@ function createPlushRenderer(){
     float len=world.z*camera.x-dx*camera.y;
     float vertical=dy*camera.z+len*camera.w;
     float dep=len*camera.z-dy*camera.w;
-    float perspective=2600.0/(2600.0-dep);
-    vec2 xy=vec2(across*dims.z,vertical*dims.w)*perspective;
-    gl_Position=vec4(xy.x*2.0/dims.x,-(xy.y-6.0)*2.0/dims.y,-dep/950.0,1.0);
+    float clipW=1.0-dep/2600.0;
+    vec2 xy=vec2(across*dims.z,vertical*dims.w);
+    gl_Position=vec4(xy.x*2.0/dims.x,(-xy.y+6.0*clipW)*2.0/dims.y,-dep/950.0,clipW);
     float nl=normal.z*camera.x-normal.x*camera.y;
     vNormal=normalize(vec3(normal.x*camera.x+normal.z*camera.y,normal.y*camera.z+nl*camera.w,nl*camera.z-normal.y*camera.w));
     vLocal=p*vec3(length(iX),length(iY),length(iZ));vWorld=world;vColor=iColor;
@@ -604,16 +604,28 @@ function createPlushRenderer(){
   in vec3 vNormal;in vec3 vLocal;in vec3 vWorld;in vec4 vColor;
   out vec4 pixel;
   float hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+   float noise3(vec3 p){
+     vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+     return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
+   }
   void main(){
     vec3 n=normalize(vNormal);
     vec3 light=normalize(vec3(-.48,-.72,.83)),fill=normalize(vec3(.75,-.15,.35));
     float diffuse=max(dot(n,light),0.0),side=max(dot(n,fill),0.0);
     float facing=max(n.z,0.0),rim=pow(1.0-facing,2.8);
-    float rough=hash(floor(vLocal*5.8)),fine=hash(floor(vLocal*14.0));
-    float fiber=sin(vLocal.y*21.0+vLocal.x*9.0+rough*5.0)*.03;
-    vec3 c=vColor.rgb*(.52+.44*diffuse+.15*side);
-    c+=vec3(1.0,.81,.92)*rim*.08+vec3(.32,.49,1.0)*max(-n.x,0.0)*.035;
-    if(vColor.a<.5){c+=(rough-.5)*.115+(fine-.5)*.055+fiber;c+=pow(max(dot(n,normalize(light+vec3(0,0,1))),0.0),5.0)*.04;}
+    float footprint=max(length(dFdx(vLocal)),length(dFdy(vLocal)));
+    vec3 c=vColor.rgb*(.40+.57*diffuse+.16*side);
+    c+=vec3(.85,.70,.87)*rim*.055+vec3(.36,.48,.78)*max(-n.x,0.0)*.035;
+    if(vColor.a<.5){
+      float nap=0.0,fine=0.0,thread=0.0;
+      if(footprint<1.15)nap=(noise3(vLocal*.9)-.5)*.07*(1.0-smoothstep(.38,1.15,footprint));
+      if(footprint<.28)fine=(noise3(vLocal*4.8)-.5)*.10*(1.0-smoothstep(.06,.28,footprint));
+      if(footprint<.22)thread=sin(vLocal.y*12.0+vLocal.x*6.0+noise3(vLocal*.6)*3.0)*.013*(1.0-smoothstep(.05,.22,footprint));
+      float sheen=pow(max(dot(n,normalize(light+vec3(0,0,1))),0.0),6.0);
+      c*=1.0+nap+fine+thread;
+      c+=vec3(.13,.10,.09)*sheen*.24+vec3(.14,.10,.13)*rim*.20;
+    }
     else if(vColor.a<1.5){c+=vec3(.8,.91,1.0)*pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),28.0)*.52;}
     else{c*=.93;c+=vec3(1.0,.75,.95)*pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),12.0)*.75;c+=vec3(.57,.76,1.0)*pow(max(dot(n,normalize(vec3(.8,.1,1.))),0.0),20.0)*.52;c+=rim*.16;}
     pixel=vec4(clamp(c,0.0,1.0),1.);
@@ -622,20 +634,26 @@ function createPlushRenderer(){
   const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vert));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const verts=[],idx=[],rings=14,segments=22;
-  for(let j=0;j<=rings;j++){const lat=j*Math.PI/rings;for(let i=0;i<=segments;i++){const t=i*Math.PI*2/segments;verts.push(Math.sin(lat)*Math.cos(t),Math.cos(lat),Math.sin(lat)*Math.sin(t));}}
-  for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+segments+1;idx.push(a,b,a+1,b,b+1,a+1);}
-  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
-  const vertexBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
-  const vertex=gl.getAttribLocation(program,'vertex');gl.enableVertexAttribArray(vertex);gl.vertexAttribPointer(vertex,3,gl.FLOAT,false,0,0);
-  const element=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,element);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
-  const instance=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,instance);
-  let offset=0;
-  for(const [name,len] of [['iCenter',3],['iX',3],['iY',3],['iZ',3],['iColor',4],['iShape',2]]){
-    const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,len,gl.FLOAT,false,18*4,offset*4);gl.vertexAttribDivisor(loc,1);offset+=len;
-  }
+  // Projected-size LOD: smooth large surfaces, low cost on small details.
+  const instance=gl.createBuffer();
+  const meshes=[[12,18],[22,32],[34,48]].map(([rings,segments])=>{
+    const verts=[],idx=[];
+    for(let j=0;j<=rings;j++){const lat=j*Math.PI/rings;for(let i=0;i<=segments;i++){const t=i*Math.PI*2/segments;verts.push(Math.sin(lat)*Math.cos(t),Math.cos(lat),Math.sin(lat)*Math.sin(t));}}
+    for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+segments+1;idx.push(a,b,a+1,b,b+1,a+1);}
+    const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+    const vertexBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+    const vertex=gl.getAttribLocation(program,'vertex');gl.enableVertexAttribArray(vertex);gl.vertexAttribPointer(vertex,3,gl.FLOAT,false,0,0);
+    const element=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,element);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,instance);
+    let offset=0;
+    for(const [name,len] of [['iCenter',3],['iX',3],['iY',3],['iZ',3],['iColor',4],['iShape',2]]){
+      const loc=gl.getAttribLocation(program,name);if(loc>=0){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,len,gl.FLOAT,false,18*4,offset*4);gl.vertexAttribDivisor(loc,1);}offset+=len;
+    }
+    return {vao,indexCount:idx.length};
+  });
   const camera=gl.getUniformLocation(program,'camera'),dims=gl.getUniformLocation(program,'dims'),origin=gl.getUniformLocation(program,'origin');
   let data=new Float32Array(18*2048),count=0;
+  let batches=meshes.map(()=>new Float32Array(data.length));
   const colors=new Map();
   function rgb(color){if(!colors.has(color)){colors.set(color,[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255));}return colors.get(color);}
   function part(center,ax,ay,az,color,power=1,material=0){
@@ -659,18 +677,32 @@ function createPlushRenderer(){
     const xx=cross(y,up),n=Math.hypot(...xx),x=xx.map(v=>v/n),z=cross(x,y);
     part(a.map((v,i)=>(v+b[i])/2),x.map(v=>v*r),y.map(v=>v*(length/2+r*.55)),z.map(v=>v*r),color,.68,material);
   }
+  const maxRenderSize=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
   function draw(w,h,yaw,pitch,scaleX,scaleY,centerX,centerY,res=1.7){
+    res=Math.min(res,Math.sqrt(3600000/(w*h)),maxRenderSize/Math.max(w,h));
     const width=Math.max(1,Math.round(w*res)),height=Math.max(1,Math.round(h*res));
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-    gl.viewport(0,0,width,height);gl.useProgram(program);gl.bindVertexArray(vao);
+    gl.viewport(0,0,width,height);gl.useProgram(program);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(camera,Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch));
     gl.uniform4f(dims,w,h,scaleX,scaleY);gl.uniform2f(origin,centerX,centerY);
-    gl.bindBuffer(gl.ARRAY_BUFFER,instance);gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*18),gl.DYNAMIC_DRAW);
-    gl.drawElementsInstanced(gl.TRIANGLES,idx.length,gl.UNSIGNED_SHORT,0,count);
+    if(batches[0].length<data.length)batches=meshes.map(()=>new Float32Array(data.length));
+    const totals=[0,0,0],pixelScale=Math.max(scaleX,scaleY)*res;
+    for(let k=0;k<count;k++){
+      const i=k*18;
+      const radius=Math.max(Math.hypot(data[i+3],data[i+4],data[i+5]),Math.hypot(data[i+6],data[i+7],data[i+8]),Math.hypot(data[i+9],data[i+10],data[i+11]));
+      const apparent=radius*pixelScale,level=apparent>35?2:apparent>13?1:0;
+      batches[level].set(data.subarray(i,i+18),totals[level]++*18);
+    }
+    for(let level=0;level<meshes.length;level++){
+      if(!totals[level])continue;
+      gl.bindVertexArray(meshes[level].vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER,instance);gl.bufferData(gl.ARRAY_BUFFER,batches[level].subarray(0,totals[level]*18),gl.DYNAMIC_DRAW);
+      gl.drawElementsInstanced(gl.TRIANGLES,meshes[level].indexCount,gl.UNSIGNED_SHORT,0,totals[level]);
+    }
     count=0;return canvas;
   }
-  return {model,ball,tube,draw,clear:()=>{count=0;}};
+  return {model,ball,tube,draw,clear:()=>{count=0;},stats:()=>({width:canvas.width,height:canvas.height,aa:!!gl.getContextAttributes()?.antialias})};
 }
 let plushRenderer=null;
 try{plushRenderer=createPlushRenderer();}catch(error){console.warn('3D renderer unavailable; using projection fallback',error);}
@@ -680,7 +712,7 @@ if(plushRenderer){
     plushRenderer.model(def,[0,0,0],identityAxes,1);
     const sprite=sprites.get(def.id),pen=sprite.getContext('2d');
     pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,192,192);
-    pen.drawImage(plushRenderer.draw(192,192,-.26,.15,2.45,2.45,0,0,1),0,0);
+    pen.imageSmoothingQuality='high';pen.drawImage(plushRenderer.draw(192,192,-.26,.15,2.45,2.45,0,0,2),0,0,192,192);
   }
 }
 
@@ -768,11 +800,11 @@ function collectedTypes(){return catalog.filter(doll=>collection[doll.id]>0).len
 function showDollDetail(def){
   modalOpen('detail',def.name);
   const count=collection[def.id]||0;
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=360;canvas.className='detail-canvas';canvas.setAttribute('aria-label',def.name+' 360도 모델');
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=720;canvas.className='detail-canvas';canvas.setAttribute('aria-label',def.name+' 360도 모델');
   const c=canvas.getContext('2d');let yaw=-.26,pitch=.18,drag=null;
   function draw(){
-    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,360,360);
-    if(plushRenderer){plushRenderer.model(def,[0,0,0],identityAxes,1);c.drawImage(plushRenderer.draw(360,360,yaw,pitch,4.6,4.6,0,0,1),0,0);}
+    c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,360,360);
+    if(plushRenderer){plushRenderer.model(def,[0,0,0],identityAxes,1);c.imageSmoothingQuality='high';c.drawImage(plushRenderer.draw(360,360,yaw,pitch,4.6,4.6,0,0,2.5),0,0,360,360);}
     else{c.translate(180,180);c.scale(4.8,4.8);drawPlush(c,def,[[Math.cos(yaw),-Math.sin(yaw)*Math.sin(pitch),-Math.sin(yaw)*Math.cos(pitch)],[0,Math.cos(pitch),-Math.sin(pitch)],[Math.sin(yaw),Math.cos(yaw)*Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)]]);}
   }
   canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);};
@@ -966,7 +998,7 @@ function initGame(C){
   const cabinetWidth=610,centerX=cabinetWidth/2,back=-172,front=172;
   const floor=320,trayY=348,trayBottom=385,divider=88,dividerTop=293,chuteBack=front-104;
   const homeX=divider/2,homeZ=(front+chuteBack)/2,railY=54,topY=77,startX=338;
-  const minZ=back+27,maxZ=front-27,stepTime=.0125,baseClawScale=1.12;
+  const minZ=back+27,maxZ=front-27,stepTime=.0125,baseClawScale=1.08;
   const categories={wall:1,doll:2,claw:4,divider:8};
   const plushMaterial=new Material("plush"),padMaterial=new Material("claw pad");
   const profile=[[0,0],[7,11],[13,25],[13,38],[8,49],[-4,56]];
@@ -1009,7 +1041,7 @@ function initGame(C){
   function addDoll(def,px,py,pz,spin=0,sizeFactor=1,heading=0){
     const scale=1.67*(def.variant?def.scale:Math.min(1.27,def.scale*.85))*sizeFactor;
     const collisionScale=scale*.96;
-    const baseMass=def.id==='royal'?3.4:def.id==='chick'?.66:def.id==='bunny'?.82:
+    const baseMass=def.id==='royal'?3.4:def.id==='chick'?.66:def.id==='bunny'?.82:def.id==='magnet'?1.32:def.id==='bomb'?1.25:
       ['capy','whale','toast','panda','robot','teddy'].includes(def.id)?1.24:
       ['berry','shrimp','sushi','bee','cloud'].includes(def.id)?.79:1.05;
     const mass=baseMass*sizeFactor*sizeFactor;
@@ -1045,7 +1077,7 @@ function initGame(C){
     world.defaultContactMaterial.contactEquationStiffness=8e5;
     world.defaultContactMaterial.contactEquationRelaxation=4;
     world.addContactMaterial(new ContactMaterial(plushMaterial,padMaterial,{
-      friction:.41,restitution:0,contactEquationStiffness:52000,contactEquationRelaxation:8
+      friction:.34,restitution:0,contactEquationStiffness:52000,contactEquationRelaxation:8
     }));
     const depth=front-back,wallHeight=trayBottom+24;
     block(-45,wallHeight/2,0,90,wallHeight,depth+180);
@@ -1116,13 +1148,15 @@ function initGame(C){
       if(!hit){hit=[];touches.set(doll,hit);}
       pads.forEach(({point,count},index)=>{
         point.scale(1/count,point);
-        hit[index]={at:world.time,point};
+        const prior=hit[index];
+        const continuous=prior&&world.time-prior.at<=dt*2.15;
+        hit[index]={at:world.time,point,time:continuous?Math.min(.28,prior.time+dt):dt};
       });
       const p=doll.body.position;
       if(phase==='down'&&!contactAge&&Math.hypot(p.x-x,p.z-z)<33*clawScale)contactAge=age;
       if(!hitIds.has(doll.body.id)){
         hitIds.add(doll.body.id);
-        gainFever(5);
+        gainFever(3);
         if(doll.def.id==='bomb'&&doll.armed)bombQueue.add(doll);
       }
     }
@@ -1136,7 +1170,7 @@ function initGame(C){
     el('machine').classList.toggle('fevers',fever>0);
   }
   const messages={
-    aim:['조준 대기','가벼운 인형의 몸통 중앙을 조준하세요 · 드래그로 회전'],
+    aim:['조준 대기','정밀 집기 · 인형의 무게중심을 맞추세요 · 드래그로 회전'],
     down:['집게 하강','집게가 내려가는 중'],
     closing:['SUPER GRIP','타이밍 링이 겹치는 순간 한 번 더!'],
     lift:['집게 상승','인형을 들어 올리는 중'],
@@ -1202,8 +1236,8 @@ function initGame(C){
     const offset=body.pointToWorldFrame(pinch).vsub(rail.position);
     // Motor strength is limited independently of toy mass. A large or poorly
     // centered toy is therefore more likely to slip under its own weight.
-    const boost=kind==='perfect'?260:kind==='fever'?160:kind==='magnet'?230:0;
-    const motorForce=1050+quality*970+boost;
+    const boost=kind==='perfect'?145:kind==='fever'?100:kind==='magnet'?200:0;
+    const motorForce=1010+quality*900+boost;
     // The crown lion has an existing two-stage loosening mechanic: it must
     // still lift briefly before a failed attempt can make it lighter.
     const force=doll.def.id==='royal'&&doll.damage<2
@@ -1213,7 +1247,7 @@ function initGame(C){
     world.addConstraint(link);
     body.collisionFilterMask&=~categories.claw;
     body.wakeUp();
-    grips.push({doll,link,kind,quality,force,reserve:Math.max(kind==='heavy'?.72:0,.24+quality*.88)});
+    grips.push({doll,link,kind,quality,force,reserve:Math.max(kind==='heavy'?.78:0,.23+quality*.81+Math.max(0,1.05-body.mass)*.38),slip:0});
     const py=body.position.y;
     snapshots.set(doll,{start:py,min:py,damaged:false});
   }
@@ -1224,27 +1258,30 @@ function initGame(C){
   function findGrips(){
     const target=dolls.map(doll=>{
       const p=doll.body.position;
-      const pads=(touches.get(doll)||[]).filter(hit=>world.time-hit.at<(perfect?.23:.18));
+      const pads=(touches.get(doll)||[]).filter(hit=>world.time-hit.at<(perfect?.19:.15));
       const offCenter=Math.hypot(p.x-x,p.z-z)/(doll.scale*19);
       return {doll,pads,offCenter,dy:p.y-y};
     }).filter(({dy,offCenter,pads})=>{
       // At least two fingers must actually make recent contact. Brushing a
       // single ear or side is not enough to attach a toy to the claw.
-      const maxOffset=(pads.length>=3?.96:.78)+(perfect?.12:0)+(fever?.07:0);
-      return pads.length>=2&&dy>=4&&dy<=90*clawScale&&offCenter<=maxOffset;
+      const maxOffset=(pads.length>=3?.88:.68)+(perfect?.08:0)+(fever?.045:0);
+      return pads.length>=2&&pads.filter(p=>p.time>=.025-1e-6).length>=2&&dy>=4&&dy<=86*clawScale&&offCenter<=maxOffset;
     }).sort((a,b)=>a.offCenter-b.offCenter+(b.pads.length-a.pads.length)*.32)[0];
     if(!target){announce('집게가 헛잡았어요',.78);return;}
     const {doll,pads,offCenter}=target;
     const pinch=new Vec3();
     for(const {point} of pads)pinch.vadd(point,pinch);
     pinch.scale(1/pads.length,pinch);
-    const extra=(perfect?.18:0)+(fever?.09:0);
+    const extra=(perfect?.105:0)+(fever?.055:0);
     const heavy=doll.def.id==='royal'&&doll.damage<2&&!fever&&!perfect;
     const bruisedRoyal=doll.def.id==='royal'&&doll.damage>=2;
-    const pinchOffset=Math.hypot(pinch.x,pinch.z)/(doll.scale*19);
-    const loadPenalty=Math.max(0,doll.body.mass-1)*.12;
-    const quality=clamp(.50+(pads.length-2)*.20+(1-clamp(offCenter,0,1))*.32
-      -Math.max(0,pinchOffset-.35)*.10-loadPenalty+extra+(bruisedRoyal?.10:0),.12,1);
+    const worldPinch=doll.body.quaternion.vmult(pinch);
+    const pinchOffset=Math.hypot(worldPinch.x,worldPinch.z)/(doll.scale*19);
+    const loadPenalty=Math.max(0,doll.body.mass-.90)*.16;
+    const contactTime=pads.reduce((sum,p)=>sum+p.time,0)/pads.length;
+    const contactPenalty=Math.max(0,.095-contactTime)*.65;
+    const quality=clamp(.47+(pads.length-2)*.23+(1-clamp(offCenter,0,1))*.33
+      -Math.max(0,pinchOffset-.22)*.16-loadPenalty-contactPenalty+extra+(bruisedRoyal?.14:0),.10,1);
     grip(doll,heavy?'heavy':perfect?'perfect':fever?'fever':'friction',pinch,quality);
     if(doll.def.id==='magnet'&&pads.length>=2){
       const closest=dolls.filter(other=>other!==doll&&other.def.id!=='royal'&&other.def.id!=='magnet')
@@ -1293,21 +1330,27 @@ function initGame(C){
         const load=body.mass*1050/item.force;
         // Continuous time-based wear, not a fixed/hidden win quota. Marginal
         // grips can lift first and gradually give way during the return.
-        const wear=.055+Math.max(0,.84-quality)*2.1+Math.max(0,load-.65)*.24
-          +Math.max(0,error-10)*.032+(phase==='return'?.045:0);
-        item.reserve-=wear*dt*(kind==='perfect'?.85:1);
-        const pressure=clamp(.58+item.reserve*.45,.58,1);
+        const lever=body.quaternion.vmult(link.pivotB);
+        const torque=Math.hypot(lever.x,lever.z)*body.mass/(doll.scale*19);
+        // Lower sustained motor pressure after the initial pickup. Load,
+        // off-axis torque, travel inertia and drag against the pile consume grip.
+        const swing=Math.min(1.5,body.angularVelocity.length()*.10);
+        const wear=.075+Math.max(0,.90-quality)*2.5+Math.max(0,load-.55)*.42
+          +Math.max(0,error-8)*.04+Math.max(0,torque-.20)*.10+swing*.055+(phase==='return'?.075:0);
+        item.reserve-=wear*dt*(kind==='perfect'?.92:1)*(body.mass<1.1?.87:1);
+        const pressure=kind==='heavy'?.92:clamp(.53+item.reserve*.47,.53,1);
         for(const eq of link.equations){eq.maxForce=item.force*pressure;eq.minForce=-eq.maxForce;}
         const offset=link.pivotA;
         // Slip a little downwards before breaking free, instead of dropping
         // an otherwise perfectly rigid attachment without warning.
-        offset.y+=dt*(Math.max(0,.56-item.reserve)*7+Math.max(0,load-.85)*4);
+        const creep=dt*(Math.max(0,.65-item.reserve)*12+Math.max(0,load-.73)*8+Math.max(0,torque-.35)*3);
+        offset.y+=creep;item.slip+=creep;
         offset.x+=clamp(clamp(offset.x,-23,23)-offset.x,-.45,.45);
         offset.z+=clamp(clamp(offset.z,-23,23)-offset.z,-.45,.45);
       }
       const heavy=kind==='heavy'&&phase==='lift'&&age>.49;
       const lostMagnet=kind==='magnet'&&transport&&!grips.some(other=>other.doll.def.id==='magnet');
-      if(!heavy&&!lostMagnet&&item.reserve>0&&error<48)continue;
+      if(!heavy&&!lostMagnet&&item.reserve>0&&error<42&&item.slip<19)continue;
       releaseGrip(item);
       if(phase==='release'&&Math.abs(body.position.x-homeX)<divider*.39&&Math.abs(body.position.z-homeZ)<42){
         sendToTray(doll);
@@ -1381,7 +1424,7 @@ function initGame(C){
       setPhase('down');fx('drop');haptic(12);updateHUD();
     }else if(phase==='closing'&&!timingUsed){
       timingUsed=true;
-      if(age>=.225&&age<=.405){
+      if(age>=.275&&age<=.385){
         perfect=true;slow=.30;announce('PERFECT!',1.03);burst(x,y+40,57);fx('perfect');haptic([24,35,38]);
         el('hint').textContent='슈퍼 그립! 집게 힘이 잠깐 세져요';
       }else{
@@ -1421,7 +1464,7 @@ function initGame(C){
       const speed=Math.min(lerp(56,fever?258:230,clamp(age/.34,0,1)),Math.max(44,(y-topY)*7));
       y=Math.max(topY,y-dt*speed);
       monitorGrips(dt);
-      if(y<=topY){strainGrips(.38);travelSpeed=0;setPhase('return');}
+      if(y<=topY){strainGrips(.44);travelSpeed=0;setPhase('return');}
     }else if(phase==='return'){
       heavyRelease=Math.max(0,heavyRelease-dt);
       const weakest=grips.find(item=>item.kind!=='magnet')?.reserve??1;
@@ -1432,7 +1475,7 @@ function initGame(C){
       x+=dx*step;z+=dz*step;
       monitorGrips(dt);
       if(remaining<.12){
-        strainGrips(.38);
+        strainGrips(.42);
         grips.sort((a,b)=>b.doll.body.position.y-a.doll.body.position.y);
         nextRelease=.38;
         setPhase('release');
@@ -1570,9 +1613,11 @@ function initGame(C){
   }
   function artCanvas(existing){
     const art=existing||document.createElement('canvas');
-    if(!existing){art.width=W*2;art.height=H*2;}
-    const c=art.getContext('2d');
-    c.setTransform(2,0,0,2,0,0);
+    const ratio=Math.min(2.5,Math.max(1.5,Math.max(field.width/W,field.height/H)));
+    const width=Math.round(W*ratio),height=Math.round(H*ratio);
+    if(art.width!==width||art.height!==height){art.width=width;art.height=height;}
+    const c=art.getContext('2d');c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+    c.setTransform(width/W,0,0,height/H,0,0);
     c.clearRect(0,0,W,H);
     return [art,c];
   }
@@ -1689,11 +1734,12 @@ function initGame(C){
     for(let i=-1;i<=1;i++)ellipse(ctx,hx+i*6*s,hy-1*s,1.3*s,1.25*s,perfect?'#b1fffa':gold?'#fff0ae':'#b0eef4');
   }
   function frameArt(t){
-    if(artYaw!==yaw||artPitch!==pitch)rebuildCabinet();
+    if(!stageArt||artYaw!==yaw||artPitch!==pitch)rebuildCabinet();
     const width=field.width/W,height=field.height/H;
     const scaleX=width,scaleY=height;
     const insetX=(field.width-W*scaleX)/2,insetY=(field.height-H*scaleY)/2;
     ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     ctx.fillStyle=gradient(ctx,0,0,0,field.height,fever>0?['#291657','#41235f','#24163f']:['#261940','#382650','#21142e']);
     ctx.fillRect(0,0,field.width,field.height);
     ctx.setTransform(scaleX,0,0,scaleY,insetX,insetY);ctx.save();
@@ -1722,7 +1768,11 @@ function initGame(C){
       const p=doll.body.position;
       if(p.y<floor-75)continue;
       const shadow=project(p.x,p.x>divider?floor-2:trayBottom-2,p.z);
-      ellipse(ctx,shadow[0],shadow[1],19*doll.scale*shadow[2],4*doll.scale*shadow[2],'#08081140');
+      const spread=19*doll.scale*shadow[2],rise=clamp((floor-p.y)/125,0,1);
+      ctx.save();ctx.translate(shadow[0],shadow[1]);ctx.scale(spread*(1+rise*.24),spread*.29*(1+rise*.4));
+      const shade=ctx.createRadialGradient(0,0,.12,0,0,1.1);
+      shade.addColorStop(0,'rgba(18,9,27,'+(.28-rise*.13)+')');shade.addColorStop(.55,'rgba(18,9,27,.13)');shade.addColorStop(1,'rgba(18,9,27,0)');
+      ctx.fillStyle=shade;ctx.fillRect(-1.1,-1.1,2.2,2.2);ctx.restore();
     }
     if(plushRenderer){
       for(const doll of dolls){
@@ -1744,7 +1794,7 @@ function initGame(C){
       const span=cabinetWidth*Math.abs(Math.cos(yaw))+(front-back)*Math.abs(Math.sin(yaw));
       const depthSpan=cabinetWidth*Math.abs(Math.sin(yaw))+(front-back)*Math.abs(Math.cos(yaw));
       const hf=(W-30)/span,vf=(H-38)/((trayBottom-ceiling)*Math.cos(pitch)+depthSpan*Math.sin(pitch));
-      ctx.drawImage(plushRenderer.draw(W,H,yaw,pitch,Math.min(hf,vf*1.28),Math.min(vf,hf*1.28),centerX,cameraCenterY,Math.min(1.6,Math.max(1,field.width/W))),0,0,W,H);
+      ctx.drawImage(plushRenderer.draw(W,H,yaw,pitch,Math.min(hf,vf*1.28),Math.min(vf,hf*1.28),centerX,cameraCenterY,Math.max(1,Math.round(Math.max(field.width/W,field.height/H)*zoom*renderQuality*1.12*4)/4)),0,0,W,H);
     }else{
     const cameraCos=Math.cos(yaw),cameraSin=Math.sin(yaw),cosPitch=Math.cos(pitch),sinPitch=Math.sin(pitch);
     const plushAspect=Math.sqrt(Math.min(1,scaleY/scaleX));
@@ -1761,8 +1811,8 @@ function initGame(C){
       ctx.scale(pos[2]*doll.scale*plushAspect,pos[3]*doll.scale);
       const key=axes.flat().map(v=>Math.round(v*20)).join(',');
       if(!doll.visual||doll.visualKey!==key){
-        const art=doll.visual||document.createElement('canvas');art.width=art.height=176;
-        const pen=art.getContext('2d');pen.translate(88,88);pen.scale(2,2);drawPlush(pen,doll.def,axes);
+        const art=doll.visual||document.createElement('canvas');art.width=art.height=264;
+        const pen=art.getContext('2d');pen.imageSmoothingQuality='high';pen.translate(132,132);pen.scale(3,3);drawPlush(pen,doll.def,axes);
         doll.visual=art;doll.visualKey=key;
       }
       ctx.drawImage(doll.visual,-44,-44,88,88);
@@ -1775,7 +1825,7 @@ function initGame(C){
     }
     const [effectX,effectY]=project(x,y+39*clawScale,z);
     if(phase==='closing'&&!timingUsed){
-      const cy=effectY,threshold=31, radius=lerp(66,16,clamp(age/.5,0,1)),good=age>=.225&&age<=.405;
+      const cy=effectY,threshold=31, radius=lerp(66,16,clamp(age/.5,0,1)),good=age>=.275&&age<=.385;
       ctx.beginPath();ctx.ellipse(effectX,cy,threshold,threshold,0,0,Math.PI*2);ctx.lineWidth=8;ctx.strokeStyle='#b0ffe365';ctx.stroke();
       ctx.beginPath();ctx.ellipse(effectX,cy,radius,radius,0,0,Math.PI*2);ctx.lineWidth=3;ctx.strokeStyle=good?'#f1ff9b':'#fff1fe';ctx.stroke();
       for(let i=0;i<4;i++){const a=i*Math.PI/2;star(ctx,effectX+Math.cos(a)*threshold,cy+Math.sin(a)*threshold,4,good?'#faffbd':'#b8fbd8');}
@@ -1793,16 +1843,33 @@ function initGame(C){
     ctx.restore();
   }
   function resize(){
-    const rect=field.getBoundingClientRect(),ratio=Math.min(1.8,devicePixelRatio||1);
-    field.width=Math.max(1,Math.round(rect.width*ratio));field.height=Math.max(1,Math.round(rect.height*ratio));
-    const nextW=Math.round(clamp(H*rect.width/Math.max(1,rect.height),340,1080));if(nextW!==W){W=nextW;stageArt=stageFever=foreground=null;artYaw=NaN;}
+    const rect=field.getBoundingClientRect(),ratio=Math.min(2.5,devicePixelRatio||1,Math.sqrt(3000000/Math.max(1,rect.width*rect.height)));
+    const width=Math.max(1,Math.round(rect.width*ratio)),height=Math.max(1,Math.round(rect.height*ratio));
+    const nextW=Math.round(clamp(H*rect.width/Math.max(1,rect.height),340,1080));
+    if(width!==field.width||height!==field.height||nextW!==W){field.width=width;field.height=height;W=nextW;stageArt=stageFever=foreground=null;artYaw=NaN;}
   }
   rebuildCabinet();
   resize();if(window.ResizeObserver)new ResizeObserver(resize).observe(field);window.addEventListener('resize',resize);
   newRound();el('load').hidden=true;
   let previous=0,accumulator=0,hudTime=0;
+  let renderQuality=1,frameMean=16.7,qualityAt=0;
   function frame(ms){
-    const dt=previous?Math.min((ms-previous)/1000,.055):1/60;previous=ms;
+    const elapsed=previous?ms-previous:16.7;
+    const dt=Math.min(elapsed/1000,.055);previous=ms;
+    if(!document.hidden&&!openPanel&&elapsed<1000){
+      frameMean=frameMean*.96+Math.min(elapsed,120)*.04;
+      if(ms-qualityAt>2400){
+        if(frameMean>35)renderQuality=Math.max(.70,renderQuality-.10);
+        else if(frameMean<22)renderQuality=Math.min(1,renderQuality+.05);
+        qualityAt=ms;
+        const render=plushRenderer?.stats();
+        field.dataset.renderMode=render?'webgl2':'canvas2d';
+        field.dataset.renderSize=render?render.width+'x'+render.height:field.width+'x'+field.height;
+        field.dataset.antialias=String(render?.aa??true);
+        field.dataset.frameMs=frameMean.toFixed(1);
+        field.dataset.quality=renderQuality.toFixed(2);
+      }
+    }
     if(!openPanel&&!document.hidden){
       if(slow>0)slow=Math.max(0,slow-dt);
       accumulator+=dt*(slow>0&&!reduced?.42:1);
