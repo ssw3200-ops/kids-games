@@ -1733,10 +1733,6 @@ function initGame(C){
     }
     clawArt();
     }
-    if(phase==='aim'){
-      const below=dolls.filter(d=>Math.hypot(d.body.position.x-x,d.body.position.z-z)<d.scale*16).sort((a,b)=>a.body.position.y-b.body.position.y)[0];
-      if(below){const p=below.body.position;const [tx,ty,sc]=project(x,p.y-19*below.scale,z);ctx.save();ctx.strokeStyle='#fff3b9';ctx.lineWidth=1.6;ctx.setLineDash([4,4]);ctx.beginPath();ctx.ellipse(tx,ty,11*sc,7*sc,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
-    }
     const [effectX,effectY]=project(x,y+39*clawScale,z);
     if(phase==='closing'&&!timingUsed){
       const cy=effectY,threshold=31, radius=lerp(66,16,clamp(age/.5,0,1)),good=age>=.225&&age<=.405;
