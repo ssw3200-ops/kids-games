@@ -4,7 +4,7 @@ const keys=['청축','적축','갈축','저소음축','크리미축','마블축'
 let ac,sound=true,vib=true,total=0;
 try{total=Number(localStorage.getItem('keycapTotal'))||0}catch(e){}
 function count(){$('count').textContent=total.toLocaleString('ko-KR')+'회 타건'}
-function completed(){window.KidsRank?.activity('keycap');total++;try{localStorage.setItem('keycapTotal',String(total))}catch(e){}count()}
+function completed(){total++;try{localStorage.setItem('keycapTotal',String(total))}catch(e){}count()}
 function buzz(p){if(vib&&navigator.vibrate)navigator.vibrate(p)}
 function toggle(id,value){$(id).classList.toggle('on',value);$(id).setAttribute('aria-pressed',String(value))}
 $('sound').onclick=()=>{sound=!sound;toggle('sound',sound)};
@@ -291,6 +291,7 @@ function keyEffectPosition(index,pointer){
 }
 function recordCombo(index,pointer,now=performance.now()){
  combo=now-lastComboTap<=comboWindow?combo+1:1;
+ window.KidsRank?.best?.('keycap-combo',combo);
  lastComboTap=now;comboNumber.textContent=String(combo);comboChip.setAttribute('data-tier',String(comboTier(combo)));
  comboTimer.style.transform='scaleX(1)';
  if(combo>comboBest){comboBest=combo;comboBestNumber.textContent=String(comboBest);try{localStorage.setItem('keycapBestCombo',String(comboBest))}catch(e){}}

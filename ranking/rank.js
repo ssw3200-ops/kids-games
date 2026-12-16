@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const games=[{"id":"gem","title":"우봉고","unit":"개"},{"id":"snake","title":"뱀과 사다리","unit":"승"},{"id":"same-picture","title":"똑같은 그림 찾기","unit":"점"},{"id":"animal-match","title":"동물 친구 짝 맞추기","unit":"점"},{"id":"suika-normal","title":"수박 만들기 · 보통","unit":"점"},{"id":"suika-easy","title":"수박 만들기 · 쉬움","unit":"점"},{"id":"suika-hard","title":"수박 만들기 · 어려움","unit":"점"},{"id":"suika","title":"수박 만들기","unit":"점"},{"id":"worm","title":"젤리웜","unit":"길이"},{"id":"aquarium","title":"바다 한 조각","unit":"종"},{"id":"keycap","title":"키캡 ASMR · 타건 횟수","unit":"회"},{"id":"wax","title":"왁뿌볼 · 부순 개수","unit":"개"}];
+const games=[{"id":"gem","title":"우봉고","unit":"개"},{"id":"snake","title":"뱀과 사다리","unit":"승"},{"id":"same-picture","title":"똑같은 그림 찾기","unit":"점"},{"id":"animal-match","title":"동물 친구 짝 맞추기","unit":"점"},{"id":"suika-normal","title":"수박 만들기 · 보통","unit":"점"},{"id":"suika-easy","title":"수박 만들기 · 쉬움","unit":"점"},{"id":"suika-hard","title":"수박 만들기 · 어려움","unit":"점"},{"id":"suika","title":"수박 만들기","unit":"점"},{"id":"worm","title":"젤리웜","unit":"길이"},{"id":"aquarium","title":"바다 한 조각","unit":"종"},{"id":"keycap-combo","title":"키캡 ASMR · 최고 콤보","unit":" 콤보"},{"id":"wax","title":"왁뿌볼 · 부순 개수","unit":"개"}];
 const visibleGames=games.filter(g=>!g.id.startsWith('suika-'));
 const origin='https://ssw3200-ops.github.io';
 const styleNames=['별빛토끼','초코곰','구름고양이','행복한펭귄','달빛여우','반짝다람쥐','무지개고래','씩씩한사자'];
@@ -41,6 +41,29 @@ function activity(id,amount=1){
  const state=sessions.get(id);if(!state)return;state.score+=amount;
  if(!state.timer){state.timer=setTimeout(async()=>{state.timer=null;let ok=await send(id,state.score,true);if(!ok&&sessions.get(id)===state&&readOpt()&&state.retries!==2){state.retries=(state.retries||0)+1;state.timer=setTimeout(()=>{state.timer=null;send(id,state.score,true)},2500)}else if(ok){state.retries=0}},Math.max(2500,11500-(Date.now()-state.last)))}
 }
+// Highest uninterrupted combo, not accumulated taps. Reuse one run with rate-limited updates.
+function best(id,score){
+ if(id!=='keycap-combo'||!readOpt()||!Number.isSafeInteger(score)||score<=0)return;
+ const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+ let state=sessions.get(id);
+ if(!state||Date.now()-state.started>11*3600000||state.day!==day){begin(id);state=sessions.get(id)}
+ if(!state)return;
+ if(score>state.score){state.score=score;state.bestRetries=0}
+ const schedule=(delay)=>{
+  if(state.bestTimer||state.bestSending||!readOpt()||sessions.get(id)!==state||state.score<=(state.bestSent||0))return;
+  state.bestTimer=setTimeout(async()=>{
+   state.bestTimer=null;
+   if(!readOpt()||sessions.get(id)!==state)return;
+   state.bestSending=true;const candidate=state.score;
+   const ok=await send(id,candidate,true);
+   state.bestSending=false;
+   if(ok){state.bestSent=candidate;state.bestRetries=0}
+   else state.bestRetries=(state.bestRetries||0)+1;
+   if(state.score>(state.bestSent||0)&&state.bestRetries<3)schedule(ok?11500:3500);
+  },Math.max(delay,11500-(Date.now()-state.last)));
+ };
+ schedule(2500);
+}
 const el=(tag,txt,attrs={})=>{const e=document.createElement(tag);if(txt!==null)e.textContent=txt;for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e};
 function installStyle(){if(document.getElementById('kr-style'))return;const s=el('style',`
 .kr-launch,.kr-button{font:700 14px system-ui,sans-serif;border:0;background:#17644e;color:white;border-radius:12px;padding:11px 14px;min-height:44px;cursor:pointer;line-height:1.3}
@@ -54,7 +77,7 @@ function open(id,profileOnly=false){
  installStyle();document.getElementById('kr-dialog')?.remove();const dialog=el('dialog',null,{id:'kr-dialog','aria-label':'온라인 랭킹'});
  let game=games.find(g=>g.id===id)||games.find(g=>g.id==='suika'),period='week',generation=0;
  const head=el('div',null,{class:'kr-header'}),close=el('button','닫기',{class:'kr-close',type:'button'});close.onclick=()=>dialog.close();head.append(el('h2',profileOnly?'🏆 랭킹 참여 · 내 정보':'🏆 온라인 랭킹'),close);
- const profile=el('div',null,{class:'kr-profile'}),select=el('select',null,{'aria-label':'게임 선택'});visibleGames.forEach(g=>select.append(el('option',({"gem":"💎","snake":"🐍","same-picture":"🔍","animal-match":"🐶","suika":"🍉","suika-normal":"🍉","suika-easy":"🍉","suika-hard":"🍉","worm":"🐛","aquarium":"🐠","keycap":"⌨️","wax":"🟢"}[g.id]||'🎮')+' '+g.title,{value:g.id})));select.value=game.id;
+ const profile=el('div',null,{class:'kr-profile'}),select=el('select',null,{'aria-label':'게임 선택'});visibleGames.forEach(g=>select.append(el('option',({"gem":"💎","snake":"🐍","same-picture":"🔍","animal-match":"🐶","suika":"🍉","suika-normal":"🍉","suika-easy":"🍉","suika-hard":"🍉","worm":"🐛","aquarium":"🐠","keycap-combo":"⌨️","wax":"🟢"}[g.id]||'🎮')+' '+g.title,{value:g.id})));select.value=game.id;
  const tabs=el('div',null,{class:'kr-tabs'}),rows=el('div',null,{'aria-live':'polite'}),note=el('p','한국 시간 기준 · 경기 최고 기록 / 활동 누적 기록 · 실제 참여자만 표시');
  async function refresh(){if(profileOnly)return;const seq=++generation;rows.replaceChildren(el('p','불러오는 중…'));for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.period===period));try{let data=await rpc('rank_board',{p_game:game.id,p_period:period});if(seq!==generation)return;rows.replaceChildren();if(!data.length)rows.append(el('p','아직 기록이 없어요. 첫 기록에 도전해 보세요!'));for(const d of data){const line=el('div',null,{class:'kr-row'+(d.is_me?' kr-me':'')});line.append(el('b',d.rank+'위'),el('span',d.nickname+(d.is_me?' (나)':'')),el('b',Number(d.score).toLocaleString('ko-KR')+game.unit));rows.append(line)}}catch{if(seq===generation)rows.replaceChildren(el('p','랭킹을 불러오지 못했어요. 잠시 후 다시 열어 주세요.'))}}
  for(const [value,label] of [['day','오늘'],['week','이번 주'],['all','전체']]){const b=el('button',label,{type:'button','data-period':value});b.onclick=()=>{period=value;refresh()};tabs.append(b)}
@@ -64,5 +87,5 @@ function open(id,profileOnly=false){
  select.onchange=()=>{game=games.find(g=>g.id===select.value);refresh()};dialog.append(head,profile,...(profileOnly?[]:[select,tabs,rows,note]));document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');showProfile();refresh();
 }
 function button(target,id){if(id&&!games.some(g=>g.id===id))return;const parent=typeof target==='string'?document.querySelector(target):target;if(!parent||parent.querySelector('.kr-launch'))return;installStyle();const b=el('button',id?'🏆 랭킹':'🏆 온라인 랭킹',{class:'kr-launch',type:'button','aria-label':'온라인 랭킹'});b.onclick=e=>{e.stopPropagation();open(id)};parent.append(b);return b}
-window.KidsRank={begin,send,activity,open,button,games};
+window.KidsRank={begin,send,activity,best,open,button,games};
 })();

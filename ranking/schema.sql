@@ -6,6 +6,7 @@ insert into game_rank.rules values ('suika',1000000,100),
 ('aquarium',100,2),
 ('wax',10000,1),
 ('keycap',100000,12),
+('keycap-combo',100000,12),
 ('princess',1000,1),
 ('move-0',100,8),
 ('move-1',100,8),
@@ -71,7 +72,7 @@ if not found then raise exception 'invalid session'; end if;
 select * into r from game_rank.rules where id=s.game;
 elapsed:=extract(epoch from now()-s.started_at);
 if p_score is null or p_score<0 or p_score>r.max_score or elapsed<1 or elapsed>43200 or p_score>ceil(elapsed*r.rate)+10 then raise exception 'invalid score'; end if;
-if s.last_at is not null and (s.game not in ('wax','keycap','aquarium','princess') or s.last_at>now()-interval '10 seconds' or p_score<=s.last_score) then return false; end if;
+if s.last_at is not null and (s.game not in ('wax','keycap','aquarium','princess','keycap-combo') or s.last_at>now()-interval '10 seconds' or p_score<=s.last_score) then return false; end if;
 update game_rank.sessions set last_at=now(),last_score=p_score where id=p_run;
 insert into game_rank.daily(uid,game,day,score) values(u,s.game,d,case when s.game in ('wax','keycap','aquarium','princess') then p_score-s.last_score else p_score end) on conflict(uid,game,day) do update set score=case when s.game in ('wax','keycap','aquarium','princess') then game_rank.daily.score+excluded.score else excluded.score end,updated_at=now() where s.game in ('wax','keycap','aquarium','princess') or game_rank.daily.score<excluded.score;
 return true;
@@ -107,7 +108,7 @@ if not found then raise exception 'invalid session'; end if;
 select * into r from game_rank.rules where id=s.game;
 elapsed:=extract(epoch from now()-s.started_at);
 if p_score is null or p_score<0 or p_score>r.max_score or elapsed<1 or elapsed>43200 or p_score>ceil(elapsed*r.rate)+10 then raise exception 'invalid score'; end if;
-if s.last_at is not null and (s.game not in ('wax','keycap','aquarium','princess','gem','snake') or s.last_at>now()-interval '10 seconds' or p_score<=s.last_score) then return false; end if;
+if s.last_at is not null and (s.game not in ('wax','keycap','aquarium','princess','gem','snake','keycap-combo') or s.last_at>now()-interval '10 seconds' or p_score<=s.last_score) then return false; end if;
 update game_rank.sessions set last_at=now(),last_score=p_score where id=p_run;
 insert into game_rank.daily(uid,game,day,score) values(u,s.game,d,case when s.game in ('wax','keycap','aquarium','princess','gem','snake') then p_score-s.last_score else p_score end) on conflict(uid,game,day) do update set score=case when s.game in ('wax','keycap','aquarium','princess','gem','snake') then game_rank.daily.score+excluded.score else excluded.score end,updated_at=now() where s.game in ('wax','keycap','aquarium','princess','gem','snake') or game_rank.daily.score<excluded.score;
 return true;

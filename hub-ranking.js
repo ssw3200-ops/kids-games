@@ -58,7 +58,7 @@
   const mine = details.querySelector('.hub-rank-mine span');
   const play = details.querySelector('.hub-rank-play');
   const tabs = [...details.querySelectorAll('[data-period]')];
-  const groups = [["인기 게임",[["suika","🍉 수박 만들기"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["gem","💎 우봉고"],["snake","🐍 뱀과 사다리"],["same-picture","🔍 DOBBLE(도블)"],["animal-match","🐶 짝 맞추기"],["keycap","⌨️ 키캡 ASMR · 타건 횟수"],["wax","🟢 왁뿌볼 · 부순 개수"]]]];
+  const groups = [["인기 게임",[["suika","🍉 수박 만들기"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["gem","💎 우봉고"],["snake","🐍 뱀과 사다리"],["same-picture","🔍 DOBBLE(도블)"],["animal-match","🐶 짝 맞추기"],["keycap-combo","⌨️ 키캡 ASMR · 최고 콤보"],["wax","🟢 왁뿌볼 · 부순 개수"]]]];
   groups.forEach(([title,items])=>{
     const group=document.createElement('optgroup');group.label=title;
     items.forEach(([id,name])=>group.append(new Option(name,id)));select.append(group);
@@ -67,7 +67,7 @@
   function gameUrl(game){
     if(game==='suika')return 'https://ssw3200-ops.github.io/suika-game/';
     if(game==='worm')return 'https://ssw3200-ops.github.io/worm-game/';
-    const path={wax:'wakppubol',keycap:'keycap',aquarium:'aquarium',gem:'gem-jungle',snake:'snake-ladders','same-picture':'same-picture','animal-match':'animal-match'}[game];if(path)return 'https://ssw3200-ops.github.io/kids-games/'+path+'/';
+    const path={wax:'wakppubol','keycap-combo':'keycap',aquarium:'aquarium',gem:'gem-jungle',snake:'snake-ladders','same-picture':'same-picture','animal-match':'animal-match'}[game];if(path)return 'https://ssw3200-ops.github.io/kids-games/'+path+'/';
     return 'https://ssw3200-ops.github.io/kids-games/';
   }
   function token(){
@@ -94,7 +94,7 @@
     li.className='hub-rank-row'+(rank>=1&&rank<=3?' rank'+rank:'');
     const number=document.createElement('span');number.className='hub-rank-number';number.textContent=['','🥇','🥈','🥉'][rank]||rank+'위';number.setAttribute('aria-label',rank+'위');
     const nick=document.createElement('span');nick.className='hub-rank-nick';nick.textContent=String(record.nickname||'친구')+(record.is_me?' (나)':'');
-    const score=document.createElement('span');score.className='hub-rank-score';score.textContent=Number(record.score).toLocaleString('ko-KR')+(game==='keycap'?'회':game==='wax'?'개':'');
+    const score=document.createElement('span');score.className='hub-rank-score';score.textContent=Number(record.score).toLocaleString('ko-KR')+(game==='keycap-combo'?' 콤보':game==='wax'?'개':'');
     li.append(number,nick,score);return li;
   }
   async function load(){
