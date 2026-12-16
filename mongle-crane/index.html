@@ -84,7 +84,7 @@ body{background:radial-gradient(ellipse at 45% 20%,#492044,#1c1135 55%,#100923)}
 .wordmark h1{color:#fff4c5;text-shadow:0 0 7px #ffadd7,0 2px #a43880;letter-spacing:-.055em}
 .wordmark small{color:#ffade0;letter-spacing:.18em}
 .chip{border-color:#b96ab2;background:linear-gradient(#52265b,#311b43);box-shadow:inset 0 1px #f8c7ed35;color:#fff3fb}
-.game-info{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
+.game-info{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}.game-info .stats,.game-info .fever{grid-column:auto;grid-row:auto}
 .stats{border-color:#9c5b93;background:#250d31;border-radius:11px;padding:3px 0}
 .stat small{font-size:10px;letter-spacing:0}
 .fever{background:#361840;border-color:#9c5b93;min-width:0}
@@ -248,7 +248,7 @@ function tintPlush(hex,amount){
 for(const def of catalog){
   const parts=[];
   const add=(x,y,z,rx,ry,rz,color=def.color,tilt=0,depthBias=0,power=1,material=0)=>{
-    parts.push({x,y,z,rx,ry,rz,tilt,depthBias,power,material,color,colors:[tintPlush(color,.42),color,tintPlush(color,-.48)]});
+    parts.push({x,y,z,rx,ry,rz,tilt,depthBias,power,material,color,colors:[tintPlush(color,.25),color,tintPlush(color,-.31)]});
   };
   const pair=(x,y,z,rx,ry,rz,color,tilt=0)=>{
     add(-x,y,z,rx,ry,rz,color,-tilt);
@@ -520,8 +520,8 @@ function fabricNoise(){
   grainSeed=(Math.imul(grainSeed,1664525)+1013904223)>>>0;
   return grainSeed/4294967296;
 }
-for(let i=0;i<220;i++){
-  fabricPen.fillStyle=i%2?'#ffffff29':'#29183726';
+for(let i=0;i<850;i++){
+  fabricPen.fillStyle=i%2?'#ffffff38':'#2918372e';
   const u=fabricNoise()*28,v=fabricNoise()*28;
   fabricPen.fillRect(u,v,.22+fabricNoise()*.36,.3+fabricNoise()*.48);
 }
@@ -542,17 +542,18 @@ function drawPlush(c,def,[axisX,axisY,axisZ]){
       depth:x*axisX[2]+y*axisY[2]+z*axisZ[2]+depthBias,
       a:Math.sqrt(Math.max(.03,(xx+yy+diff)/2)),b:Math.sqrt(Math.max(.03,(xx+yy-diff)/2)),
       angle:Math.atan2(2*xy,xx-yy)/2,
-      colors:part.colors
+      colors:part.colors,power:part.power,material:part.material
     };
   }).sort((a,b)=>a.depth-b.depth);
   if(!fabricPatterns.has(c))fabricPatterns.set(c,c.createPattern(fabricTile,'repeat'));
   for(const part of volume){
-    const {x,y,a,b,angle,colors}=part;
+    const {x,y,a,b,angle,colors,power}=part;
     c.save();
     c.translate(x,y);c.rotate(angle);c.scale(a,b);
-    const light=c.createRadialGradient(-.38,-.47,.04,-.02,-.03,1.06);
+    const light=c.createRadialGradient(-.4,-.42,.02,-.10,-.06,1.28);
     light.addColorStop(0,colors[0]);light.addColorStop(.60,colors[1]);light.addColorStop(1,colors[2]);
-    ellipse(c,0,0,1,1,light);
+    const shape=()=>{c.beginPath();for(let i=0;i<=40;i++){const t=i*Math.PI/20,xx=Math.cos(t),yy=Math.sin(t),p=power||1;const dx=Math.sign(xx)*Math.pow(Math.abs(xx),p),dy=Math.sign(yy)*Math.pow(Math.abs(yy),p);if(i===0)c.moveTo(dx,dy);else c.lineTo(dx,dy);}c.closePath();};
+    if(power<.95){shape();c.fillStyle=light;c.fill();}else ellipse(c,0,0,1,1,light);
     c.restore();
     const fabric=fabricPatterns.get(c);
     if(fabric&&a*b>27)ellipse(c,x,y,a,b,fabric,null,angle);
@@ -572,6 +573,7 @@ function createPlushRenderer(){
   const canvas=document.createElement('canvas');
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true,premultipliedAlpha:true});
   if(!gl)return null;
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();plushRenderer=null;});
   const vert=`#version 300 es
   precision highp float;
   in vec3 vertex;
@@ -961,16 +963,16 @@ let act=()=>{},newRound=()=>{};
 
 function initGame(C){
   const {World,Body,Box,Sphere,Vec3,PointToPointConstraint,SAPBroadphase,Material,ContactMaterial}=C;
-  const cabinetWidth=520,centerX=cabinetWidth/2,back=-172,front=172;
-  const floor=430,trayY=458,trayBottom=510,divider=88,dividerTop=404,chuteBack=front-104;
-  const homeX=divider/2,homeZ=(front+chuteBack)/2,railY=81,topY=104,startX=300;
+  const cabinetWidth=610,centerX=cabinetWidth/2,back=-172,front=172;
+  const floor=320,trayY=348,trayBottom=385,divider=88,dividerTop=293,chuteBack=front-104;
+  const homeX=divider/2,homeZ=(front+chuteBack)/2,railY=54,topY=77,startX=338;
   const minZ=back+27,maxZ=front-27,stepTime=.0125,baseClawScale=1.16;
   const categories={wall:1,doll:2,claw:4,divider:8};
   const plushMaterial=new Material("plush"),padMaterial=new Material("claw pad");
   const profile=[[0,0],[7,11],[13,25],[13,38],[8,49],[-4,56]];
   let world,rail,prongs=[],dolls=[],grips=[],touches=new Map(),bombQueue=new Set(),dispensed=new Set();
   let x=startX,y=topY,z=0,vx=0,vz=0,age=0,angle=.74,clawScale=baseClawScale,travelSpeed=0;
-  const aimLimit=30, stockSize=42;
+  const aimLimit=30, stockSize=58;
   const modeButton=el('modeBtn'),ticker=el('ticker');
   let practice=false,shownSeconds=-1;
   let coins=5,score=0,combo=0,dollCount=0,feverCount=0,charge=0,fever=0,turnWins=0;
@@ -1005,11 +1007,11 @@ function initGame(C){
     });
   }
   function addDoll(def,px,py,pz,spin=0,sizeFactor=1,heading=0){
-    const scale=1.50*(def.variant?def.scale:Math.min(1.27,def.scale*.85))*sizeFactor;
+    const scale=1.67*(def.variant?def.scale:Math.min(1.27,def.scale*.85))*sizeFactor;
     const collisionScale=scale*.96;
     const baseMass=def.id==='royal'?3.4:def.id==='chick'?.66:def.id==='bunny'?.82:1.05;
     const mass=baseMass*sizeFactor*sizeFactor;
-    const body=new Body({mass,material:plushMaterial,position:new Vec3(px,py,pz),linearDamping:.26,angularDamping:.38,
+    const body=new Body({mass,material:plushMaterial,position:new Vec3(px,py,pz),linearDamping:.26,angularDamping:.62,
       collisionFilterGroup:categories.doll,collisionFilterMask:categories.wall|categories.doll|categories.claw|categories.divider,
       allowSleep:true,sleepSpeedLimit:5,sleepTimeLimit:.55});
     for(const [dx,dy,r] of def.shape){
@@ -1025,8 +1027,8 @@ function initGame(C){
     return doll;
   }
   function spawnToy(def,px,py,pz){
-    return addDoll(def,px+(Math.random()-.5)*25,py,pz+(Math.random()-.5)*28,
-      (Math.random()-.5)*1.6,.75+Math.random()*.45,(Math.random()-.5)*Math.PI*2);
+    return addDoll(def,px+(Math.random()-.5)*17,py,pz+(Math.random()-.5)*17,
+      (Math.random()-.5)*.75,.78+Math.random()*.48,Math.random()<.7?(Math.random()-.5)*2.05:(Math.random()-.5)*Math.PI*2);
   }
   function setup(){
     world=new World();
@@ -1061,15 +1063,16 @@ function initGame(C){
     const guard=block(divider,dividerTop/2,homeZ,8,dividerTop,front-chuteBack,categories.divider);
     const guardBack=block(homeX,dividerTop/2,chuteBack,divider,dividerTop,8,categories.divider);
     const positions=[];
-    for(let r=0;r<6;r++)for(let c=0;c<7;c++)positions.push([divider+32+c*59,back+29+r*57]);
+    for(let r=0;r<6;r++)for(let c=0;c<9;c++)positions.push([divider+29+c*57,back+28+r*57]);
+    for(let i=0;i<4;i++)positions.push([divider+50+Math.random()*(cabinetWidth-divider-100),back+35+Math.random()*(front-back-70)]);
     const available=[...catalog];
     for(let i=0;i<stockSize;i++){
       const [px,pz]=positions.splice(Math.floor(Math.random()*positions.length),1)[0];
       const def=available.length?available.splice(Math.floor(Math.random()*available.length),1)[0]:catalog[Math.floor(Math.random()*(catalog.length-1))];
-      spawnToy(def,px,303-(i%4)*37,pz);
+      spawnToy(def,px,214-(i%4)*34,pz);
     }
     // A short offline settling pass leaves a naturally uneven pile.
-    for(let i=0;i<94;i++)world.step(stepTime);
+    for(let i=0;i<112;i++)world.step(stepTime);
     world.removeBody(guard);world.removeBody(guardBack);
   }
   function stepBodies(dt){
@@ -1420,7 +1423,7 @@ function initGame(C){
           for(let i=0;i<missing;i++){
             const available=catalog.filter(def=>def.id!=='royal'||!dolls.some(doll=>doll.def.id==='royal'));
             const def=available[Math.floor(Math.random()*available.length)];
-            spawnToy(def,divider+35+Math.random()*(cabinetWidth-divider-70),240-i*35,back+30+Math.random()*(front-back-60));
+            spawnToy(def,divider+35+Math.random()*(cabinetWidth-divider-70),140-i*30,back+30+Math.random()*(front-back-60));
           }
           setPhase('aim');updateHUD();
         }else{updateHUD();showResults();}
@@ -1446,7 +1449,10 @@ function initGame(C){
     }
   }
 
-  let stageArt,stageFever,foreground,yaw=0,pitch=.36,zoom=1,artYaw,artPitch;
+  let stageArt,stageFever,foreground,yaw=0,pitch=.22,zoom=1,artYaw,artPitch;
+  const cameraCenterY=(26+trayBottom)/2;
+  const portrait=matchMedia('(orientation: portrait)').matches;
+  if(portrait){yaw=Math.PI/2;pitch=.84;}
   const viewButton=el('viewBtn');
   const turn=Math.PI*2;
   const viewNames=['정면','오른쪽','뒤쪽','왼쪽'];
@@ -1455,15 +1461,17 @@ function initGame(C){
   function setYaw(value){
     yaw=((value%turn)+turn)%turn;
     const side=Math.round(yaw/(Math.PI/2))%4;
-    viewButton.textContent=pitch>1?'↧ 위에서 보기':`360° · ${viewNames[side]}`;
+    el('topBtn').textContent=pitch>1?'기본 시점':'위에서 보기';
+    viewButton.textContent=pitch>1?'상단 시점':`360° · ${viewNames[side]}`;
   }
+  setYaw(yaw);
   viewButton.onclick=()=>{
-    if(pitch>1){pitch=.36;setYaw(0);}
+    if(pitch>1){pitch=portrait?.84:.22;setYaw(portrait?Math.PI/2:0);}
     else if(Math.round(yaw/(Math.PI/2))%4===3){pitch=1.34;setYaw(0);}
-    else {pitch=.36;setYaw((Math.round(yaw/(Math.PI/2))+1)*Math.PI/2);}
+    else {pitch=portrait?.84:.22;setYaw((Math.round(yaw/(Math.PI/2))+1)*Math.PI/2);}
     zoom=1;
   };
-  el('topBtn').onclick=()=>{pitch=pitch>1?.36:1.34;setYaw(yaw);zoom=1;};
+  el('topBtn').onclick=()=>{pitch=pitch>1?(portrait?.84:.22):1.34;setYaw(yaw);zoom=1;};
   field.addEventListener('pointerdown',event=>{
     if(event.button!==0||openPanel||cameraPointers.size>=2)return;
     if(!cameraPointers.size)gestureMoved=false;
@@ -1500,17 +1508,18 @@ function initGame(C){
   },{passive:false});
   const ceiling=26;
   function cameraDepth(px,py,pz){
-    return (pz*Math.cos(yaw)-(px-centerX)*Math.sin(yaw))*Math.cos(pitch)-(py-H/2)*Math.sin(pitch);
+    return (pz*Math.cos(yaw)-(px-centerX)*Math.sin(yaw))*Math.cos(pitch)-(py-cameraCenterY)*Math.sin(pitch);
   }
   function project(px,py,pz=0){
-    const dx=px-centerX,dy=py-H/2;
+    const dx=px-centerX,dy=py-cameraCenterY;
     const across=dx*Math.cos(yaw)+pz*Math.sin(yaw),length=pz*Math.cos(yaw)-dx*Math.sin(yaw);
     const vertical=dy*Math.cos(pitch)+length*Math.sin(pitch);
     const span=cabinetWidth*Math.abs(Math.cos(yaw))+(front-back)*Math.abs(Math.sin(yaw));
     const perspective=2600/(2600-cameraDepth(px,py,pz));
     const depthSpan=cabinetWidth*Math.abs(Math.sin(yaw))+(front-back)*Math.abs(Math.cos(yaw));
-    const horizontal=(W-48)/span*perspective;
-    const verticalFit=(H-46)/((trayBottom-ceiling)*Math.cos(pitch)+depthSpan*Math.sin(pitch))*perspective;
+    const hf=(W-30)/span,vf=(H-38)/((trayBottom-ceiling)*Math.cos(pitch)+depthSpan*Math.sin(pitch));
+    const horizontal=Math.min(hf,vf*1.28)*perspective;
+    const verticalFit=Math.min(vf,hf*1.28)*perspective;
     return [W/2+across*horizontal,H/2-6+vertical*verticalFit,horizontal,verticalFit];
   }
   function face(c,vertices,color,stroke){
@@ -1550,6 +1559,7 @@ function initGame(C){
         if(!near)neon(c,[px,ceiling+27,pz],[px,ceiling+90,pz],'#fff0ba',3);
       }
       if(near&&pitch<.95&&z1===front&&z2===front){
+        if(W>530){const [sx,sy]=project(centerX,ceiling+12,front);c.save();c.font='900 12px system-ui';c.textAlign='center';c.shadowColor='#ff74d6';c.shadowBlur=10;c.fillStyle='#fff4c2';c.fillText('✦  MONGLE CRANE  ✦',sx,sy+4);c.restore();}
         face(c,[[13,floor+18,front],[divider-12,floor+18,front],[divider-12,trayBottom-12,front],[13,trayBottom-12,front]],'#2a153d','#f3a2e1');
         const [tx,ty]=project(homeX,floor+45,front);
         c.font='800 10px system-ui';c.textAlign='center';c.fillStyle='#ffeeff';c.fillText('배출구',tx,ty);
@@ -1592,7 +1602,7 @@ function initGame(C){
     stageArt=makeBackground(false);stageFever=makeBackground(true);foreground=makeForeground();artYaw=yaw;artPitch=pitch;
   }
   function metalTube(path,radius,gold){
-    const palette=gold?['#483228','#835027','#c38744','#fff2b2','#aa6b32','#382825']:['#202a38','#3a4a5f','#8093a9','#eefaff','#63788c','#273345'];
+    const palette=gold?['#483228','#835027','#c38744','#fff2b2','#aa6b32','#382825']:['#7b477c','#b575ad','#cab5df','#ffecfb','#d29dcc','#6d426b'];
     const sections=palette.length;
     const rings=path.map(([px,py,pz],i)=>{
       const before=path[Math.max(0,i-1)],after=path[Math.min(path.length-1,i+1)];
@@ -1616,8 +1626,8 @@ function initGame(C){
   function clawArt(){
     const s=clawScale,gold=fever>0;
     const [gx,gy,gs]=project(x,railY,z),[hx,hy,hs]=project(x,y,z);
-    const shell=gold?['#fff2ba','#cf964e','#6d472e','#e9b061']:['#e8eff3','#7d8f9f','#313a47','#94a4b5'];
-    const edge=gold?'#503626':'#212d3b';
+    const shell=gold?['#fff2ba','#cf964e','#6d472e','#e9b061']:['#ffd2ed','#ed80c6','#a4478c','#d786be'];
+    const edge=gold?'#503626':'#64234f';
     box(ctx,gx-22*gs,gy-11*gs,44*gs,23*gs,5*gs,gradient(ctx,0,gy-11*gs,0,gy+12*gs,shell),edge);
     ellipse(ctx,gx,gy,8*gs,8*gs,gradient(ctx,gx-7,gy-7,gx+9,gy+8,shell),edge);
     const pulleyAngle=(y-topY)/5+x/14;
@@ -1670,7 +1680,7 @@ function initGame(C){
     const ordered=[...dolls].sort((a,b)=>dollDepth(a)-dollDepth(b));
     for(const doll of ordered){
       const p=doll.body.position;
-      if(p.y<390)continue;
+      if(p.y<floor-75)continue;
       const shadow=project(p.x,p.x>divider?floor-2:trayBottom-2,p.z);
       ellipse(ctx,shadow[0],shadow[1],19*doll.scale*shadow[2],4*doll.scale*shadow[2],'#08081140');
     }
@@ -1693,7 +1703,8 @@ function initGame(C){
       plushRenderer.ball([x,y+1*s,z+16*s],7*s,7*s,3*s,'#ffe7a3',.70,2);
       const span=cabinetWidth*Math.abs(Math.cos(yaw))+(front-back)*Math.abs(Math.sin(yaw));
       const depthSpan=cabinetWidth*Math.abs(Math.sin(yaw))+(front-back)*Math.abs(Math.cos(yaw));
-      ctx.drawImage(plushRenderer.draw(W,H,yaw,pitch,(W-48)/span,(H-46)/((trayBottom-ceiling)*Math.cos(pitch)+depthSpan*Math.sin(pitch)),centerX,H/2,Math.min(1.6,Math.max(1,field.width/W))),0,0,W,H);
+      const hf=(W-30)/span,vf=(H-38)/((trayBottom-ceiling)*Math.cos(pitch)+depthSpan*Math.sin(pitch));
+      ctx.drawImage(plushRenderer.draw(W,H,yaw,pitch,Math.min(hf,vf*1.28),Math.min(vf,hf*1.28),centerX,cameraCenterY,Math.min(1.6,Math.max(1,field.width/W))),0,0,W,H);
     }else{
     const cameraCos=Math.cos(yaw),cameraSin=Math.sin(yaw),cosPitch=Math.cos(pitch),sinPitch=Math.sin(pitch);
     const plushAspect=Math.sqrt(Math.min(1,scaleY/scaleX));
@@ -1708,7 +1719,13 @@ function initGame(C){
       ctx.save();
       ctx.translate(pos[0],pos[1]);
       ctx.scale(pos[2]*doll.scale*plushAspect,pos[3]*doll.scale);
-      drawPlush(ctx,doll.def,axes);
+      const key=axes.flat().map(v=>Math.round(v*20)).join(',');
+      if(!doll.visual||doll.visualKey!==key){
+        const art=doll.visual||document.createElement('canvas');art.width=art.height=176;
+        const pen=art.getContext('2d');pen.translate(88,88);pen.scale(2,2);drawPlush(pen,doll.def,axes);
+        doll.visual=art;doll.visualKey=key;
+      }
+      ctx.drawImage(doll.visual,-44,-44,88,88);
       if(doll.def.id==='royal'&&doll.damage){
         for(let i=0;i<doll.damage;i++)star(ctx,-4+i*8,-36,3,'#ffeb9b');
       }
@@ -1740,7 +1757,7 @@ function initGame(C){
     ctx.restore();
   }
   function resize(){
-    const rect=field.getBoundingClientRect(),ratio=Math.min(3,devicePixelRatio||1);
+    const rect=field.getBoundingClientRect(),ratio=Math.min(1.8,devicePixelRatio||1);
     field.width=Math.max(1,Math.round(rect.width*ratio));field.height=Math.max(1,Math.round(rect.height*ratio));
     const nextW=Math.round(clamp(H*rect.width/Math.max(1,rect.height),340,1080));if(nextW!==W){W=nextW;stageArt=stageFever=foreground=null;artYaw=NaN;}
   }
