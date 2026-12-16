@@ -88,81 +88,104 @@ const stage=document.getElementById('stage'),old=document.getElementById('c');
 function createKeySoftwareRenderer() {
   const domElement = document.createElement('canvas');
   const surface = domElement.getContext('2d');
-  let width = 1, height = 1, pixelRatio = 1;
-  const point = new T.Vector3(), normal = new T.Vector3(), vertexNormal = new T.Vector3();
+  let width = 1, height = 1, frame, pixels, depth, backdrop, scale = 1;
+  const point = new T.Vector3(), normal = new T.Vector3(), halfway = new T.Vector3();
   const normalMatrix = new T.Matrix3();
   const light = new T.Vector3(-.38, .81, .42).normalize();
   const edgeLight = new T.Vector3(.62, .42, -.67).normalize();
   const color = new T.Color(), emission = new T.Color();
+  const linear = new Float32Array(256).map((_,i)=>T.ColorManagement.toWorkingColorSpace(new T.Color().setRGB(i/255,i/255,i/255,T.SRGBColorSpace),T.LinearSRGBColorSpace).r);
+  const srgb = new Uint8ClampedArray(1025).map((_,i)=>255*T.ColorManagement.fromWorkingColorSpace(new T.Color().setRGB(i/1024,i/1024,i/1024),T.SRGBColorSpace).r);
+  const channel = value => srgb[Math.max(0,Math.min(1024,(value*1024+.5)|0))];
+
+  function drawMesh(mesh, camera) {
+    const geometry = mesh.geometry;
+    const coords = geometry.attributes.position, normals = geometry.attributes.normal;
+    const indices = geometry.index.array, material = mesh.material;
+    const vertices = new Float32Array(coords.count*6);
+    normalMatrix.getNormalMatrix(mesh.matrixWorld);
+    emission.setRGB(0,0,0);
+    if (material.emissiveIntensity) emission.copy(material.emissive).multiplyScalar(material.emissiveIntensity);
+    for (let i=0; i<coords.count; i++) {
+      point.fromBufferAttribute(coords,i).applyMatrix4(mesh.matrixWorld).project(camera);
+      normal.fromBufferAttribute(normals,i).applyNormalMatrix(normalMatrix);
+      const diffuse = .26 + .89*Math.max(0,normal.dot(light)) + .31*Math.max(0,normal.dot(edgeLight));
+      const sheen = Math.pow(Math.max(0,normal.dot(halfway)), 12 + (1-material.roughness)*35) * (.055 + (material.clearcoat || .1)*.09);
+      color.copy(material.color).multiplyScalar(diffuse).addScalar(sheen).add(emission);
+      vertices.set([(point.x+1)*width*.5,(1-point.y)*height*.5,point.z,color.r,color.g,color.b],i*6);
+    }
+    const alpha = material.opacity;
+    for (let i=0; i<indices.length; i+=3) {
+      const a=indices[i]*6, b=indices[i+1]*6, c=indices[i+2]*6;
+      const ax=vertices[a], ay=vertices[a+1], bx=vertices[b], by=vertices[b+1], cx=vertices[c], cy=vertices[c+1];
+      const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+      if (area >= -.009) continue;
+      const minX=Math.max(0,Math.floor(Math.min(ax,bx,cx))), maxX=Math.min(width-1,Math.ceil(Math.max(ax,bx,cx)));
+      const minY=Math.max(0,Math.floor(Math.min(ay,by,cy))), maxY=Math.min(height-1,Math.ceil(Math.max(ay,by,cy)));
+      const stepU=(by-cy)/area, stepV=(cy-ay)/area;
+      for (let y=minY; y<=maxY; y++) {
+        let u=((bx-minX-.5)*(cy-y-.5)-(by-y-.5)*(cx-minX-.5))/area;
+        let v=((cx-minX-.5)*(ay-y-.5)-(cy-y-.5)*(ax-minX-.5))/area;
+        for (let x=minX; x<=maxX; x++, u+=stepU, v+=stepV) {
+          const w=1-u-v;
+          if (u < -.00001 || v < -.00001 || w < -.00001) continue;
+          const index=y*width+x, z=u*vertices[a+2]+v*vertices[b+2]+w*vertices[c+2];
+          if (z >= depth[index]) continue;
+          depth[index]=z;
+          const offset=index*4;
+          for (let rgb=0; rgb<3; rgb++) {
+            let shade=u*vertices[a+3+rgb]+v*vertices[b+3+rgb]+w*vertices[c+3+rgb];
+            if (alpha < 1) shade=shade*alpha+linear[backdrop[offset+rgb]]*(1-alpha);
+            pixels[offset+rgb]=channel(shade);
+          }
+          pixels[offset+3]=255;
+        }
+      }
+    }
+  }
 
   return {
     domElement,
-    setPixelRatio(value) { pixelRatio = Math.min(value, 1.5); },
+    setPixelRatio(value) { scale = Math.min(value,1.2); },
     setClearColor() {},
     setSize(w,h) {
-      width = w;
-      height = h;
-      domElement.width = w * pixelRatio;
-      domElement.height = h * pixelRatio;
-      surface.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      const ratio = Math.min(scale, 660 / Math.max(w,h));
+      width=domElement.width=Math.max(1,Math.round(w*ratio));
+      height=domElement.height=Math.max(1,Math.round(h*ratio));
+      frame=surface.createImageData(width,height);
+      pixels=frame.data;
+      depth=new Float32Array(width*height);
+      backdrop=new Uint8ClampedArray(width*height*4);
     },
-    render(scene, camera) {
-      surface.clearRect(0, 0, width, height);
-      const shadow = surface.createRadialGradient(width*.51,height*.68,0,width*.51,height*.68,width*.44);
-      shadow.addColorStop(0,'#0009');
-      shadow.addColorStop(1,'#0000');
-      surface.fillStyle = shadow;
-      surface.fillRect(0,0,width,height);
-      scene.updateMatrixWorld(true);
-      const triangles = [];
-      keyBoard.traverseVisible(mesh => {
-        if (!mesh.isMesh) return;
-        const geometry = mesh.geometry;
-        const coords = geometry.attributes.position;
-        const normals = geometry.attributes.normal;
-        const indices = geometry.index.array;
-        const material = mesh.material;
-        const projected = new Float32Array(coords.count * 3);
-        normalMatrix.getNormalMatrix(mesh.matrixWorld);
-        for (let i=0; i<coords.count; i++) {
-          point.fromBufferAttribute(coords,i).applyMatrix4(mesh.matrixWorld).project(camera);
-          projected[i*3]=(point.x+1)*width/2;
-          projected[i*3+1]=(1-point.y)*height/2;
-          projected[i*3+2]=point.z;
+    render(scene,camera) {
+      if (!frame) return;
+      depth.fill(Infinity);
+      halfway.copy(camera.position).normalize().add(light).normalize();
+      for (let y=0;y<height;y++) {
+        for (let x=0;x<width;x++) {
+          const offset=(y*width+x)*4;
+          const glow=Math.max(0,1-((x/width-.43)**2+(y/height-.35)**2)*2.9);
+          pixels[offset]=22+glow*23;
+          pixels[offset+1]=28+glow*26;
+          pixels[offset+2]=30+glow*28;
+          pixels[offset+3]=255;
         }
-        for (let i=0; i<indices.length; i+=3) {
-          const a = indices[i]*3, b = indices[i+1]*3, c = indices[i+2]*3;
-          const ax = projected[a], ay = projected[a+1], bx = projected[b], by = projected[b+1];
-          const cx = projected[c], cy = projected[c+1];
-          if ((bx-ax)*(cy-ay)-(by-ay)*(cx-ax) >= -.018) continue;
-          normal.fromBufferAttribute(normals,indices[i]);
-          normal.add(vertexNormal.fromBufferAttribute(normals,indices[i+1]));
-          normal.add(vertexNormal.fromBufferAttribute(normals,indices[i+2])).applyNormalMatrix(normalMatrix);
-          const brightness = .29 + .85*Math.max(0,normal.dot(light)) + .30*Math.max(0,normal.dot(edgeLight));
-          color.copy(material.color).multiplyScalar(brightness);
-          if (material.emissiveIntensity) color.add(emission.copy(material.emissive).multiplyScalar(material.emissiveIntensity));
-          triangles.push([projected[a+2]+projected[b+2]+projected[c+2],ax,ay,bx,by,cx,cy,
-            color.getStyle(),material.opacity]);
-        }
-      });
-      triangles.sort((a,b)=>b[0]-a[0]);
-      for (const [,ax,ay,bx,by,cx,cy,fill,opacity] of triangles) {
-        surface.globalAlpha = opacity;
-        surface.fillStyle = surface.strokeStyle = fill;
-        surface.lineWidth = .43;
-        surface.beginPath();
-        surface.moveTo(ax,ay);
-        surface.lineTo(bx,by);
-        surface.lineTo(cx,cy);
-        surface.closePath();
-        surface.fill();
-        if (opacity === 1) surface.stroke();
       }
-      surface.globalAlpha = 1;
+      scene.updateMatrixWorld(true);
+      const translucent=[];
+      keyBoard.traverseVisible(mesh=>{
+        if (!mesh.isMesh) return;
+        if (mesh.material.transparent) translucent.push(mesh);
+        else drawMesh(mesh,camera);
+      });
+      if (translucent.length) {
+        backdrop.set(pixels);
+        translucent.forEach(mesh=>drawMesh(mesh,camera));
+      }
+      surface.putImageData(frame,0,0);
     }
   };
 }
-
 const gpuCanvas = document.createElement('canvas');
 let renderer, softwareKeys = false;
 try {
