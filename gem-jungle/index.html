@@ -14,6 +14,7 @@
 @media(max-width:759px) and (max-height:670px){.shell{padding-top:10px}.top{margin-bottom:9px}.game{gap:10px}.board-wrap{width:min(100%,max(208px,calc(100dvh - 340px)));padding:8px}.board-panel{padding:10px 12px}.board-top{margin-bottom:6px}.board-bottom{margin-top:8px}.notice{margin-top:6px}.tray-panel{padding:10px}.tray-piece{min-height:72px}.status-panel{padding-block:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=1"></script>
 </head>
 <body>
 <div class="shell">
@@ -154,7 +155,7 @@ function hint(){
 }
 function finish(won){
  if(!active())return;phase=won?'won':'lost';clearInterval(timerId);cancelDrag();
- if(won){remaining=Math.max(0,(deadline-performance.now())/1000);let reward=hints?1:remaining>=25?3:2;gems+=reward;try{localStorage.setItem('seailab.gemJungle.gems',String(gems))}catch{}
+ if(won){remaining=Math.max(0,(deadline-performance.now())/1000);let reward=hints?1:remaining>=25?3:2;gems+=reward;window.KidsRank?.activity('gem',reward);try{localStorage.setItem('seailab.gemJungle.gems',String(gems))}catch{}
  $('modalIcon').textContent='🏆';$('modalTitle').textContent='우봉고(UBONGO)!';$('modalText').textContent='유적을 완성했어요! 남은 시간 '+Math.ceil(remaining)+'초 · 보석 '+reward+'개 획득'+(hints?' (힌트 사용)':'');$('award').textContent='💎'.repeat(reward);sound('win');
  }else{$('modalIcon').textContent='⌛';$('modalTitle').textContent='시간이 다 됐어요!';$('modalText').textContent='괜찮아요. 다시 도전해서 보석을 찾아 봐요!';$('award').textContent='🌿';sound('time')}
  render();updateTimer();$('modal').hidden=false;$('modalNext').focus();if(won)celebrate()
@@ -212,5 +213,5 @@ $('sound').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('
 const resize=new ResizeObserver(()=>{if(!drag){renderBoard();renderTray()}});resize.observe($('board'));resize.observe($('tray'));
 renderSound();newPuzzle();
 </script>
-</body>
+<script>window.KidsRank?.button("header","gem")</script></body>
 </html>
