@@ -4,7 +4,7 @@ const keys=['청축','적축','갈축','저소음축','크리미축','마블축'
 let ac,sound=true,vib=true,total=0;
 try{total=Number(localStorage.getItem('keycapTotal'))||0}catch(e){}
 function count(){$('count').textContent=total.toLocaleString('ko-KR')+'회 타건'}
-function completed(){total++;try{localStorage.setItem('keycapTotal',String(total))}catch(e){}count()}
+function completed(){window.KidsRank?.activity('keycap');total++;try{localStorage.setItem('keycapTotal',String(total))}catch(e){}count()}
 function buzz(p){if(vib&&navigator.vibrate)navigator.vibrate(p)}
 function toggle(id,value){$(id).classList.toggle('on',value);$(id).setAttribute('aria-pressed',String(value))}
 $('sound').onclick=()=>{sound=!sound;toggle('sound',sound)};
