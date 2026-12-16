@@ -74,6 +74,7 @@ h1{font-size:22px;margin:0;color:#ff4f96;text-shadow:2px 2px 0 #fff;white-space:
 .conf{position:absolute;top:-30px;font-size:24px;animation:fall linear forwards;pointer-events:none}
 @keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
 </style>
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=1"></script>
 </head>
 <body>
 <div class="app">
@@ -568,11 +569,11 @@ const pick=a=>a[Math.floor(Math.random()*a.length)],ri=a=>Math.floor(Math.random
 $('rnd').onclick=()=>{Object.assign(S,{hairColor:pick(HCOLS)[0],hairLen:ri(LENS),ombre:Math.random()<.4?ri(OMBRES):0,hacc:ri(HACC),eyeColor:pick(EYECS)[0],lipColor:pick(LIPCS)[0],dress:ri(DRESSES),blush:ri(BLUSHES),sticker:ri(STICKERS),crown:ri(CROWNS),neck:ri(NECKS),ear:ri(EARS),wing:ri(WINGS),bg:ri(BGS),dc:Math.random()<.35?'orig':pick(DCOLS)[0],dgrad:Math.random()<.25?ri(DGRAD):0,dpat:Math.random()<.5?ri(DPAT):0,pet:ri(PETS),fx:ri(FX)});
  const nc=pick(NAILS),nd=ri(NAIL_D);S.nails=S.nails.map(()=>({c:nc,d:nd}));save();if(tab==='nail')tab='dress';render();sparkle(null,null,10);chime([784,988,1175,1568]);};
 $('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'🔊':'🔇';};
-$('fin').onclick=()=>{const t0=tab;tab='dress';$('pic').innerHTML=sceneHTML();tab=t0;paintAll();$('done').classList.add('show');chime([523,659,784,1046,1318]);
+$('fin').onclick=()=>{window.KidsRank?.activity('princess');const t0=tab;tab='dress';$('pic').innerHTML=sceneHTML();tab=t0;paintAll();$('done').classList.add('show');chime([523,659,784,1046,1318]);
  for(let k=0;k<30;k++){const c=document.createElement('span');c.className='conf';c.textContent=pick(['💖','✨','⭐','🎀','👑','🌸']);c.style.left=Math.random()*100+'vw';c.style.animationDuration=(2+Math.random()*2)+'s';c.style.animationDelay=Math.random()*1.2+'s';$('done').appendChild(c);setTimeout(()=>c.remove(),4500);}};
 $('back').onclick=()=>{$('done').classList.remove('show');};
 render();
 
 </script>
-</body>
+<script>window.KidsRank?.button("header","princess")</script></body>
 </html>
