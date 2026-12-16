@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const games=[{"id":"gem","title":"보석 탐험대","unit":"개"},{"id":"snake","title":"뱀과 사다리","unit":"승"},{"id":"same-picture","title":"똑같은 그림 찾기","unit":"점"},{"id":"animal-match","title":"동물 친구 짝 맞추기","unit":"점"},{"id":"suika","title":"수박 만들기","unit":"점"},{"id":"worm","title":"젤리웜","unit":"길이"},{"id":"aquarium","title":"바다 한 조각","unit":"종"}];
+const games=[{"id":"gem","title":"보석 탐험대","unit":"개"},{"id":"snake","title":"뱀과 사다리","unit":"승"},{"id":"same-picture","title":"똑같은 그림 찾기","unit":"점"},{"id":"animal-match","title":"동물 친구 짝 맞추기","unit":"점"},{"id":"suika-normal","title":"수박 만들기 · 보통","unit":"점"},{"id":"suika-easy","title":"수박 만들기 · 쉬움","unit":"점"},{"id":"suika-hard","title":"수박 만들기 · 어려움","unit":"점"},{"id":"suika","title":"수박 만들기 · 이전 기록","unit":"점"},{"id":"worm","title":"젤리웜","unit":"길이"},{"id":"aquarium","title":"바다 한 조각","unit":"종"}];
 const origin='https://ssw3200-ops.github.io';
 const styleNames=['별빛토끼','초코곰','구름고양이','행복한펭귄','달빛여우','반짝다람쥐','무지개고래','씩씩한사자'];
 const config={url:'https://axzrmvscefigrttrbier.supabase.co',key:"sb_publishable_QgkrAlGD28hITkI7-untfw_z8o1JiIW"};
@@ -50,7 +50,7 @@ function installStyle(){if(document.getElementById('kr-style'))return;const s=el
 function open(id){
  if(id&&!games.some(g=>g.id===id))return;
  installStyle();document.getElementById('kr-dialog')?.remove();const dialog=el('dialog',null,{id:'kr-dialog','aria-label':'온라인 랭킹'});
- let game=games.find(g=>g.id===id)||games.find(g=>g.id==='suika'),period='week',generation=0;
+ let game=games.find(g=>g.id===id)||games.find(g=>g.id==='suika-normal'),period='week',generation=0;
  const head=el('div',null,{class:'kr-header'}),close=el('button','닫기',{class:'kr-close',type:'button'});close.onclick=()=>dialog.close();head.append(el('h2','🏆 온라인 랭킹'),close);
  const profile=el('div',null,{class:'kr-profile'}),select=el('select',null,{'aria-label':'게임 선택'});games.forEach(g=>select.append(el('option',g.title,{value:g.id})));select.value=game.id;
  const tabs=el('div',null,{class:'kr-tabs'}),rows=el('div',null,{'aria-live':'polite'}),note=el('p','한국 시간 기준 · 경기 최고 기록 / 활동 누적 기록 · 실제 참여자만 표시');
