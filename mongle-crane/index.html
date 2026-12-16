@@ -212,7 +212,7 @@ for(const [id,name,variant,color,dark,belly,scale,points] of extra){
 </script>
 <script>
 let W=640, H=520;
-const field=el('field'), ctx=field.getContext('2d');
+const field=el('field'), ctx=field.getContext('2d',{alpha:false});
 const sprites=new Map();
 function ellipse(c,x,y,rx,ry,fill,stroke,angle=0) {
   c.beginPath(); c.ellipse(x,y,rx,ry,angle,0,Math.PI*2); c.fillStyle=fill; c.fill();
@@ -513,7 +513,7 @@ for(const def of catalog){
 }
 
 const fabricTile=document.createElement('canvas');
-fabricTile.width=fabricTile.height=112;
+fabricTile.width=fabricTile.height=224;
 const fabricPen=fabricTile.getContext('2d');
 let grainSeed=5821;
 function fabricNoise(){
@@ -521,10 +521,10 @@ function fabricNoise(){
   return grainSeed/4294967296;
 }
 // Oversampled short fibers, not a low-res noise bitmap stretched onto a toy.
-for(let i=0;i<3000;i++){
-  fabricPen.fillStyle=i%2?'#ffffff1d':'#29183717';
-  const u=fabricNoise()*112,v=fabricNoise()*112;
-  fabricPen.fillRect(u,v,.7+fabricNoise()*1.1,1.1+fabricNoise()*1.6);
+for(let i=0;i<10000;i++){
+  fabricPen.fillStyle=i%2?'#ffffff19':'#29183712';
+  const u=fabricNoise()*224,v=fabricNoise()*224;
+  fabricPen.fillRect(u,v,1.0+fabricNoise()*1.8,1.2+fabricNoise()*2.4);
 }
 const fabricPatterns=new WeakMap();
 
@@ -548,7 +548,7 @@ function drawPlush(c,def,[axisX,axisY,axisZ]){
   }).sort((a,b)=>a.depth-b.depth);
   if(!fabricPatterns.has(c)){
     const pattern=c.createPattern(fabricTile,'repeat');
-    if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(.25));
+    if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(.125));
     fabricPatterns.set(c,pattern);
   }
   for(const part of volume){
@@ -557,7 +557,7 @@ function drawPlush(c,def,[axisX,axisY,axisZ]){
     c.translate(x,y);c.rotate(angle);c.scale(a,b);
     const light=c.createRadialGradient(-.38,-.48,.02,-.08,-.08,1.32);
     light.addColorStop(0,colors[0]);light.addColorStop(.48,colors[1]);light.addColorStop(1,colors[2]);
-    const shape=()=>{c.beginPath();for(let i=0;i<=40;i++){const t=i*Math.PI/20,xx=Math.cos(t),yy=Math.sin(t),p=power||1;const dx=Math.sign(xx)*Math.pow(Math.abs(xx),p),dy=Math.sign(yy)*Math.pow(Math.abs(yy),p);if(i===0)c.moveTo(dx,dy);else c.lineTo(dx,dy);}c.closePath();};
+    const shape=()=>{c.beginPath();for(let i=0;i<=96;i++){const t=i*Math.PI/48,xx=Math.cos(t),yy=Math.sin(t),p=power||1;const dx=Math.sign(xx)*Math.pow(Math.abs(xx),p),dy=Math.sign(yy)*Math.pow(Math.abs(yy),p);if(i===0)c.moveTo(dx,dy);else c.lineTo(dx,dy);}c.closePath();};
     if(power<.95){shape();c.fillStyle=light;c.fill();}else ellipse(c,0,0,1,1,light);
     c.restore();
     const fabric=fabricPatterns.get(c);
@@ -567,16 +567,16 @@ function drawPlush(c,def,[axisX,axisY,axisZ]){
 
 for(const def of catalog){
   const sprite=document.createElement('canvas');
-  sprite.width=sprite.height=192;
+  sprite.width=sprite.height=384;
   const pen=sprite.getContext('2d');
-  pen.translate(96,106);pen.scale(2.16,2.16);
+  pen.translate(192,212);pen.scale(4.32,4.32);
   drawPlush(pen,def,[[.96,.08,-.27],[0,.96,-.28],[.27,.27,.92]]);
   sprites.set(def.id,sprite);
 }
 // Instanced, depth-tested 3D plush geometry. No external assets or network dependencies.
 function createPlushRenderer(){
   const canvas=document.createElement('canvas');
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true,premultipliedAlpha:true});
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true,premultipliedAlpha:true,powerPreference:'high-performance'});
   if(!gl)return null;
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();plushRenderer=null;});
   const vert=`#version 300 es
@@ -620,16 +620,21 @@ function createPlushRenderer(){
     float diffuse=max(dot(n,light),0.0),side=max(dot(n,fill),0.0);
     float facing=max(n.z,0.0),rim=pow(1.0-facing,2.8);
     float footprint=max(length(dFdx(vLocal)),length(dFdy(vLocal)));
-    vec3 c=vColor.rgb*(.40+.57*diffuse+.16*side);
-    c+=vec3(.85,.70,.87)*rim*.055+vec3(.36,.48,.78)*max(-n.x,0.0)*.035;
+    vec3 c=vColor.rgb*(.47+.50*diffuse+.17*side);
+    c+=vec3(.85,.70,.87)*rim*.045+vec3(.36,.48,.78)*max(-n.x,0.0)*.025;
     if(vColor.a<.5){
-      float nap=0.0,fine=0.0,thread=0.0;
-      if(footprint<1.15)nap=(noise3(vLocal*.9)-.5)*.07*(1.0-smoothstep(.38,1.15,footprint));
-      if(footprint<.28)fine=(noise3(vLocal*4.8)-.5)*.10*(1.0-smoothstep(.06,.28,footprint));
-      if(footprint<.22)thread=sin(vLocal.y*12.0+vLocal.x*6.0+noise3(vLocal*.6)*3.0)*.013*(1.0-smoothstep(.05,.22,footprint));
-      float sheen=pow(max(dot(n,normalize(light+vec3(0,0,1))),0.0),6.0);
+      // Stable object-space microfibers: progressively filter high frequencies as they become subpixel.
+      float nap=(noise3(vLocal*.31)-.5)*.11*(1.0-smoothstep(.8,2.7,footprint));
+      float fine=0.0,thread=0.0;
+      if(footprint<.95)fine=(noise3(vLocal*1.65)-.5)*.17*(1.0-smoothstep(.28,.95,footprint));
+      if(footprint<.27){
+        fine+=(noise3(vLocal*5.3)-.5)*.13*(1.0-smoothstep(.07,.27,footprint));
+        thread=sin(vLocal.y*12.0+vLocal.x*6.0+noise3(vLocal*.6)*3.0)*.018*(1.0-smoothstep(.05,.22,footprint));
+      }
+      float sheen=pow(max(dot(n,normalize(light+vec3(0,0,1))),0.0),4.0);
+      float velvet=pow(1.0-facing,2.1)*(.4+.6*diffuse);
       c*=1.0+nap+fine+thread;
-      c+=vec3(.13,.10,.09)*sheen*.24+vec3(.14,.10,.13)*rim*.20;
+      c+=vec3(.15,.12,.11)*sheen*.23+vec3(.23,.19,.19)*velvet*.28;
     }
     else if(vColor.a<1.5){c+=vec3(.8,.91,1.0)*pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),28.0)*.52;}
     else{c*=.93;c+=vec3(1.0,.75,.95)*pow(max(dot(n,normalize(light+vec3(0.,0.,1.))),0.0),12.0)*.75;c+=vec3(.57,.76,1.0)*pow(max(dot(n,normalize(vec3(.8,.1,1.))),0.0),20.0)*.52;c+=rim*.16;}
@@ -641,7 +646,7 @@ function createPlushRenderer(){
   gl.useProgram(program);
   // Projected-size LOD: smooth large surfaces, low cost on small details.
   const instance=gl.createBuffer();
-  const meshes=[[12,18],[22,32],[34,48]].map(([rings,segments])=>{
+  const meshes=[[16,24],[28,40],[44,64]].map(([rings,segments])=>{
     const verts=[],idx=[];
     for(let j=0;j<=rings;j++){const lat=j*Math.PI/rings;for(let i=0;i<=segments;i++){const t=i*Math.PI*2/segments;verts.push(Math.sin(lat)*Math.cos(t),Math.cos(lat),Math.sin(lat)*Math.sin(t));}}
     for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+segments+1;idx.push(a,b,a+1,b,b+1,a+1);}
@@ -682,9 +687,9 @@ function createPlushRenderer(){
     const xx=cross(y,up),n=Math.hypot(...xx),x=xx.map(v=>v/n),z=cross(x,y);
     part(a.map((v,i)=>(v+b[i])/2),x.map(v=>v*r),y.map(v=>v*(length/2+r*.55)),z.map(v=>v*r),color,.68,material);
   }
-  const maxRenderSize=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
-  function draw(w,h,yaw,pitch,scaleX,scaleY,centerX,centerY,res=1.7){
-    res=Math.min(res,Math.sqrt(3600000/(w*h)),maxRenderSize/Math.max(w,h));
+  const maxRenderSize=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  function draw(w,h,yaw,pitch,scaleX,scaleY,centerX,centerY,res=1.7,quality=1){
+    res=Math.min(res,Math.sqrt(6400000/(w*h)),maxRenderSize/Math.max(w,h));
     const width=Math.max(1,Math.round(w*res)),height=Math.max(1,Math.round(h*res));
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
     gl.viewport(0,0,width,height);gl.useProgram(program);
@@ -696,7 +701,7 @@ function createPlushRenderer(){
     for(let k=0;k<count;k++){
       const i=k*18;
       const radius=Math.max(Math.hypot(data[i+3],data[i+4],data[i+5]),Math.hypot(data[i+6],data[i+7],data[i+8]),Math.hypot(data[i+9],data[i+10],data[i+11]));
-      const apparent=radius*pixelScale,level=apparent>35?2:apparent>13?1:0;
+      const apparent=radius*pixelScale,level=apparent>48+(1-quality)*24?2:apparent>18+(1-quality)*7?1:0;
       batches[level].set(data.subarray(i,i+18),totals[level]++*18);
     }
     for(let level=0;level<meshes.length;level++){
@@ -716,8 +721,8 @@ if(plushRenderer){
   for(const def of catalog){
     plushRenderer.model(def,[0,0,0],identityAxes,1);
     const sprite=sprites.get(def.id),pen=sprite.getContext('2d');
-    pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,192,192);
-    pen.imageSmoothingQuality='high';pen.drawImage(plushRenderer.draw(192,192,-.26,.15,2.45,2.45,0,0,2),0,0,192,192);
+    pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,384,384);
+    pen.imageSmoothingQuality='high';pen.drawImage(plushRenderer.draw(384,384,-.26,.15,4.9,4.9,0,0,1.5),0,0,384,384);
   }
 }
 
@@ -805,11 +810,11 @@ function collectedTypes(){return catalog.filter(doll=>collection[doll.id]>0).len
 function showDollDetail(def){
   modalOpen('detail',def.name);
   const count=collection[def.id]||0;
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=720;canvas.className='detail-canvas';canvas.setAttribute('aria-label',def.name+' 360도 모델');
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1080;canvas.className='detail-canvas';canvas.setAttribute('aria-label',def.name+' 360도 모델');
   const c=canvas.getContext('2d');let yaw=-.26,pitch=.18,drag=null;
   function draw(){
-    c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,360,360);
-    if(plushRenderer){plushRenderer.model(def,[0,0,0],identityAxes,1);c.imageSmoothingQuality='high';c.drawImage(plushRenderer.draw(360,360,yaw,pitch,4.6,4.6,0,0,2.5),0,0,360,360);}
+    c.setTransform(3,0,0,3,0,0);c.clearRect(0,0,360,360);
+    if(plushRenderer){plushRenderer.model(def,[0,0,0],identityAxes,1);c.imageSmoothingQuality='high';c.drawImage(plushRenderer.draw(360,360,yaw,pitch,4.6,4.6,0,0,3.25),0,0,360,360);}
     else{c.translate(180,180);c.scale(4.8,4.8);drawPlush(c,def,[[Math.cos(yaw),-Math.sin(yaw)*Math.sin(pitch),-Math.sin(yaw)*Math.cos(pitch)],[0,Math.cos(pitch),-Math.sin(pitch)],[Math.sin(yaw),Math.cos(yaw)*Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)]]);}
   }
   canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);};
@@ -824,8 +829,8 @@ el('showcaseBtn').onclick=()=>{
   const grid=node('div',null,'collection');
   for(const def of catalog){
     const count=collection[def.id]||0,card=node('button',null,'card'+(count?'':' locked'));
-    const art=document.createElement('canvas');art.width=art.height=130;
-    art.getContext('2d').drawImage(sprites.get(def.id),0,0,130,130);
+    const art=document.createElement('canvas');art.width=art.height=384;
+    const pen=art.getContext('2d');pen.imageSmoothingQuality='high';pen.drawImage(sprites.get(def.id),0,0,384,384);
     card.append(art,node('b',def.name),node('small',count?`${count}개 획득`:'미획득'));
     card.onclick=()=>showDollDetail(def);grid.append(card);
   }
@@ -1537,7 +1542,7 @@ function initGame(C){
     }
   }
 
-  let stageArt,stageFever,foreground,yaw=0,pitch=.22,zoom=1,artYaw,artPitch;
+  let stageArt,stageFever,foreground,yaw=0,pitch=.22,zoom=1,artYaw,artPitch,artFever;
   const cameraCenterY=(26+trayBottom)/2;
   const portrait=matchMedia('(orientation: portrait)').matches;
   if(portrait){yaw=Math.PI/2;pitch=.84;}
@@ -1618,7 +1623,7 @@ function initGame(C){
   }
   function artCanvas(existing){
     const art=existing||document.createElement('canvas');
-    const ratio=Math.min(2.5,Math.max(1.5,Math.max(field.width/W,field.height/H)));
+    const ratio=Math.min(Math.sqrt(4200000/(W*H)),Math.max(1.5,Math.max(field.width/W,field.height/H)));
     const width=Math.round(W*ratio),height=Math.round(H*ratio);
     if(art.width!==width||art.height!==height){art.width=width;art.height=height;}
     const c=art.getContext('2d');c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
@@ -1689,7 +1694,10 @@ function initGame(C){
     return art;
   }
   function rebuildCabinet(){
-    stageArt=makeBackground(false);stageFever=makeBackground(true);foreground=makeForeground();artYaw=yaw;artPitch=pitch;
+    const active=fever>0;
+    if(active)stageFever=makeBackground(true);else stageArt=makeBackground(false);
+    if(!foreground||artYaw!==yaw||artPitch!==pitch)foreground=makeForeground();
+    artYaw=yaw;artPitch=pitch;artFever=active;
   }
   function metalTube(path,radius,gold){
     const palette=gold?['#483228','#835027','#c38744','#fff2b2','#aa6b32','#382825']:['#7b477c','#b575ad','#cab5df','#ffecfb','#d29dcc','#6d426b'];
@@ -1739,13 +1747,13 @@ function initGame(C){
     for(let i=-1;i<=1;i++)ellipse(ctx,hx+i*6*s,hy-1*s,1.3*s,1.25*s,perfect?'#b1fffa':gold?'#fff0ae':'#b0eef4');
   }
   const shadowTile=document.createElement('canvas');
-  shadowTile.width=shadowTile.height=80;
+  shadowTile.width=shadowTile.height=160;
   const shadowPen=shadowTile.getContext('2d');
-  const shadowFade=shadowPen.createRadialGradient(40,40,4,40,40,40);
+  const shadowFade=shadowPen.createRadialGradient(80,80,8,80,80,80);
   shadowFade.addColorStop(0,'rgba(18,9,27,.32)');shadowFade.addColorStop(.55,'rgba(18,9,27,.13)');shadowFade.addColorStop(1,'rgba(18,9,27,0)');
-  shadowPen.fillStyle=shadowFade;shadowPen.fillRect(0,0,80,80);
+  shadowPen.fillStyle=shadowFade;shadowPen.fillRect(0,0,160,160);
   function frameArt(t){
-    if(!stageArt||artYaw!==yaw||artPitch!==pitch)rebuildCabinet();
+    if(!(fever>0?stageFever:stageArt)||artYaw!==yaw||artPitch!==pitch||artFever!==(fever>0))rebuildCabinet();
     const width=field.width/W,height=field.height/H;
     const scaleX=width,scaleY=height;
     const insetX=(field.width-W*scaleX)/2,insetY=(field.height-H*scaleY)/2;
@@ -1805,7 +1813,10 @@ function initGame(C){
       const span=cabinetWidth*Math.abs(Math.cos(yaw))+(front-back)*Math.abs(Math.sin(yaw));
       const depthSpan=cabinetWidth*Math.abs(Math.sin(yaw))+(front-back)*Math.abs(Math.cos(yaw));
       const hf=(W-30)/span,vf=(H-38)/((trayBottom-ceiling)*Math.cos(pitch)+depthSpan*Math.sin(pitch));
-      ctx.drawImage(plushRenderer.draw(W,H,yaw,pitch,Math.min(hf,vf*1.28),Math.min(vf,hf*1.28),centerX,cameraCenterY,Math.max(1,Math.round(Math.max(field.width/W,field.height/H)*zoom*renderQuality*1.12*4)/4)),0,0,W,H);
+      // Keep the 3D layer at native backing resolution even under load; only optional supersampling is adaptive.
+      const native=Math.max(field.width/W,field.height/H);
+      const res=native*Math.min(1.65,zoom)*(1+renderQuality*.22);
+      ctx.drawImage(plushRenderer.draw(W,H,yaw,pitch,Math.min(hf,vf*1.28),Math.min(vf,hf*1.28),centerX,cameraCenterY,Math.ceil(res*8)/8,renderQuality),0,0,W,H);
     }else{
     const cameraCos=Math.cos(yaw),cameraSin=Math.sin(yaw),cosPitch=Math.cos(pitch),sinPitch=Math.sin(pitch);
     const plushAspect=Math.sqrt(Math.min(1,scaleY/scaleX));
@@ -1822,8 +1833,8 @@ function initGame(C){
       ctx.scale(pos[2]*doll.scale*plushAspect,pos[3]*doll.scale);
       const projected=88*Math.max(pos[2]*scaleX,pos[3]*scaleY)*doll.scale*zoom;
       const effective=projected*(renderQuality<.8?.78:1);
-      const pixels=effective>400?320:effective>260?264:192;
-      const detail=renderQuality<.8?15:20;
+      const pixels=effective>400?512:effective>260?384:256;
+      const detail=renderQuality<.8?24:36;
       const key=pixels+':'+axes.flat().map(v=>Math.round(v*detail)).join(',');
       if(!doll.visual||doll.visualKey!==key){
         const art=doll.visual||document.createElement('canvas');
@@ -1860,9 +1871,9 @@ function initGame(C){
     ctx.restore();
   }
   function resize(){
-    const rect=field.getBoundingClientRect(),ratio=Math.min(2.5,devicePixelRatio||1,Math.sqrt(3000000/Math.max(1,rect.width*rect.height)));
+    const rect=field.getBoundingClientRect(),ratio=Math.min(3,devicePixelRatio||1,Math.sqrt(4200000/Math.max(1,rect.width*rect.height)));
     const width=Math.max(1,Math.round(rect.width*ratio)),height=Math.max(1,Math.round(rect.height*ratio));
-    const nextW=Math.round(clamp(H*rect.width/Math.max(1,rect.height),340,1080));
+    const nextW=Math.round(clamp(H*rect.width/Math.max(1,rect.height),240,1800));
     if(width!==field.width||height!==field.height||nextW!==W){field.width=width;field.height=height;W=nextW;stageArt=stageFever=foreground=null;artYaw=NaN;}
   }
   rebuildCabinet();
@@ -1876,8 +1887,8 @@ function initGame(C){
     if(!document.hidden&&!openPanel&&elapsed<1000){
       frameMean=frameMean*.96+Math.min(elapsed,120)*.04;
       if(ms-qualityAt>2400){
-        if(frameMean>35)renderQuality=Math.max(.70,renderQuality-.10);
-        else if(frameMean<22)renderQuality=Math.min(1,renderQuality+.05);
+        if(frameMean>35)renderQuality=Math.max(0,renderQuality-.20);
+        else if(frameMean<22)renderQuality=Math.min(1,renderQuality+.10);
         qualityAt=ms;
         const render=plushRenderer?.stats();
         field.dataset.renderMode=render?'webgl2':'canvas2d';
@@ -1905,7 +1916,7 @@ function initGame(C){
       particles=particles.filter(p=>p.life>0);
       let steps=0;while(accumulator>=stepTime&&!openPanel&&steps++<5){simulate(stepTime);accumulator-=stepTime;}if(accumulator>stepTime*2)accumulator=stepTime;
     }
-    if(!document.hidden)frameArt(ms/1000);
+    if(!document.hidden&&!openPanel)frameArt(ms/1000);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
