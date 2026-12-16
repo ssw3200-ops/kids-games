@@ -513,17 +513,18 @@ for(const def of catalog){
 }
 
 const fabricTile=document.createElement('canvas');
-fabricTile.width=fabricTile.height=28;
+fabricTile.width=fabricTile.height=112;
 const fabricPen=fabricTile.getContext('2d');
 let grainSeed=5821;
 function fabricNoise(){
   grainSeed=(Math.imul(grainSeed,1664525)+1013904223)>>>0;
   return grainSeed/4294967296;
 }
-for(let i=0;i<850;i++){
-  fabricPen.fillStyle=i%2?'#ffffff38':'#2918372e';
-  const u=fabricNoise()*28,v=fabricNoise()*28;
-  fabricPen.fillRect(u,v,.22+fabricNoise()*.36,.3+fabricNoise()*.48);
+// Oversampled short fibers, not a low-res noise bitmap stretched onto a toy.
+for(let i=0;i<3000;i++){
+  fabricPen.fillStyle=i%2?'#ffffff1d':'#29183717';
+  const u=fabricNoise()*112,v=fabricNoise()*112;
+  fabricPen.fillRect(u,v,.7+fabricNoise()*1.1,1.1+fabricNoise()*1.6);
 }
 const fabricPatterns=new WeakMap();
 
@@ -545,18 +546,22 @@ function drawPlush(c,def,[axisX,axisY,axisZ]){
       colors:part.colors,power:part.power,material:part.material
     };
   }).sort((a,b)=>a.depth-b.depth);
-  if(!fabricPatterns.has(c))fabricPatterns.set(c,c.createPattern(fabricTile,'repeat'));
+  if(!fabricPatterns.has(c)){
+    const pattern=c.createPattern(fabricTile,'repeat');
+    if(pattern?.setTransform&&typeof DOMMatrix!=='undefined')pattern.setTransform(new DOMMatrix().scale(.25));
+    fabricPatterns.set(c,pattern);
+  }
   for(const part of volume){
     const {x,y,a,b,angle,colors,power}=part;
     c.save();
     c.translate(x,y);c.rotate(angle);c.scale(a,b);
-    const light=c.createRadialGradient(-.4,-.42,.02,-.10,-.06,1.28);
-    light.addColorStop(0,colors[0]);light.addColorStop(.60,colors[1]);light.addColorStop(1,colors[2]);
+    const light=c.createRadialGradient(-.38,-.48,.02,-.08,-.08,1.32);
+    light.addColorStop(0,colors[0]);light.addColorStop(.48,colors[1]);light.addColorStop(1,colors[2]);
     const shape=()=>{c.beginPath();for(let i=0;i<=40;i++){const t=i*Math.PI/20,xx=Math.cos(t),yy=Math.sin(t),p=power||1;const dx=Math.sign(xx)*Math.pow(Math.abs(xx),p),dy=Math.sign(yy)*Math.pow(Math.abs(yy),p);if(i===0)c.moveTo(dx,dy);else c.lineTo(dx,dy);}c.closePath();};
     if(power<.95){shape();c.fillStyle=light;c.fill();}else ellipse(c,0,0,1,1,light);
     c.restore();
     const fabric=fabricPatterns.get(c);
-    if(fabric&&a*b>27)ellipse(c,x,y,a,b,fabric,null,angle);
+    if(fabric&&part.material<.5&&a*b>30){c.fillStyle=fabric;c.fill();}
   }
 }
 
@@ -1733,13 +1738,19 @@ function initGame(C){
     box(ctx,hx-11*s*hs,hy-4*s*hs,22*s*hs,6*s*hs,2*s,edge);
     for(let i=-1;i<=1;i++)ellipse(ctx,hx+i*6*s,hy-1*s,1.3*s,1.25*s,perfect?'#b1fffa':gold?'#fff0ae':'#b0eef4');
   }
+  const shadowTile=document.createElement('canvas');
+  shadowTile.width=shadowTile.height=80;
+  const shadowPen=shadowTile.getContext('2d');
+  const shadowFade=shadowPen.createRadialGradient(40,40,4,40,40,40);
+  shadowFade.addColorStop(0,'rgba(18,9,27,.32)');shadowFade.addColorStop(.55,'rgba(18,9,27,.13)');shadowFade.addColorStop(1,'rgba(18,9,27,0)');
+  shadowPen.fillStyle=shadowFade;shadowPen.fillRect(0,0,80,80);
   function frameArt(t){
     if(!stageArt||artYaw!==yaw||artPitch!==pitch)rebuildCabinet();
     const width=field.width/W,height=field.height/H;
     const scaleX=width,scaleY=height;
     const insetX=(field.width-W*scaleX)/2,insetY=(field.height-H*scaleY)/2;
     ctx.setTransform(1,0,0,1,0,0);
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=plushRenderer?'high':'medium';
     ctx.fillStyle=gradient(ctx,0,0,0,field.height,fever>0?['#291657','#41235f','#24163f']:['#261940','#382650','#21142e']);
     ctx.fillRect(0,0,field.width,field.height);
     ctx.setTransform(scaleX,0,0,scaleY,insetX,insetY);ctx.save();
@@ -1769,10 +1780,10 @@ function initGame(C){
       if(p.y<floor-75)continue;
       const shadow=project(p.x,p.x>divider?floor-2:trayBottom-2,p.z);
       const spread=19*doll.scale*shadow[2],rise=clamp((floor-p.y)/125,0,1);
-      ctx.save();ctx.translate(shadow[0],shadow[1]);ctx.scale(spread*(1+rise*.24),spread*.29*(1+rise*.4));
-      const shade=ctx.createRadialGradient(0,0,.12,0,0,1.1);
-      shade.addColorStop(0,'rgba(18,9,27,'+(.28-rise*.13)+')');shade.addColorStop(.55,'rgba(18,9,27,.13)');shade.addColorStop(1,'rgba(18,9,27,0)');
-      ctx.fillStyle=shade;ctx.fillRect(-1.1,-1.1,2.2,2.2);ctx.restore();
+      const sw=spread*(1+rise*.24)*1.1,sh=spread*.29*(1+rise*.4)*1.1;
+      ctx.globalAlpha=1-rise*.35;
+      ctx.drawImage(shadowTile,shadow[0]-sw,shadow[1]-sh,sw*2,sh*2);
+      ctx.globalAlpha=1;
     }
     if(plushRenderer){
       for(const doll of dolls){
@@ -1809,10 +1820,16 @@ function initGame(C){
       ctx.save();
       ctx.translate(pos[0],pos[1]);
       ctx.scale(pos[2]*doll.scale*plushAspect,pos[3]*doll.scale);
-      const key=axes.flat().map(v=>Math.round(v*20)).join(',');
+      const projected=88*Math.max(pos[2]*scaleX,pos[3]*scaleY)*doll.scale*zoom;
+      const effective=projected*(renderQuality<.8?.78:1);
+      const pixels=effective>400?320:effective>260?264:192;
+      const detail=renderQuality<.8?15:20;
+      const key=pixels+':'+axes.flat().map(v=>Math.round(v*detail)).join(',');
       if(!doll.visual||doll.visualKey!==key){
-        const art=doll.visual||document.createElement('canvas');art.width=art.height=264;
-        const pen=art.getContext('2d');pen.imageSmoothingQuality='high';pen.translate(132,132);pen.scale(3,3);drawPlush(pen,doll.def,axes);
+        const art=doll.visual||document.createElement('canvas');
+        if(art.width!==pixels||art.height!==pixels){art.width=art.height=pixels;}
+        const pen=art.getContext('2d');pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,pixels,pixels);
+        pen.imageSmoothingQuality='high';pen.translate(pixels/2,pixels/2);pen.scale(pixels/88,pixels/88);drawPlush(pen,doll.def,axes);
         doll.visual=art;doll.visualKey=key;
       }
       ctx.drawImage(doll.visual,-44,-44,88,88);
@@ -1865,7 +1882,7 @@ function initGame(C){
         const render=plushRenderer?.stats();
         field.dataset.renderMode=render?'webgl2':'canvas2d';
         field.dataset.renderSize=render?render.width+'x'+render.height:field.width+'x'+field.height;
-        field.dataset.antialias=String(render?.aa??true);
+        field.dataset.antialias=render?String(render.aa):'canvas-smoothing';
         field.dataset.frameMs=frameMean.toFixed(1);
         field.dataset.quality=renderQuality.toFixed(2);
       }
