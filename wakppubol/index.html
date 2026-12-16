@@ -16,6 +16,7 @@
 .keycap-mode .tabs button.on { color: var(--key-accent); background: #253328; border-color: #57664c; }
 .keycap-mode #stage { order: 2; min-height: 180px; overflow: hidden; border: 1px solid var(--key-line); border-radius: 20px;
   background: radial-gradient(ellipse at 44% 38%, #31383c, transparent 69%), #171d20; }
+.keycap-mode #c { visibility: hidden; }
 .keycap-mode #stage canvas:last-child { pointer-events: auto !important; }
 .keycap-controls { display: none; }
 .keycap-mode .keycap-controls { display: grid; order: 3; gap: 11px; padding-top: 12px; }
@@ -83,7 +84,96 @@ $('reset').onclick=reset;$('sound').onclick=()=>{sound=!sound;$('sound').classLi
 </script><script type="module">
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const stage=document.getElementById('stage'),old=document.getElementById('c');
-const renderer=new T.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';stage.append(renderer.domElement);
+// Project the same key meshes through Canvas when a GPU context is unavailable.
+function createKeySoftwareRenderer() {
+  const domElement = document.createElement('canvas');
+  const surface = domElement.getContext('2d');
+  let width = 1, height = 1, pixelRatio = 1;
+  const point = new T.Vector3(), normal = new T.Vector3(), vertexNormal = new T.Vector3();
+  const normalMatrix = new T.Matrix3();
+  const light = new T.Vector3(-.38, .81, .42).normalize();
+  const edgeLight = new T.Vector3(.62, .42, -.67).normalize();
+  const color = new T.Color(), emission = new T.Color();
+
+  return {
+    domElement,
+    setPixelRatio(value) { pixelRatio = Math.min(value, 1.5); },
+    setClearColor() {},
+    setSize(w,h) {
+      width = w;
+      height = h;
+      domElement.width = w * pixelRatio;
+      domElement.height = h * pixelRatio;
+      surface.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    },
+    render(scene, camera) {
+      surface.clearRect(0, 0, width, height);
+      const shadow = surface.createRadialGradient(width*.51,height*.68,0,width*.51,height*.68,width*.44);
+      shadow.addColorStop(0,'#0009');
+      shadow.addColorStop(1,'#0000');
+      surface.fillStyle = shadow;
+      surface.fillRect(0,0,width,height);
+      scene.updateMatrixWorld(true);
+      const triangles = [];
+      keyBoard.traverseVisible(mesh => {
+        if (!mesh.isMesh) return;
+        const geometry = mesh.geometry;
+        const coords = geometry.attributes.position;
+        const normals = geometry.attributes.normal;
+        const indices = geometry.index.array;
+        const material = mesh.material;
+        const projected = new Float32Array(coords.count * 3);
+        normalMatrix.getNormalMatrix(mesh.matrixWorld);
+        for (let i=0; i<coords.count; i++) {
+          point.fromBufferAttribute(coords,i).applyMatrix4(mesh.matrixWorld).project(camera);
+          projected[i*3]=(point.x+1)*width/2;
+          projected[i*3+1]=(1-point.y)*height/2;
+          projected[i*3+2]=point.z;
+        }
+        for (let i=0; i<indices.length; i+=3) {
+          const a = indices[i]*3, b = indices[i+1]*3, c = indices[i+2]*3;
+          const ax = projected[a], ay = projected[a+1], bx = projected[b], by = projected[b+1];
+          const cx = projected[c], cy = projected[c+1];
+          if ((bx-ax)*(cy-ay)-(by-ay)*(cx-ax) >= -.018) continue;
+          normal.fromBufferAttribute(normals,indices[i]);
+          normal.add(vertexNormal.fromBufferAttribute(normals,indices[i+1]));
+          normal.add(vertexNormal.fromBufferAttribute(normals,indices[i+2])).applyNormalMatrix(normalMatrix);
+          const brightness = .29 + .85*Math.max(0,normal.dot(light)) + .30*Math.max(0,normal.dot(edgeLight));
+          color.copy(material.color).multiplyScalar(brightness);
+          if (material.emissiveIntensity) color.add(emission.copy(material.emissive).multiplyScalar(material.emissiveIntensity));
+          triangles.push([projected[a+2]+projected[b+2]+projected[c+2],ax,ay,bx,by,cx,cy,
+            color.getStyle(),material.opacity]);
+        }
+      });
+      triangles.sort((a,b)=>b[0]-a[0]);
+      for (const [,ax,ay,bx,by,cx,cy,fill,opacity] of triangles) {
+        surface.globalAlpha = opacity;
+        surface.fillStyle = surface.strokeStyle = fill;
+        surface.lineWidth = .43;
+        surface.beginPath();
+        surface.moveTo(ax,ay);
+        surface.lineTo(bx,by);
+        surface.lineTo(cx,cy);
+        surface.closePath();
+        surface.fill();
+        if (opacity === 1) surface.stroke();
+      }
+      surface.globalAlpha = 1;
+    }
+  };
+}
+
+const gpuCanvas = document.createElement('canvas');
+let renderer, softwareKeys = false;
+try {
+  const context = gpuCanvas.getContext('webgl2', { alpha:true, antialias:true });
+  if (context) renderer = new T.WebGLRenderer({ canvas:gpuCanvas, context, alpha:true, antialias:true });
+} catch (error) {}
+if (!renderer) {
+  softwareKeys = true;
+  renderer = createKeySoftwareRenderer();
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';stage.append(renderer.domElement);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,100);camera.position.set(0,1.3,6.5);camera.lookAt(0,0,0);
 scene.add(new T.HemisphereLight(0xffffff,0x394b65,2.3));for(const [x,y,z,p] of [[-3,5,4,4],[4,1,-3,3],[-3,-2,2,1]]){let l=new T.DirectionalLight(0xffffff,p);l.position.set(x,y,z);scene.add(l)}
 const group=new T.Group();scene.add(group);let signature='',body=[],pieces=[],previous=0;
@@ -103,7 +193,7 @@ if(t.shape==='ornament')mesh(new T.CylinderGeometry(.19,.19,.22,24),0xd9b65a,0,1
 if(t.shape==='basket'){for(let i=0;i<3;i++){let m=mesh(new T.TorusGeometry(1.005,.025,8,100),0x302017);m.rotation.set(i*Math.PI/3,i*Math.PI/3,0)}}
 if(['space','snow'].includes(t.shape)){for(let i=0;i<65;i++){let y=1-2*(i+.5)/65,a=i*2.399,r=Math.sqrt(1-y*y);mesh(new T.SphereGeometry(.018,6,6),0xffffff,r*Math.cos(a),y,r*Math.sin(a))}}
 }}
-function size(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camera.position.z=Math.max(6.5,5.5/camera.aspect)}new ResizeObserver(size).observe(stage);size();old.style.opacity='0';
+function size(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camera.position.z=Math.max(6.5,5.5/camera.aspect)}new ResizeObserver(size).observe(stage);size();if(!softwareKeys)old.style.opacity='0';
 // The switch housings stay fixed while the cap and stem travel together.
 const keyScene = new T.Scene();
 const keyCamera = new T.OrthographicCamera(-3, 3, 3, -3, .1, 50);
@@ -119,7 +209,8 @@ for (const [x, y, z, color, intensity] of [
 
 function roundedLoft(rings) {
   const positions = [], faces = [];
-  const segments = 9, perimeter = segments * 4;
+  const segments = softwareKeys ? 4 : 9;
+  const perimeter = segments * 4;
   for (const [height, width, depth, radius] of rings) {
     for (let corner = 0; corner < 4; corner++) {
       const centerAngle = (corner + .5) * Math.PI / 2;
@@ -222,6 +313,7 @@ const finishes = {
 let baseGeometry = [];
 let grab = null;
 let keyWidth = 1, keyLength = 1, keyFrame = 0;
+let keyFrameDirty = true;
 try {
   const saved = JSON.parse(localStorage.getItem('wakppuKeycap'));
   if (saved) {
@@ -242,6 +334,7 @@ function addKeyMesh(parent, geometry, material, y) {
 }
 
 function fitKeyCamera() {
+  keyFrameDirty = true;
   const width = stage.clientWidth, height = stage.clientHeight;
   if (!width || !height) return;
   const flat = 10 * Math.cos(orbit.elevation);
@@ -357,6 +450,7 @@ function switchSound(index, releasing = false) {
 }
 
 function updateKeyOptions() {
+  keyFrameDirty = true;
   $('keycap-quantity').value = keyConfig.count;
   $('keycap-minus').disabled = keyConfig.count <= 1;
   $('keycap-plus').disabled = keyConfig.count >= 16;
@@ -483,6 +577,7 @@ function showKeyWorkshop() {
   const active = mode === 'key';
   document.body.classList.toggle('keycap-mode',active);
   keyCanvas.tabIndex = active ? 0 : -1;
+  keyCanvas.style.visibility = softwareKeys && !active ? 'hidden' : '';
   if (active) {
     keyCanvas.setAttribute('aria-label','3D 키캡. 스페이스로 첫 키를 누를 수 있습니다.');
     fitKeyCamera();
@@ -494,22 +589,26 @@ function showKeyWorkshop() {
 for (const tab of ['key','wax']) $(tab).addEventListener('click',()=>queueMicrotask(showKeyWorkshop));
 makeKeyBoard();
 updateKeyOptions();
+showKeyWorkshop();
 new ResizeObserver(fitKeyCamera).observe(stage);
 
 function renderKeyWorkshop(now) {
   const dt = Math.min(.028, (now - keyFrame) / 1000 || .016);
   keyFrame = now;
   const active = new Set(pressedKeys.values());
+  let moving = false;
   for (const [index,key] of capsByKey.entries()) {
     const target = active.has(index) ? keyDepth[keyConfig.depth] : 0;
+    moving ||= Math.abs(target-key.travel) > .0001 || Math.abs(key.velocity) > .002;
     key.velocity += ((target-key.travel)*520 - key.velocity*34)*dt;
     key.travel += key.velocity*dt;
     key.assembly.position.y = .623 - Math.max(-.018,key.travel);
   }
-  renderer.render(keyScene,keyCamera);
+  if (!softwareKeys || moving || keyFrameDirty) renderer.render(keyScene,keyCamera);
+  keyFrameDirty = false;
 }
 
-function loop(){requestAnimationFrame(loop);if(mode==='key'){renderKeyWorkshop(performance.now());return}let t=theme(),sig=mode+':'+t.id+':'+phase;if(sig!==signature){if(previous===0&&phase===1&&mode==='wax'){for(let i=0;i<85;i++){let m=new T.Mesh(new T.IcosahedronGeometry(.055+Math.random()*.075,0),material(t.color)),a=Math.random()*6.28,y=Math.random()*2-1,r=Math.sqrt(1-y*y);m.position.set(r*Math.cos(a),y,r*Math.sin(a));scene.add(m);pieces.push({m,v:m.position.clone().multiplyScalar(2+Math.random()*2),life:1.2})}}build(t,phase);signature=sig;previous=phase}
+function loop(){requestAnimationFrame(loop);if(mode==='key'){renderKeyWorkshop(performance.now());return}if(softwareKeys)return;let t=theme(),sig=mode+':'+t.id+':'+phase;if(sig!==signature){if(previous===0&&phase===1&&mode==='wax'){for(let i=0;i<85;i++){let m=new T.Mesh(new T.IcosahedronGeometry(.055+Math.random()*.075,0),material(t.color)),a=Math.random()*6.28,y=Math.random()*2-1,r=Math.sqrt(1-y*y);m.position.set(r*Math.cos(a),y,r*Math.sin(a));scene.add(m);pieces.push({m,v:m.position.clone().multiplyScalar(2+Math.random()*2),life:1.2})}}build(t,phase);signature=sig;previous=phase}
 group.rotation.y=.18+Math.sin(performance.now()*.0007)*.16;group.scale.set(1+press*.07,1-press*(phase===1?.22:.07),1+press*.07);group.position.y=mode==='key'?-press*.2:0;
 for(let {m,base} of body){let p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){let x=base[i*3],y=base[i*3+1],z=base[i*3+2],d=phase===1?press*.24*Math.exp(-((x-px/Math.max(R,1))**2+(y+py/Math.max(R,1))**2)*3)*Math.max(0,z):0;p.setXYZ(i,x,y,z-d)}p.needsUpdate=true;m.geometry.computeVertexNormals()}
 for(let p of pieces){p.life-=.016;p.v.y-=.07;p.m.position.addScaledVector(p.v,.016);p.m.rotation.x+=.08;p.m.rotation.y+=.06;if(p.life<=0){scene.remove(p.m);p.m.geometry.dispose();p.m.material.dispose()}}pieces=pieces.filter(p=>p.life>0);renderer.render(scene,camera)}loop();
