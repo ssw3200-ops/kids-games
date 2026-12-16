@@ -1,5 +1,71 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>왁뿌볼</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0d0f12;color:#eee;font:15px system-ui;overflow:hidden}main{height:100dvh;display:flex;flex-direction:column;padding: max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));max-width:650px;margin:auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}button{background:#20252a;color:#eee;border:1px solid #343a40;border-radius:14px;padding:11px;font:inherit;cursor:pointer}button.on{color:#76ff03;border-color:#76ff03}b{color:#76ff03}h2{text-align:center;font-size:18px;margin:14px 0 0}#stage{flex:1;min-height:0;position:relative;touch-action:none}canvas{width:100%;height:100%;display:block;touch-action:none}#guide{text-align:center;background:#19221a;color:#b9f68a;padding:12px;border-radius:14px;margin:8px 0}.strip{display:flex;overflow:auto;gap:8px;padding:8px 0;scrollbar-width:none}.strip button{flex:none;min-width:80px}.strip span{display:block;font-size:25px;margin-bottom:5px}.tabs{display:flex;gap:8px}.tabs button{flex:1}small{color:#9ba3aa}#count{font-size:12px} </style></head><body><main><header><div><b>왁뿌볼</b><div id="count"></div></div><div><button id="sound" aria-label="소리">♪</button> <button id="vib" aria-label="진동">≈</button> <button id="full" aria-label="전체화면">⛶</button></div></header><h2 id="name"></h2><div id="stage"><canvas id="c"></canvas></div><div id="guide"></div><div class="row"><small>컬렉션</small><button id="edit">순서 변경</button><button id="reset">↻ 초기화</button></div><div class="strip" id="strip"></div><div class="tabs"><button id="wax" class="on">왁뿌볼</button><button id="key">키캡</button></div></main><script>
+*{box-sizing:border-box}body{margin:0;background:#0d0f12;color:#eee;font:15px system-ui;overflow:hidden}main{height:100dvh;display:flex;flex-direction:column;padding: max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));max-width:650px;margin:auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}button{background:#20252a;color:#eee;border:1px solid #343a40;border-radius:14px;padding:11px;font:inherit;cursor:pointer}button.on{color:#76ff03;border-color:#76ff03}b{color:#76ff03}h2{text-align:center;font-size:18px;margin:14px 0 0}#stage{flex:1;min-height:0;position:relative;touch-action:none}canvas{width:100%;height:100%;display:block;touch-action:none}#guide{text-align:center;background:#19221a;color:#b9f68a;padding:12px;border-radius:14px;margin:8px 0}.strip{display:flex;overflow:auto;gap:8px;padding:8px 0;scrollbar-width:none}.strip button{flex:none;min-width:80px}.strip span{display:block;font-size:25px;margin-bottom:5px}.tabs{display:flex;gap:8px}.tabs button{flex:1}small{color:#9ba3aa}#count{font-size:12px} body.keycap-mode {
+  background: #101417;
+  --key-ink: #eef1ea;
+  --key-dim: #a0aaa7;
+  --key-line: #323c3a;
+  --key-accent: #c9f67b;
+}
+.keycap-mode main { max-width: 790px; padding-inline: clamp(14px,4vw,32px); }
+.keycap-mode header { padding-block: 4px; }
+.keycap-mode header b { color: var(--key-ink); font-size: 22px; letter-spacing: -.08em; }
+.keycap-mode #count { color: var(--key-dim); margin-top: 3px; }
+.keycap-mode #name, .keycap-mode #guide, .keycap-mode #strip, .keycap-mode .wax-options { display: none; }
+.keycap-mode .tabs { order: 1; margin: 17px 0 13px; }
+.keycap-mode .tabs button { border-radius: 9px; }
+.keycap-mode .tabs button.on { color: var(--key-accent); background: #253328; border-color: #57664c; }
+.keycap-mode #stage { order: 2; min-height: 180px; overflow: hidden; border: 1px solid var(--key-line); border-radius: 20px;
+  background: radial-gradient(ellipse at 44% 38%, #31383c, transparent 69%), #171d20; }
+.keycap-mode #stage canvas:last-child { pointer-events: auto !important; }
+.keycap-controls { display: none; }
+.keycap-mode .keycap-controls { display: grid; order: 3; gap: 11px; padding-top: 12px; }
+.keycap-bar, .keycap-choice { display: flex; gap: 8px; align-items: center; }
+.keycap-bar { justify-content: space-between; }
+.keycap-bar label, .keycap-choice span:first-child, .keycap-settings label { font-size: 12px; color: var(--key-dim); }
+.keycap-stepper { display: flex; align-items: center; gap: 6px; }
+.keycap-stepper output { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.keycap-mode button, .keycap-mode select {
+  border: 1px solid var(--key-line); background: #202729; color: var(--key-ink);
+  min-height: 40px; border-radius: 10px;
+}
+.keycap-mode button:disabled { opacity: .37; cursor: default; }
+.keycap-mode button:focus-visible, .keycap-mode select:focus-visible, .keycap-mode canvas:focus-visible { outline: 2px solid var(--key-accent); outline-offset: -3px; }
+.keycap-mode button.on { color: var(--key-accent); border-color: #7c9e5b; }
+.keycap-mode select { padding: 6px 10px; max-width: 100%; font: inherit; }
+.keycap-mode #keycap-more[aria-expanded="true"] { color: var(--key-accent); }
+.keycap-settings { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0,1fr)); }
+.keycap-settings[hidden] { display: none; }
+.keycap-settings label { display: grid; gap: 5px; min-width: 0; }
+.keycap-choice .keycap-swatches { display: flex; flex: 1; gap: 7px; align-items: center; }
+.keycap-choice .keycap-swatch { flex: 0 1 42px; min-width: 25px; aspect-ratio: 1; min-height: 0; padding: 0;
+  box-shadow: inset 0 1px 1px #fff5, inset 0 -6px 14px #0005; background: var(--sample); }
+.keycap-choice .keycap-swatch[aria-pressed="true"] { outline: 2px solid var(--key-accent); outline-offset: 2px; }
+@media (max-height: 600px) {
+  .keycap-mode main { height: auto; min-height: 100dvh; }
+  body.keycap-mode { overflow: auto; }
+  .keycap-mode #stage { flex: 1 0 215px; }
+}
+</style></head><body><main><header><div><b>왁뿌볼</b><div id="count"></div></div><div><button id="sound" aria-label="소리">♪</button> <button id="vib" aria-label="진동">≈</button> <button id="full" aria-label="전체화면">⛶</button></div></header><h2 id="name"></h2><div id="stage"><canvas id="c"></canvas></div><div id="guide"></div><div class="row wax-options"><small>컬렉션</small><button id="edit">순서 변경</button><button id="reset">↻ 초기화</button></div><div class="strip" id="strip"></div><div class="tabs"><button id="wax" class="on">왁뿌볼</button><button id="key">키캡</button></div><section class="keycap-controls" id="keycap-controls" aria-label="키캡 설정">
+  <div class="keycap-bar">
+    <div class="keycap-stepper" role="group" aria-label="키 개수">
+      <button type="button" id="keycap-minus" aria-label="키 줄이기">−</button>
+      <output id="keycap-quantity" aria-live="polite">1</output>
+      <button type="button" id="keycap-plus" aria-label="키 늘리기">+</button>
+    </div>
+    <select id="keycap-switch" aria-label="축 사운드"></select>
+    <button type="button" id="keycap-more" aria-controls="keycap-settings" aria-expanded="false">꾸미기</button>
+  </div>
+  <div class="keycap-choice">
+    <span>키캡 색상</span>
+    <div class="keycap-swatches" id="keycap-swatches" role="group" aria-label="키캡 색상"></div>
+  </div>
+  <div id="keycap-settings" class="keycap-settings" hidden>
+    <label>LED<select id="keycap-led"><option value="none">꺼짐</option><option value="ice">아이스</option><option value="lime">라임</option><option value="amber">앰버</option><option value="purple">보라</option></select></label>
+    <label>재질<select id="keycap-finish"><option value="matte">무광</option><option value="satin">새틴</option><option value="frost">반투명</option></select></label>
+    <label>눌림 깊이<select id="keycap-depth"><option value="short">얕게</option><option value="standard">보통</option><option value="deep">깊게</option></select></label>
+  </div>
+</section>
+</main><script>
 const $=id=>document.getElementById(id),c=$('c'),ctx=c.getContext('2d');const raw=[
 ['청사과','🍏','#82bc27','#c9f77c','apple',.85,.8],['복숭아','🍑','#f49ba8','#ffd5bb','peach',.7,.5],['레몬','🍋','#e8c52d','#fff48b','lemon',.9,.3],['토마토','🍅','#e74438','#ff9573','apple',.7,.6],['밤','🌰','#864c2c','#e7c78b','chestnut',1.2,.3],['달걀','🥚','#eee5d4','#ffc32d','egg',.65,.4],['계란프라이','🍳','#fff5dc','#ffbd26','fried',.55,.4],['버터','🧈','#f2d86c','#fff0a4','block',.8,.4],['생크림 케이크','🍰','#f5e7dd','#ffc9d9','cake',.7,.3],['삼색 당고','🍡','#e6a7b8','#d8f4ae','dango',.8,.8],['농구공','🏀','#d97725','#ffae52','basket',1.1,.9],['우주 구슬','🌌','#5145a5','#a88aff','space',1,.7],['고양이 발바닥','🐾','#ef9ab8','#ffcfdf','paw',.65,.9],['스노우볼','❄️','#a6d5e8','#edfaff','snow',1.1,.4],['오너먼트','🔴','#ba274b','#f5a6c4','ornament',1,.6]];
 let themes=raw.map(([name,icon,color,core,shape,hardness,elasticity],id)=>({id,name,icon,color,core,shape,hardness,elasticity,thickness:.07,fragments:100,viscosity:1-elasticity}));let keys=['청축','적축','갈축','저소음축','크리미축','마블축'].map((name,id)=>({id,name,icon:'⌨',color:['#70a8ef','#e86b75','#ae805e','#a6aeb9','#f2d6a0','#b5e2d7'][id],shape:'key'}));
@@ -26,8 +92,7 @@ function mesh(g,color,x=0,y=0,z=0,sx=1,sy=1,sz=1){let m=new T.Mesh(g,material(co
 function ball(color,x=0,y=0,z=0,sx=1,sy=1,sz=1,shape=''){let g=new T.SphereGeometry(1,64,40),p=g.attributes.position;for(let i=0;i<p.count;i++){let a=p.getX(i),b=p.getY(i),c=p.getZ(i),angle=Math.atan2(c,a),f=1;if(shape==='apple')f=1+.055*Math.cos(angle*5)*Math.pow(Math.abs(b),2);if(shape==='peach')f=1-.09*Math.exp(-a*a*65)*Math.max(0,c);if(shape==='egg')f=1-.18*b;if(shape==='lemon')f=1+.13*Math.pow(Math.abs(a),5);p.setXYZ(i,a*f,b*f,c*f)}g.computeVertexNormals();let m=mesh(g,color,x,y,z,sx,sy,sz);body.push({m,base:p.array.slice()});return m}
 function box(color,x,y,z,a,b,c){return mesh(new T.BoxGeometry(a,b,c,8,8,8),color,x,y,z)}
 function build(t,ph){for(let m of [...group.children]){group.remove(m);m.geometry?.dispose();m.material?.dispose()}body=[];let col=ph===1?t.core:t.color;if(ph===2&&mode==='wax')return;
-switch(t.shape){case 'key':box(0x272c34,0,-.5,0,2.1,.45,2.1);box(t.color,0,.03,0,1.8,.6,1.8);box(t.color,0,.35,0,1.55,.12,1.55);break;
-case 'block':box(col,0,0,0,2.2,1.25,1.4);break;
+switch(t.shape){case 'block':box(col,0,0,0,2.2,1.25,1.4);break;
 case 'cake':mesh(new T.CylinderGeometry(1,1,.9,64),col);for(let i=0;i<8;i++){let a=i*Math.PI/4;ball(0xffe9e0,Math.cos(a)*.72,.55,Math.sin(a)*.72,.22,.22,.22)}break;
 case 'dango':mesh(new T.CylinderGeometry(.045,.045,3.3,12),0xb98c55);for(let i=-1;i<=1;i++)ball(ph===1?col:[0x9ccf78,0xfff3dc,0xf2a4b8][i+1],0,i*.78,0,.57,.51,.57);break;
 case 'paw':ball(col,0,-.25,0,.85,.7,.4);for(let i=0;i<4;i++)ball(col,(i-1.5)*.48,.55+(.5-Math.abs(i-1.5)/3)*.3,0,.25,.35,.27);ball(0xffc4d5,0,-.2,.32,.56,.45,.14);break;
@@ -39,7 +104,412 @@ if(t.shape==='basket'){for(let i=0;i<3;i++){let m=mesh(new T.TorusGeometry(1.005
 if(['space','snow'].includes(t.shape)){for(let i=0;i<65;i++){let y=1-2*(i+.5)/65,a=i*2.399,r=Math.sqrt(1-y*y);mesh(new T.SphereGeometry(.018,6,6),0xffffff,r*Math.cos(a),y,r*Math.sin(a))}}
 }}
 function size(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camera.position.z=Math.max(6.5,5.5/camera.aspect)}new ResizeObserver(size).observe(stage);size();old.style.opacity='0';
-function loop(){requestAnimationFrame(loop);let t=theme(),sig=mode+':'+t.id+':'+phase;if(sig!==signature){if(previous===0&&phase===1&&mode==='wax'){for(let i=0;i<85;i++){let m=new T.Mesh(new T.IcosahedronGeometry(.055+Math.random()*.075,0),material(t.color)),a=Math.random()*6.28,y=Math.random()*2-1,r=Math.sqrt(1-y*y);m.position.set(r*Math.cos(a),y,r*Math.sin(a));scene.add(m);pieces.push({m,v:m.position.clone().multiplyScalar(2+Math.random()*2),life:1.2})}}build(t,phase);signature=sig;previous=phase}
+// The switch housings stay fixed while the cap and stem travel together.
+const keyScene = new T.Scene();
+const keyCamera = new T.OrthographicCamera(-3, 3, 3, -3, .1, 50);
+const keyBoard = new T.Group();
+keyScene.add(keyBoard, new T.HemisphereLight(0xeaf2ff, 0x74665e, 1.78));
+for (const [x, y, z, color, intensity] of [
+  [-3, 7, 4, 0xfff3e6, 3.05], [5, 3, -4, 0xb4ceff, 2.65], [-5, 2, -2, 0xc2f6d9, .75]
+]) {
+  const light = new T.DirectionalLight(color, intensity);
+  light.position.set(x, y, z);
+  keyScene.add(light);
+}
+
+function roundedLoft(rings) {
+  const positions = [], faces = [];
+  const segments = 9, perimeter = segments * 4;
+  for (const [height, width, depth, radius] of rings) {
+    for (let corner = 0; corner < 4; corner++) {
+      const centerAngle = (corner + .5) * Math.PI / 2;
+      const cx = Math.sign(Math.cos(centerAngle)) * (width / 2 - radius);
+      const cz = Math.sign(Math.sin(centerAngle)) * (depth / 2 - radius);
+      for (let sample = 0; sample < segments; sample++) {
+        const angle = (corner + sample / (segments - 1)) * Math.PI / 2;
+        positions.push(cx + Math.cos(angle) * radius, height, cz + Math.sin(angle) * radius);
+      }
+    }
+  }
+  for (let ring = 0; ring < rings.length - 1; ring++) {
+    for (let side = 0; side < perimeter; side++) {
+      const a = ring * perimeter + side;
+      const b = ring * perimeter + (side + 1) % perimeter;
+      faces.push(a, a + perimeter, b, b, a + perimeter, b + perimeter);
+    }
+  }
+  const low = positions.length / 3;
+  const high = low + 1;
+  positions.push(0, rings[0][0], 0, 0, rings.at(-1)[0], 0);
+  const last = (rings.length - 1) * perimeter;
+  for (let i = 0; i < perimeter; i++) {
+    const next = (i + 1) % perimeter;
+    faces.push(i, next, low, last + i, high, last + next);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(faces);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function roundedBox(width, height, depth, bevel) {
+  const half = height / 2;
+  return roundedLoft([
+    [-half, width - bevel * 2, depth - bevel * 2, bevel],
+    [-half + bevel * .29, width - bevel * .54, depth - bevel * .54, bevel * 1.4],
+    [-half + bevel * .93, width, depth, bevel * 1.65],
+    [half - bevel * .93, width, depth, bevel * 1.65],
+    [half - bevel * .29, width - bevel * .54, depth - bevel * .54, bevel * 1.4],
+    [half, width - bevel * 2, depth - bevel * 2, bevel],
+    [half, width - bevel * 2.7, depth - bevel * 2.7, bevel * .76]
+  ]);
+}
+
+const keyCapGeometry = roundedLoft([
+  [0, .956, .958, .061], [.018, .998, 1.00, .073], [.057, .995, .997, .074],
+  [.335, .855, .889, .064], [.382, .819, .853, .066], [.411, .773, .810, .062],
+  [.417, .700, .736, .058], [.402, .539, .582, .053], [.391, .280, .306, .037],
+  [.388, .077, .081, .021]
+]);
+const lowerSwitch = roundedBox(.79, .105, .79, .022);
+const upperSwitch = roundedBox(.66, .145, .66, .030);
+const keyStem = roundedBox(.245, .23, .245, .023);
+const keyBaseMat = new T.MeshStandardMaterial({ color: 0x232a31, metalness: .52, roughness: .34 });
+const keyPlateMat = new T.MeshStandardMaterial({ color: 0x595f64, metalness: .59, roughness: .38 });
+const lowerSwitchMat = new T.MeshStandardMaterial({ color: 0x455052, metalness: .1, roughness: .41 });
+const upperSwitchMat = new T.MeshPhysicalMaterial({ color: 0xc5ced0, roughness: .26, clearcoat: .4 });
+const keyStemMat = new T.MeshStandardMaterial({ color: 0xa0beb7, roughness: .31 });
+const ledMaterial = new T.MeshStandardMaterial({ color: 0x64827c, emissive: 0xcafbf0, emissiveIntensity: 0 });
+const ledGeometry = roundedBox(.725, .026, .725, .005);
+const paintMaterial = new T.MeshPhysicalMaterial({ color: 0x9b2437, roughness: .34, clearcoat: .21, clearcoatRoughness: .36 });
+
+const aura = document.createElement('canvas');
+aura.width = aura.height = 128;
+const auraContext = aura.getContext('2d');
+const auraGradient = auraContext.createRadialGradient(64, 64, 3, 64, 64, 62);
+auraGradient.addColorStop(0, 'rgba(0,0,0,.82)');
+auraGradient.addColorStop(.55, 'rgba(0,0,0,.38)');
+auraGradient.addColorStop(1, 'rgba(0,0,0,0)');
+auraContext.fillStyle = auraGradient;
+auraContext.fillRect(0, 0, 128, 128);
+const contactShadow = new T.Mesh(new T.PlaneGeometry(1,1),
+  new T.MeshBasicMaterial({ map: new T.CanvasTexture(aura), transparent: true, depthWrite: false }));
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.set(.10, -.077, .20);
+keyScene.add(contactShadow);
+
+const shades = [
+  ['루비', '#9b2437'], ['코발트', '#325cae'], ['민트', '#479e90'],
+  ['크림', '#d8c6a2'], ['그래파이트', '#383d49'], ['앰버', '#d39931']
+];
+const capsByKey = [];
+const keyCanvas = renderer.domElement;
+const pressedKeys = new Map();
+const ray = new T.Raycaster();
+const aim = new T.Vector2();
+const facing = new T.Vector3();
+const origin = new T.Vector3(0, .35, 0);
+const orbit = { azimuth: .46, elevation: .64 };
+const keyConfig = { count: 1, paint: 0, led: 'none', finish: 'matte', depth: 'standard', sound: 0 };
+const keyDepth = { short: .10, standard: .173, deep: .216 };
+const ledColors = { none: 0, ice: 0x9cedff, lime: 0xb4ff65, amber: 0xffab30, purple: 0xbd81ff };
+const finishes = {
+  matte: { roughness: .39, clearcoat: .20, opacity: 1 },
+  satin: { roughness: .26, clearcoat: .50, opacity: 1 },
+  frost: { roughness: .20, clearcoat: .57, opacity: .62 }
+};
+let baseGeometry = [];
+let grab = null;
+let keyWidth = 1, keyLength = 1, keyFrame = 0;
+try {
+  const saved = JSON.parse(localStorage.getItem('wakppuKeycap'));
+  if (saved) {
+    for (const [key, max, min] of [['count',16,1], ['paint',5,0], ['sound',keys.length-1,0]]) {
+      if (Number.isInteger(saved[key]) && saved[key] >= min && saved[key] <= max) keyConfig[key] = saved[key];
+    }
+    for (const [key, values] of [['led',ledColors], ['finish',finishes], ['depth',keyDepth]]) {
+      if (Object.hasOwn(values,saved[key])) keyConfig[key] = saved[key];
+    }
+  }
+} catch (error) {}
+
+function addKeyMesh(parent, geometry, material, y) {
+  const mesh = new T.Mesh(geometry, material);
+  mesh.position.y = y;
+  parent.add(mesh);
+  return mesh;
+}
+
+function fitKeyCamera() {
+  const width = stage.clientWidth, height = stage.clientHeight;
+  if (!width || !height) return;
+  const flat = 10 * Math.cos(orbit.elevation);
+  keyCamera.position.set(flat * Math.sin(orbit.azimuth), 10 * Math.sin(orbit.elevation) + .35, flat * Math.cos(orbit.azimuth));
+  keyCamera.lookAt(origin);
+  keyCamera.updateMatrixWorld();
+  let radiusX = 0, radiusY = 0;
+  for (const x of [-keyWidth / 2, keyWidth / 2]) {
+    for (const y of [0, 1.17]) {
+      for (const z of [-keyLength / 2, keyLength / 2]) {
+        facing.set(x,y,z).applyMatrix4(keyCamera.matrixWorldInverse);
+        radiusX = Math.max(radiusX, Math.abs(facing.x));
+        radiusY = Math.max(radiusY, Math.abs(facing.y));
+      }
+    }
+  }
+  const aspect = width / height;
+  const halfHeight = Math.max(1.07, radiusY * 1.23, radiusX * 1.18 / aspect);
+  keyCamera.top = halfHeight;
+  keyCamera.bottom = -halfHeight;
+  keyCamera.left = -halfHeight * aspect;
+  keyCamera.right = halfHeight * aspect;
+  keyCamera.updateProjectionMatrix();
+}
+
+function makeKeyBoard() {
+  keyBoard.clear();
+  capsByKey.length = 0;
+  pressedKeys.clear();
+  baseGeometry.forEach(geometry => geometry.dispose());
+  const quantity = keyConfig.count;
+  const columns = quantity === 9 ? 3 : Math.min(quantity, 4);
+  const rows = Math.ceil(quantity / columns);
+  const pitch = 1.085;
+  keyWidth = columns * pitch + .15;
+  keyLength = rows * pitch + .15;
+  baseGeometry = [
+    roundedBox(keyWidth, .274, keyLength, .065),
+    roundedBox(keyWidth - .071, .085, keyLength - .071, .027)
+  ];
+  addKeyMesh(keyBoard, baseGeometry[0], keyBaseMat, .066);
+  addKeyMesh(keyBoard, baseGeometry[1], keyPlateMat, .223);
+  contactShadow.scale.set(keyWidth * 1.68, keyLength * 1.65, 1);
+  for (let i = 0; i < quantity; i++) {
+    const seat = new T.Group();
+    seat.position.set((i % columns - (columns - 1) / 2) * pitch, 0, (Math.floor(i / columns) - (rows - 1) / 2) * pitch);
+    keyBoard.add(seat);
+    addKeyMesh(seat, lowerSwitch, lowerSwitchMat, .300);
+    addKeyMesh(seat, upperSwitch, upperSwitchMat, .413);
+    const led = addKeyMesh(seat, ledGeometry, ledMaterial, .373);
+    const capAssembly = new T.Group();
+    capAssembly.position.y = .623;
+    seat.add(capAssembly);
+    addKeyMesh(capAssembly, keyStem, keyStemMat, -.103);
+    const cap = addKeyMesh(capAssembly, keyCapGeometry, paintMaterial, 0);
+    cap.userData.keyIndex = i;
+    capsByKey.push({ cap, assembly:capAssembly, led, travel:0, velocity:0 });
+  }
+  fitKeyCamera();
+}
+
+const switchSounds = [
+  { pitch: 3200, duration: .069, gain: .20, body: 430 },
+  { pitch: 1240, duration: .087, gain: .17, body: 230 },
+  { pitch: 2160, duration: .079, gain: .19, body: 345 },
+  { pitch: 920, duration: .059, gain: .078, body: 205 },
+  { pitch: 1030, duration: .108, gain: .21, body: 173 },
+  { pitch: 2630, duration: .105, gain: .20, body: 310 }
+];
+let switchNoise = null;
+function switchSound(index, releasing = false) {
+  if (!sound) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    if (!switchNoise) {
+      switchNoise = ac.createBuffer(1, Math.ceil(ac.sampleRate * .38), ac.sampleRate);
+      const samples = switchNoise.getChannelData(0);
+      for (let i=0;i<samples.length;i++) samples[i] = Math.random() * 2 - 1;
+    }
+    const now = ac.currentTime;
+    const preset = switchSounds[keyConfig.sound];
+    const duration = releasing ? preset.duration * .63 : preset.duration;
+    const gain = ac.createGain(), filter = ac.createBiquadFilter(), click = ac.createBufferSource();
+    filter.type = 'bandpass';
+    filter.frequency.value = preset.pitch * (releasing ? 1.22 : .92 + (index % 4) * .048);
+    filter.Q.value = .86;
+    gain.gain.setValueAtTime(.0001, now);
+    gain.gain.exponentialRampToValueAtTime(preset.gain * (releasing ? .43 : 1), now + .0016);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+    click.buffer = switchNoise;
+    const stereo = ac.createStereoPanner?.();
+    if (stereo) {
+      stereo.pan.value = T.MathUtils.clamp(capsByKey[index].assembly.parent.position.x / 3.8, -.60, .60);
+      gain.connect(stereo).connect(ac.destination);
+    } else gain.connect(ac.destination);
+    click.connect(filter).connect(gain);
+    click.start(now, Math.random() * .23, duration);
+    click.onended = () => { click.disconnect(); filter.disconnect(); gain.disconnect(); stereo?.disconnect(); };
+    if (!releasing) {
+      const body = ac.createOscillator(), bodyGain = ac.createGain();
+      body.frequency.setValueAtTime(preset.body, now);
+      body.frequency.exponentialRampToValueAtTime(preset.body * .56, now + .04);
+      bodyGain.gain.setValueAtTime(.0001, now);
+      bodyGain.gain.exponentialRampToValueAtTime(preset.gain * .28, now + .003);
+      bodyGain.gain.exponentialRampToValueAtTime(.0001, now + .047);
+      body.connect(bodyGain).connect(ac.destination);
+      body.start(now);
+      body.stop(now + .049);
+      body.onended = () => { body.disconnect(); bodyGain.disconnect(); };
+    }
+  } catch (error) {}
+}
+
+function updateKeyOptions() {
+  $('keycap-quantity').value = keyConfig.count;
+  $('keycap-minus').disabled = keyConfig.count <= 1;
+  $('keycap-plus').disabled = keyConfig.count >= 16;
+  $('keycap-switch').value = keyConfig.sound;
+  for (const option of ['led','finish','depth']) $('keycap-' + option).value = keyConfig[option];
+  for (const [i, button] of Array.from($('keycap-swatches').children).entries()) {
+    button.setAttribute('aria-pressed', String(i === keyConfig.paint));
+  }
+  paintMaterial.color.set(shades[keyConfig.paint][1]);
+  Object.assign(paintMaterial, finishes[keyConfig.finish]);
+  paintMaterial.transparent = paintMaterial.opacity < 1;
+  paintMaterial.depthWrite = !paintMaterial.transparent;
+  paintMaterial.needsUpdate = true;
+  const glow = ledColors[keyConfig.led];
+  ledMaterial.color.setHex(glow || 0x64827c);
+  ledMaterial.emissive.setHex(glow);
+  ledMaterial.emissiveIntensity = glow ? .93 : 0;
+  for (const key of capsByKey) key.led.visible = Boolean(glow);
+}
+
+function saveKeyOptions(rebuild = false) {
+  if (rebuild) makeKeyBoard();
+  updateKeyOptions();
+  try { localStorage.setItem('wakppuKeycap', JSON.stringify(keyConfig)); } catch (error) {}
+}
+
+for (const [i,[label,color]] of shades.entries()) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'keycap-swatch';
+  button.style.setProperty('--sample',color);
+  button.setAttribute('aria-label',label);
+  button.title = label;
+  button.onclick = () => { keyConfig.paint = i; saveKeyOptions(); };
+  $('keycap-swatches').append(button);
+}
+for (const key of keys) $('keycap-switch').add(new Option(key.name, key.id));
+$('keycap-switch').onchange = event => {
+  keyConfig.sound = Number(event.target.value);
+  saveKeyOptions();
+  switchSound(0);
+};
+for (const key of ['led','finish','depth']) {
+  $('keycap-' + key).onchange = event => { keyConfig[key] = event.target.value; saveKeyOptions(); };
+}
+for (const [button, change] of [['keycap-minus',-1],['keycap-plus',1]]) {
+  $(button).onclick = () => {
+    const quantity = T.MathUtils.clamp(keyConfig.count + change,1,16);
+    if (keyConfig.count !== quantity) {
+      keyConfig.count = quantity;
+      saveKeyOptions(true);
+    }
+  };
+}
+$('keycap-more').onclick = event => {
+  const panel = $('keycap-settings');
+  panel.hidden = !panel.hidden;
+  event.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
+};
+
+function keyAt(event) {
+  const box = keyCanvas.getBoundingClientRect();
+  aim.set((event.clientX-box.left)/box.width * 2 - 1, -(event.clientY-box.top)/box.height * 2 + 1);
+  ray.setFromCamera(aim,keyCamera);
+  const hit = ray.intersectObjects(capsByKey.map(key=>key.cap), false)[0];
+  return hit?.object.userData.keyIndex;
+}
+
+function holdKey(source, index) {
+  if (!capsByKey[index] || pressedKeys.has(source)) return;
+  const alreadyHeld = Array.from(pressedKeys.values()).includes(index);
+  pressedKeys.set(source,index);
+  if (alreadyHeld) return;
+  capsByKey[index].travel = keyDepth[keyConfig.depth] * .60;
+  switchSound(index);
+  buzz(9);
+  completed();
+}
+function releaseKey(source) {
+  const index = pressedKeys.get(source);
+  pressedKeys.delete(source);
+  if (index !== undefined && !Array.from(pressedKeys.values()).includes(index)) switchSound(index,true);
+}
+
+keyCanvas.addEventListener('pointerdown',event=>{
+  if (mode !== 'key' || event.button !== 0) return;
+  event.preventDefault();
+  keyCanvas.focus({preventScroll:true});
+  keyCanvas.setPointerCapture(event.pointerId);
+  const index = keyAt(event);
+  if (index !== undefined) holdKey(event.pointerId,index);
+  else if (!grab) grab = {id:event.pointerId, x:event.clientX, y:event.clientY};
+});
+keyCanvas.addEventListener('pointermove',event=>{
+  if (mode !== 'key' || grab?.id !== event.pointerId) return;
+  orbit.azimuth = T.MathUtils.clamp(orbit.azimuth + (event.clientX-grab.x) * .009, -1.25, 1.25);
+  orbit.elevation = T.MathUtils.clamp(orbit.elevation + (event.clientY-grab.y) * .006, .30, 1.11);
+  grab.x=event.clientX;
+  grab.y=event.clientY;
+  fitKeyCamera();
+});
+for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+  keyCanvas.addEventListener(type,event=>{
+    releaseKey(event.pointerId);
+    if (grab?.id === event.pointerId) grab = null;
+  });
+}
+keyCanvas.addEventListener('contextmenu',event=>{ if (mode==='key') event.preventDefault(); });
+const keyCodes = ['Digit1','Digit2','Digit3','Digit4','KeyQ','KeyW','KeyE','KeyR','KeyA','KeyS','KeyD','KeyF','KeyZ','KeyX','KeyC','KeyV'];
+keyCanvas.addEventListener('keydown',event=>{
+  if (mode !== 'key') return;
+  const index = event.code === 'Space' || event.code === 'Enter' ? 0 : keyCodes.indexOf(event.code);
+  if (index < 0 || index >= keyConfig.count) return;
+  event.preventDefault();
+  holdKey(event.code,index);
+});
+window.addEventListener('keyup',event=>releaseKey(event.code));
+window.addEventListener('blur',()=>{ pressedKeys.clear(); grab=null; });
+keyCanvas.addEventListener('blur',()=>{
+  for (const source of pressedKeys.keys()) if (typeof source === 'string') releaseKey(source);
+});
+
+function showKeyWorkshop() {
+  const active = mode === 'key';
+  document.body.classList.toggle('keycap-mode',active);
+  keyCanvas.tabIndex = active ? 0 : -1;
+  if (active) {
+    keyCanvas.setAttribute('aria-label','3D 키캡. 스페이스로 첫 키를 누를 수 있습니다.');
+    fitKeyCamera();
+  } else {
+    pressedKeys.clear();
+    grab = null;
+  }
+}
+for (const tab of ['key','wax']) $(tab).addEventListener('click',()=>queueMicrotask(showKeyWorkshop));
+makeKeyBoard();
+updateKeyOptions();
+new ResizeObserver(fitKeyCamera).observe(stage);
+
+function renderKeyWorkshop(now) {
+  const dt = Math.min(.028, (now - keyFrame) / 1000 || .016);
+  keyFrame = now;
+  const active = new Set(pressedKeys.values());
+  for (const [index,key] of capsByKey.entries()) {
+    const target = active.has(index) ? keyDepth[keyConfig.depth] : 0;
+    key.velocity += ((target-key.travel)*520 - key.velocity*34)*dt;
+    key.travel += key.velocity*dt;
+    key.assembly.position.y = .623 - Math.max(-.018,key.travel);
+  }
+  renderer.render(keyScene,keyCamera);
+}
+
+function loop(){requestAnimationFrame(loop);if(mode==='key'){renderKeyWorkshop(performance.now());return}let t=theme(),sig=mode+':'+t.id+':'+phase;if(sig!==signature){if(previous===0&&phase===1&&mode==='wax'){for(let i=0;i<85;i++){let m=new T.Mesh(new T.IcosahedronGeometry(.055+Math.random()*.075,0),material(t.color)),a=Math.random()*6.28,y=Math.random()*2-1,r=Math.sqrt(1-y*y);m.position.set(r*Math.cos(a),y,r*Math.sin(a));scene.add(m);pieces.push({m,v:m.position.clone().multiplyScalar(2+Math.random()*2),life:1.2})}}build(t,phase);signature=sig;previous=phase}
 group.rotation.y=.18+Math.sin(performance.now()*.0007)*.16;group.scale.set(1+press*.07,1-press*(phase===1?.22:.07),1+press*.07);group.position.y=mode==='key'?-press*.2:0;
 for(let {m,base} of body){let p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){let x=base[i*3],y=base[i*3+1],z=base[i*3+2],d=phase===1?press*.24*Math.exp(-((x-px/Math.max(R,1))**2+(y+py/Math.max(R,1))**2)*3)*Math.max(0,z):0;p.setXYZ(i,x,y,z-d)}p.needsUpdate=true;m.geometry.computeVertexNormals()}
 for(let p of pieces){p.life-=.016;p.v.y-=.07;p.m.position.addScaledVector(p.v,.016);p.m.rotation.x+=.08;p.m.rotation.y+=.06;if(p.life<=0){scene.remove(p.m);p.m.geometry.dispose();p.m.material.dispose()}}pieces=pieces.filter(p=>p.life>0);renderer.render(scene,camera)}loop();
