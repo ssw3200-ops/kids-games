@@ -9,6 +9,23 @@
 .people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.person{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;min-width:0;padding:7px 0 0;border:1px solid #d5cfbf;border-radius:13px;background:radial-gradient(ellipse at 50% 46%,#ffffff8f 0 34%,transparent 35%),var(--card);box-shadow:0 2px 0 #ddd6c7;font-weight:900;font-size:clamp(.78rem,2.3vw,.98rem);min-height:104px}.person svg{width:100%;max-width:151px;max-height:116px;display:block;margin:auto;filter:drop-shadow(0 3px 3px #4f493048)}.person span{display:block;padding:5px 0;background:#fffdf3db;border-top:1px solid #fff;letter-spacing:-.025em}.person[aria-pressed=true]{outline:2px solid #376c56;outline-offset:1px;box-shadow:0 0 0 3px #d1e1cf}.person.out{filter:saturate(.32);opacity:.62}.person.out:after,.person.win:after{content:"×";position:absolute;right:5px;top:5px;display:grid;place-items:center;background:white;border-radius:50%;width:23px;height:23px;color:#962e47}.person.win:after{content:"✓";background:#d6edd6;color:#24573a}.person.win{outline:2px solid #52886a}.actionbar{background:#f7f5eb;border-top:1px solid #e5dfcf;padding:10px clamp(12px,2.5vw,24px) 12px}.actions{display:flex;gap:8px}.actions button{min-height:48px;border-radius:10px;font-weight:900;padding:8px 13px}.primary{flex:1;background:#254e41;color:white;box-shadow:0 3px 0 #15372a}.primary:disabled{background:#e1e7dc;color:#52645a;box-shadow:none}.secondary{background:#fffaf0;border:1px solid #d8cbbb}.secondary:disabled{opacity:.6}.message{min-height:39px;display:flex;align-items:center;margin-top:8px;padding:6px 1px;color:#42594e;font-weight:770;font-size:.86rem;line-height:1.45}.message.good,.message.try{padding:8px 9px;border-radius:9px}.message.good{background:#ddefdc;color:#254f38}.message.try{background:#ffe8b9;color:#694b23}.next{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}.next button{font-size:.84rem}.counter{color:var(--dim);font-weight:850;font-size:.76rem}
 details{margin:12px 0;color:var(--dim);font-size:.85rem;line-height:1.6}summary{cursor:pointer;font-weight:850;min-height:38px;align-content:center}footer{display:flex;justify-content:space-between;gap:5px;border-top:1px solid var(--line);padding-top:9px;color:var(--dim);font-size:.68rem;letter-spacing:.06em;font-weight:800}footer a{color:inherit}
 dialog{margin:auto;padding:0;border:1px solid #d1c5a7;border-radius:22px;max-width:min(410px,calc(100% - 32px));width:100%;color:var(--ink);background:#fffaf0;box-shadow:0 18px 70px #0e221d75;text-align:center;overflow:hidden}dialog::backdrop{background:#112a24ac;backdrop-filter:blur(3px)}.verdict-head{position:relative;background:#1d4036;color:#fff3d7;padding:23px 16px 19px;background-image:radial-gradient(#bfd5ad67 1px,transparent 1px);background-size:15px 15px}.seal{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#f5ce79;color:#3b4f39;border:4px double #6b633c;margin:0 auto 9px;font-size:2rem}.verdict-head h2{font-size:2rem;letter-spacing:-.07em}.verdict-body{padding:19px}.verdict-body p{font-size:.95rem;line-height:1.6;word-break:keep-all}.verdict-body button{display:block;width:100%;margin-top:16px;min-height:47px;border-radius:10px;font-weight:900}.verdict-body .bare{background:none;margin-top:5px;color:var(--dim);min-height:39px}.confetti{pointer-events:none;position:absolute;z-index:5;inset:0;overflow:hidden}.sprinkle{position:absolute;top:-16px;width:9px;height:14px;border-radius:4px;animation:fall .95s ease-in both}@keyframes fall{to{transform:translate(var(--dx),230px) rotate(420deg);opacity:0}}@media(min-width:720px){.casegrid{display:grid;grid-template-columns:minmax(240px,.72fr) 1.28fr;gap:23px}.casegrid section+section{border-left:1px solid #e6e0d2;padding-left:22px}.clue{min-height:113px}.person{min-height:124px}}@media(max-width:719px){.casegrid section+section{border-top:1px dashed #e0d9c7;margin-top:11px;padding-top:11px}.scene{width:61%;right:-5%}.clue{min-height:79px}.clue svg{width:41px;height:38px}}@media(max-width:420px){.bar{min-height:56px}.brand small{font-size:.52rem;letter-spacing:.08em}.pill{padding-inline:9px}.cover{min-height:161px;padding:17px}.cover h1{font-size:clamp(2rem,10vw,2.66rem);margin:8px 0}.cover p{max-width:18ch;font-size:.74rem}.scene{width:61%;right:-7%;bottom:-13%}.segment button{padding:0 8px;font-size:.79rem}.toolbar{margin:13px 0 8px;gap:6px}.casegrid,.actionbar{padding-inline:10px}.people{gap:6px}.person{min-height:82px}.person svg{max-height:88px}.actions button{padding-inline:8px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.sprinkle{display:none}}
+
+:root{--portrait-sheet:url("portraits.webp");--portrait-ratio:1}
+.casegrid .clue{align-content:start;grid-template-rows:auto 1fr;min-height:115px;padding:9px 5px 7px}
+.casegrid .clue.lock{align-content:center;grid-template-rows:auto auto}
+.casegrid .clue.open>span:last-child{align-self:center;line-height:1.45}
+.clues[data-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.clue .object-svg{width:37px;height:37px;display:inline-block}
+.evidence-art,.combo-art{height:41px;display:flex;justify-content:center;align-items:center;position:relative}
+.evidence-art i{position:absolute;left:calc(50% - 21px);top:20px;width:42px;height:4px;border:1px solid #fff4ea;background:#a72f49;border-radius:5px;transform:rotate(-35deg)}
+.clue-sign{font-size:1.75rem;font-weight:850;color:#3a6350;line-height:1}
+.combo-art{gap:1px}.combo-art .object-svg{width:23px;height:29px;flex:none}.combo-art b{font-size:.6rem;white-space:nowrap;color:#65563f}
+.evidence-tools{display:flex;align-items:center;justify-content:space-between;gap:5px}.hint{background:#eceadf;border:1px solid #d6d1bf;border-radius:8px;font-size:.73rem;font-weight:850;padding:4px 8px;min-height:36px}.hint:disabled{opacity:.55}
+.person{padding:0;border-radius:12px;justify-content:flex-start;background:#fffaf0}.person .photo{aspect-ratio:var(--portrait-ratio);width:100%;background-color:#daddcf;background-image:var(--portrait-sheet);background-size:300% 200%;background-repeat:no-repeat;background-position:var(--px) var(--py)}
+.person .person-name{display:block;background:#fffaf0;border-top:1px solid #fff9;padding:5px 1px 3px}
+.person .inventory{display:flex;justify-content:center;align-items:center;gap:2px;min-height:30px;padding:0 2px 5px;border:0;background:none;flex-wrap:wrap}
+.person .inventory b{height:23px;width:23px;display:grid;place-items:center;background:#ecebdf;border:1px solid #e2decd;border-radius:6px}.person .inventory .object-svg{width:17px;height:17px;filter:none}.person .inventory em{font-size:.64rem;color:#655f55;font-style:normal}
+@media(max-width:490px){.casegrid .clue{min-height:100px}.casegrid .clue.open>span:last-child{font-size:.72rem}.combo-art .object-svg{width:18px}.casegrid .clue .combo-art b{font-size:.53rem}.person .inventory b{width:20px;height:20px}.person .inventory .object-svg{width:14px;height:14px}}
 </style></head><body><main>
 <header class="bar"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#254e41"/><path d="m19.5 19.5 5 5m-2.5-11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" stroke="#f7da96" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg><span>세아이랩 탐정단<small>SEAILAB DETECTIVE CLUB</small></span></div><button id="sound" class="pill" aria-pressed="true">♪ 소리 켜짐</button></header>
 <section class="cover"><div class="copy"><div class="eyebrow">The missing cake</div><h1>케이크 탐정</h1><p>빵집에서 생일 케이크가 사라졌어! 봉투 속 그림 단서로 케이크를 찾아봐.</p></div><svg viewBox="0 0 520 330" class="scene" aria-hidden="true" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="moon" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff1c9"/><stop offset="1" stop-color="#ddb666"/></linearGradient><linearGradient id="shop" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f2d3a0"/><stop offset="1" stop-color="#b88864"/></linearGradient><linearGradient id="window" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3b4"/><stop offset="1" stop-color="#ed9c63"/></linearGradient><pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#6a4c3c" opacity=".23"/></pattern></defs>
@@ -19,48 +36,71 @@ dialog{margin:auto;padding:0;border:1px solid #d1c5a7;border-radius:22px;max-wid
 <g transform="translate(75 163) rotate(-8 78 60)"><ellipse cx="83" cy="131" rx="69" ry="12" fill="#0d2a23" opacity=".55"/><path d="M15 103h137v8q-57 39-137 0Z" fill="#abccae" stroke="#493f36" stroke-width="3"/><path d="M33 59h99v40q-47 16-99 1Z" fill="#d89366" stroke="#5f453d" stroke-width="3"/><path d="M34 76q51 16 97-1v12q-49 14-97 1Z" fill="#f9e2ab"/><ellipse cx="82" cy="58" rx="51" ry="21" fill="#fbddcd" stroke="#5f453d" stroke-width="3"/><path d="M34 59q8 25 19 12 7-7 15 2 7 8 15-1 7-6 12 2 9 10 18-2l16-9" fill="#edb0ac" stroke="#805456" stroke-width="3"/><path d="M72 47q-10-9 0-19 6-5 11 1 8-7 14-1 9 10-4 22l-10 8Z" fill="#a94655" stroke="#6a4545" stroke-width="2"/><path d="m82 33-8-9 9 2 8-6v10Z" fill="#6c9561"/></g>
 <g transform="rotate(-34 425 238)"><path d="M426 241v63" stroke="#594b3b" stroke-width="16" stroke-linecap="round"/><path d="M426 251v49" stroke="#d1a050" stroke-width="9" stroke-linecap="round"/><circle cx="426" cy="216" r="34" fill="#dcecc7" fill-opacity=".45" stroke="#e8c582" stroke-width="7"/><circle cx="426" cy="216" r="34" fill="none" stroke="#765c42" stroke-width="1.5"/><path d="M407 214q1-12 12-17" fill="none" stroke="#fff4c4" stroke-width="4" stroke-linecap="round"/></g></svg></section><div class="toolbar"><div class="segment" role="group" aria-label="난이도"><button data-d="0" aria-pressed="true">쉬움</button><button data-d="1" aria-pressed="false">보통</button><button data-d="2" aria-pressed="false">어려움</button></div><div class="segment" role="group" aria-label="인원"><button data-m="1" aria-pressed="true">혼자</button><button data-m="2" aria-pressed="false">둘이 함께</button></div></div>
 <section class="board" aria-label="탐정 사건판"><div class="casebar"><div id="caseNo" class="id"></div><div id="turn" class="turn"></div></div>
-<div class="casegrid"><section><h2 class="section-title"><span class="step" aria-hidden="true">1</span>그림 단서 열기</h2><p class="muted">카드를 차례로 눌러봐. 열린 카드를 다시 누르면 단서를 읽어줘.</p><div id="clues" class="clues"></div><div id="evidence" class="evidence-line" aria-hidden="true"></div></section><section><h2 class="section-title"><span class="step" aria-hidden="true">2</span>어떤 친구일까?</h2><p class="muted">친구를 고른 뒤, 단서와 다르면 ‘아닌 것 같아’를 눌러 표시해.</p><div id="people" class="people"></div></section></div>
-<div class="actionbar"><div class="actions"><button id="exclude" class="secondary" disabled>아닌 것 같아</button><button id="guess" class="primary" disabled>이 친구야!</button></div>
+<div class="casegrid"><section><h2 class="section-title"><span class="step" aria-hidden="true">1</span>그림 단서 열기</h2><p class="muted">봉투를 열고 그림과 말을 살펴봐. 열린 단서를 다시 누르면 읽어줘.</p><div id="clues" class="clues"></div><div class="evidence-tools"><div id="evidence" class="evidence-line" aria-hidden="true"></div><button id="hint" class="hint" aria-pressed="false" hidden>그림 힌트</button></div></section><section><h2 class="section-title"><span class="step" aria-hidden="true">2</span>어떤 친구일까?</h2><p class="muted">인물 카드 아래의 소지품을 살펴봐. 단서와 맞지 않으면 제외해.</p><div id="people" class="people"></div></section></div>
+<div class="actionbar"><div class="actions"><button id="exclude" class="secondary" disabled>아닌 것 같아</button><button id="guess" class="primary" disabled>이 사람이야!</button></div>
 <div class="message" id="message" role="status" aria-live="polite"></div>
 <div class="next"><span id="score" class="counter"></span><button id="next" class="soft">새 사건 ↻</button></div></div></section>
-<details><summary>놀이 방법</summary><p>단서를 모두 열고 친구들의 모자, 가방, 안경을 비교해요. 그림에 빨간 빗금이 그어져 있으면 ‘없어요’라는 뜻이에요. 둘이 함께 모드에서는 그림 단서를 열 때마다 탐정 차례가 바뀌어요. 정답은 함께 골라요. 틀려도 다시 고를 수 있어요.</p></details>
+<details><summary>놀이 방법</summary><p>단서를 모두 열고 사람들의 소지품을 비교해요. 빨간 빗금은 ‘없어요’, ‘또는’은 두 물건 중 딱 하나만 있다는 뜻이에요. 보통·어려움에서 막히면 열린 단서를 고르고 ‘그림 힌트’를 눌러요. 둘이 함께 모드에서는 그림 단서를 열 때마다 탐정 차례가 바뀌어요. 정답은 함께 골라요. 틀려도 다시 고를 수 있어요.</p></details>
 <footer><span>SEAILAB · 작은 탐정단</span><a href="../">세아이랩 게임허브 ↗</a></footer></main><dialog id="verdict" aria-labelledby="verdict-title" aria-describedby="verdict-story"><div class="verdict-head"><span class="seal" aria-hidden="true">✓</span><h2 id="verdict-title">사건 해결!</h2></div><div class="verdict-body"><p id="verdict-story"></p><button class="primary" id="verdict-next">다음 사건 →</button><button class="bare" id="verdict-close">사건판 다시 보기</button></div></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const cfg=[{n:3,k:2,label:'쉬움'},{n:4,k:2,label:'보통'},{n:6,k:3,label:'어려움'}];
-const animals=[['토리','#e49a6c','#ffe8d6','bear'],['모모','#ede4f1','#eedff6','rabbit'],['보리','#dfa37f','#ffebc8','cat'],['루루','#e9ebf5','#dcebf8','penguin'],['나나','#f5bd97','#ffe0e3','fox'],['두두','#c5daa1','#e4efd8','frog']];
-const attrs=[['모자','모자를 썼어요','모자를 쓰지 않았어요'],['별 가방','별 가방을 멨어요','별 가방이 없어요'],['안경','안경을 썼어요','안경을 쓰지 않았어요']];
+
+const cfg=[{n:3,k:2,label:'쉬움'},{n:5,k:3,label:'보통'},{n:6,k:3,label:'어려움'}];
+const peopleNames=['서윤','민준','지우','하나','도훈','유진'];
+const items=[
+ {name:'우산',art:'☂',sign:'☔',clue:'빗방울이 내려도 옷이 젖지 않게 해 주는 물건',ink:'#875894'},
+ {name:'열쇠',art:'⚿',sign:'🚪',clue:'잠긴 문을 열 때 자물쇠에 끼우는 물건',ink:'#a56d31'},
+ {name:'카메라',art:'▣',sign:'🌄',clue:'예쁜 풍경을 한 장의 사진으로 남기는 물건',ink:'#3f686e'},
+ {name:'수첩',art:'▤',sign:'✎',clue:'잊으면 안 되는 일을 한 장 한 장 적어 두는 물건',ink:'#966378'},
+ {name:'손전등',art:'◈',sign:'🌙',clue:'어두운 길에서 앞을 비춰 주는 작은 물건',ink:'#716195'},
+ {name:'지도',art:'◫',sign:'🧭',clue:'처음 가는 곳에서 어느 길로 가야 하는지 알려 주는 물건',ink:'#567852'},
+ {name:'시계',art:'◷',sign:'⏰',clue:'지금이 몇 시인지 작은 바늘로 알려 주는 물건',ink:'#966344'}
+];
+const objectPaths=[
+ '<path d="M4 23a16 16 0 0 1 32 0q-5-4-8 0-4-4-8 0-4-4-8 0-4-4-8 0Z" fill="currentColor"/><path d="M20 8v-3m0 17v12a3 3 0 0 0 6 0" fill="none"/>',
+ '<circle cx="12.5" cy="14" r="7" fill="none"/><circle cx="12.5" cy="14" r="1" fill="currentColor"/><path d="m18 19 15 15m-4-4 5-5m-9 1 5-5" fill="none"/>',
+ '<rect x="4" y="13" width="32" height="20" rx="4" fill="currentColor"/><path d="M12 13l3-5h10l3 5" fill="none"/><circle cx="20" cy="23" r="6" fill="#fffdf4" stroke="none"/><circle cx="20" cy="23" r="3" fill="currentColor" stroke="none"/><path d="M29 17h2" stroke="#fffdf4"/>',
+ '<rect x="9" y="5" width="24" height="30" rx="3" fill="currentColor"/><path d="M14 5v30" stroke="#fffdf4"/><path d="M19 13h9m-9 5h9m-9 5h6" stroke="#fffdf4"/>',
+ '<g transform="rotate(34 20 20)"><path d="M14 13h12l-2 8v13q-4 3-8 0V21Z" fill="currentColor"/><path d="M14 13h12m-10 8h8M12 7l-3-3m11 2V2m8 5 3-3" fill="none"/><path d="M19 25h2" stroke="#fffdf4"/></g>',
+ '<path d="m5 10 10-4 10 4 10-4v24l-10 4-10-4-10 4Z" fill="currentColor"/><path d="M15 6v24m10-20v24M8 19q4-7 11-4t9 4 4-4" fill="none" stroke="#fffdf4"/>',
+ '<path d="M17 4h6m-3 0v4m10 5 3-3" fill="none"/><circle cx="20" cy="23" r="13" fill="currentColor"/><path d="M20 15v8l6 3" fill="none" stroke="#fffdf4"/>'
+];
 const shuffle=(a,r=Math.random)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function makeCase(d,r=Math.random){
- const {n,k}=cfg[d], size=1<<k, answer=d===0?size-1:Math.floor(r()*size);
+ const {n,k}=cfg[d], size=1<<k;
+ const catalog=shuffle(items.map((_,i)=>i),r).slice(0,d===2?4:k);
+ const answer=d===0?3:d===2?[2,3,6][Math.floor(r()*3)]:Math.floor(r()*size);
  const oneAway=shuffle(Array.from({length:k},(_,i)=>answer^(1<<i)),r);
  const extra=shuffle(Array.from({length:size},(_,i)=>i).filter(x=>x!==answer&&!oneAway.includes(x)),r);
- let masks=shuffle([answer,...oneAway,...extra].slice(0,n),r);
- if(n>masks.length){masks.push(...shuffle(Array.from({length:size},(_,i)=>i).filter(x=>x!==answer),r).slice(0,n-masks.length));shuffle(masks,r)}
- const cast=shuffle(animals.map((_,i)=>i),r).slice(0,n);
- const clues=Array.from({length:k},(_,i)=>({i,yes:!!(answer&(1<<i))}));
- if(d===2&&!clues.some(x=>!x.yes)){
-   const bit=1<<Math.floor(r()*k);masks=masks.map(x=>x^bit);return {people:masks.map((mask,i)=>({mask,animal:cast[i]})),target:masks.indexOf(answer^bit),clues:shuffle(clues.map(c=>c.i===Math.log2(bit)?{...c,yes:false}:c),r)};
- }
- return {people:masks.map((mask,i)=>({mask,animal:cast[i]})),target:masks.indexOf(answer),clues:shuffle(clues,r)};
+ const codes=shuffle([answer,...oneAway,...extra].slice(0,n),r);
+ const cast=shuffle(peopleNames.map((_,i)=>i),r).slice(0,n);
+ const rules=(d===2?[{slots:[0],requirement:!!(answer&1)},{slots:[1,2],requirement:true},{slots:[3],requirement:!!(answer&4)}]:
+ Array.from({length:k},(_,i)=>({slots:[i],requirement:!!(answer&(1<<i))})));
+ const people=codes.map((code,i)=>{
+   let mask=code;
+   if(d===2){const a=+(r()>=.5),b=a^+!!(code&2);mask=(code&1)|(a<<1)|(b<<2)|((code&4)<<1)}
+   return {mask,person:cast[i]};
+ });
+ return {people,target:codes.indexOf(answer),catalog,clues:shuffle(rules,r)};
 }
-const HAT='<path d="M48 31q-5-23 20-22 20 1 20 22Z" fill="#9866bd"/><path d="M45 31h45q9 0 9 5t-9 5H44q-9 0-9-5t10-5Z" fill="#ba8bd3"/><path d="M62 15q9-6 17 0" stroke="#eacbfc"/>';
-const BAG='<path d="M87 86q0-13 12-13t13 13" fill="none"/><rect x="82" y="84" width="34" height="28" rx="8" fill="#93d6c0"/><path d="m99 90 2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1Z" fill="#fff2a7" stroke-width="1.6"/>';
-const GLASS='<g fill="#f1faff" fill-opacity=".63"><rect x="38" y="53" width="21" height="17" rx="7"/><rect x="69" y="53" width="21" height="17" rx="7"/><path d="M59 60h10M36 59h-7m63 0h7" fill="none"/></g>';
-function icon(i,yes){return '<svg aria-hidden="true" viewBox="'+['30 3 75 45','78 68 43 48','26 43 76 39'][i]+'"><g stroke="#67455b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+[HAT,BAG,GLASS][i]+'</g>'+(!yes?'<path d="M'+['38 42l58-32','83 109l33-36','32 75l65-27'][i]+'" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M'+['38 42l58-32','83 109l33-36','32 75l65-27'][i]+'" stroke="#b32c57" stroke-width="5" stroke-linecap="round"/>':'')+'</svg>'}
-function portrait(p){
- const [name,c,b,type]=animals[p.animal], ears={
- bear:'<circle cx="35" cy="39" r="13"/><circle cx="93" cy="39" r="13"/>',
- rabbit:'<ellipse cx="49" cy="30" rx="10" ry="23" transform="rotate(-13 49 30)"/><ellipse cx="79" cy="30" rx="10" ry="23" transform="rotate(13 79 30)"/>',
- cat:'<path d="m29 54 3-31 25 20m42 11-3-31-25 20"/>',
- penguin:'<path d="M27 58Q22 27 64 25q42 2 37 33"/>',
- fox:'<path d="M28 56 25 25l32 15m43 16 3-31-32 15"/>',
- frog:'<circle cx="42" cy="41" r="15"/><circle cx="86" cy="41" r="15"/>'}[type];
- const face=type==='penguin'?'<path d="M64 51q-23-16-29 7-3 25 29 27 32-2 29-27-6-23-29-7Z" fill="#fffaf0" stroke="none"/>':type==='fox'?'<path d="M32 63q24-4 32 8 8-12 32-8-3 22-32 25-29-3-32-25Z" fill="#fff3db" stroke="none"/>':'';
- return '<svg viewBox="0 0 128 115" aria-hidden="true"><ellipse cx="63" cy="106" rx="42" ry="5" fill="#49354f" opacity=".1"/><g stroke="#624959" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" fill="'+c+'"><path d="M30 104q1-29 34-29t34 29q-36 9-68 0Z" fill="#fff6e7"/><path d="M51 87l13 8 13-8" fill="none"/>'+ears+'<path d="M27 65q0-31 37-31t37 31q0 24-37 25T27 65Z"/>'+face+'<ellipse cx="40" cy="72" rx="6" ry="3" fill="#ed94a8" stroke="none"/><ellipse cx="88" cy="72" rx="6" ry="3" fill="#ed94a8" stroke="none"/><circle cx="48" cy="62" r="2.7" fill="#513047" stroke="none"/><circle cx="80" cy="62" r="2.7" fill="#513047" stroke="none"/>'+(type==='penguin'?'<path d="m59 68 10 0-5 7Z" fill="#f6b65e"/>':'<path d="M60 70q4 6 8 0" fill="none"/>')+(p.mask&4?GLASS:'')+(p.mask&1?HAT:'')+(p.mask&2?'<path d="M76 89l12 8" stroke="#589987" stroke-width="4"/>'+BAG:'')+'</g></svg>';
+function matches(p,c){const truths=c.slots.map(i=>!!(p.mask&(1<<i)));return (truths.length===1?truths[0]:truths[0]!==truths[1])===c.requirement}
+function itemSvg(i){return '<svg class="object-svg" viewBox="0 0 40 40" aria-hidden="true" style="color:'+items[i].ink+'"><g stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">'+objectPaths[i]+'</g></svg>'}
+function describe(c,d,catalog,give=false){
+ const a=items[catalog[c.slots[0]]], b=c.slots.length>1?items[catalog[c.slots[1]]]:null;
+ if(b)return a.name+'·'+b.name+' 중 하나만 있어요.';
+ if(d===0||give)return a.name+(c.requirement?' 있음':' 없음');
+ return a.clue+(c.requirement?'을 찾아요.':'은 가지고 있지 않았어요.');
 }
-let d=0,m=1,number=0,solved=0,cur,revealed=0,selected=-1,out=new Set(),won=false,sound=true,ctx;
+function clueArt(c,d,catalog,give=false){
+ if(c.slots.length>1)return '<span class="combo-art">'+c.slots.map(x=>itemSvg(catalog[x])).join('<b>또는</b>')+'</span>';
+ const i=catalog[c.slots[0]];
+ return '<span class="evidence-art">'+((d===0||give)?itemSvg(i):'<span class="clue-sign" aria-hidden="true">'+items[i].sign+'</span>')+(!c.requirement?'<i aria-hidden="true"></i>':'')+'</span>';
+}
+function portrait(p){return '<div class="photo" style="--px:'+((p.person%3)*50)+'%;--py:'+((p.person>2)?100:0)+'%" aria-hidden="true"></div>'}
+function inventory(p,cat){return cat.map((item,x)=>p.mask&(1<<x)?item:null).filter(i=>i!==null)}
+function inventoryArt(inv){return '<span class="inventory" aria-hidden="true">'+(inv.length?inv.map(i=>'<b title="'+items[i].name+'">'+itemSvg(i)+'</b>').join(''):'<em>빈 주머니</em>')+'</span>'}
+let d=0,m=1,number=0,solved=0,cur,revealed=0,selected=-1,out=new Set(),won=false,sound=true,ctx,activeClue=0,hintOn=false;
 function speak(s){
  if(!sound||!('speechSynthesis'in window))return;
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='ko-KR';u.rate=.85; speechSynthesis.speak(u)}catch{}
@@ -73,7 +113,7 @@ function message(s,style=''){const e=$('message');e.className='message '+style;e
 function start(){
  let last=cur&&JSON.stringify(cur),tries=0;
  do{cur=makeCase(d)}while(JSON.stringify(cur)===last&&++tries<5);
- number++;revealed=0;selected=-1;out=new Set();won=false;
+ number++;revealed=0;activeClue=0;hintOn=false;selected=-1;out=new Set();won=false;
  message('첫 번째 봉투를 열어 단서를 확인해 봐!');render();
 }
 function render(focusType='',focusIndex=0){
@@ -83,21 +123,25 @@ function render(focusType='',focusIndex=0){
  $('next').textContent=won?'다음 사건 →':'새 사건 ↻';
  $('clues').dataset.count=cur.clues.length;
  $('evidence').innerHTML=cur.clues.map((_,i)=>'<span class="tickdot'+(i<revealed?' on':'')+'"></span>').join('')+'<span>단서 '+revealed+' / '+cur.clues.length+'</span>';
- $('clues').innerHTML=cur.clues.map(({i,yes},j)=>j<revealed?'<button class="clue open" data-c="'+j+'" aria-label="'+attrs[i][yes?1:2]+' 다시 듣기"><small>♪</small>'+icon(i,yes)+'<span>'+attrs[i][yes?1:2]+'</span></button>':'<button class="clue lock" data-c="'+j+'" '+(j!==revealed?'disabled':'')+' aria-label="'+(j+1)+'번 단서 열기"><svg aria-hidden="true" viewBox="0 0 52 43"><rect x="4" y="8" width="44" height="29" rx="5" fill="#eecbaf" stroke="#865b6d" stroke-width="2"/><path d="m6 11 20 14 20-14" fill="#ffe7ca" stroke="#865b6d" stroke-width="2"/><circle cx="26" cy="23" r="5" fill="#c16e91"/></svg><span>단서 '+(j+1)+'</span></button>').join('');
- $('people').innerHTML=cur.people.map((p,i)=>{const a=animals[p.animal],status=out.has(i)?' · 제외됨':'';return '<button class="person'+(out.has(i)?' out':'')+(won&&i===cur.target?' win':'')+'" data-p="'+i+'" style="--card:'+a[2]+'" aria-pressed="'+(selected===i)+'" aria-label="'+a[0]+', '+attrs.slice(0,cfg[d].k).map((x,k)=>x[p.mask&(1<<k)?1:2]).join(', ')+status+'" '+(won?'disabled':'')+'>'+portrait(p)+'<span>'+a[0]+'</span></button>'}).join('');
+ $('hint').hidden=d===0||!revealed||won;$('hint').setAttribute('aria-pressed',String(hintOn));$('hint').textContent=hintOn?'힌트 접기':'그림 힌트';
+ $('clues').innerHTML=cur.clues.map((cl,j)=>{const give=hintOn&&activeClue===j, desc=describe(cl,d,cur.catalog,give);return j<revealed?'<button class="clue open" data-c="'+j+'" aria-label="'+desc+' 다시 듣기"><small>♪</small>'+clueArt(cl,d,cur.catalog,give)+'<span>'+desc+'</span></button>':'<button class="clue lock" data-c="'+j+'" '+(j!==revealed?'disabled':'')+' aria-label="'+(j+1)+'번 단서 열기"><svg aria-hidden="true" viewBox="0 0 52 43"><rect x="4" y="8" width="44" height="29" rx="5" fill="#eecbaf" stroke="#865b6d" stroke-width="2"/><path d="m6 11 20 14 20-14" fill="#ffe7ca" stroke="#865b6d" stroke-width="2"/><circle cx="26" cy="23" r="5" fill="#c16e91"/></svg><span>단서 '+(j+1)+'</span></button>'}).join('');
+
+ $('people').innerHTML=cur.people.map((p,i)=>{const name=peopleNames[p.person],inv=inventory(p,cur.catalog),label=inv.length?inv.map(j=>items[j].name).join(', '):'없음',status=out.has(i)?' · 제외됨':'';return '<button class="person'+(out.has(i)?' out':'')+(won&&i===cur.target?' win':'')+'" data-p="'+i+'" aria-pressed="'+(selected===i)+'" aria-label="'+name+', 소지품: '+label+status+'" '+(won?'disabled':'')+'>'+portrait(p)+'<span class="person-name">'+name+'</span>'+inventoryArt(inv)+'</button>'}).join('');
  $('exclude').disabled=selected<0||won;$('exclude').textContent=out.has(selected)?'제외 취소':'아닌 것 같아';
  $('guess').disabled=selected<0||out.has(selected)||won||revealed!==cur.clues.length;
  if(focusType)document.querySelector('[data-'+focusType+'="'+focusIndex+'"]')?.focus({preventScroll:true});
 }
-$('clues').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const j=+b.dataset.c,c=cur.clues[j];if(j>revealed)return;speak(attrs[c.i][c.yes?1:2]);if(j===revealed){revealed++;message(revealed===cur.clues.length?'단서를 다 찾았어! 그림과 모두 맞는 친구를 골라 봐.':'좋아! 다음 봉투를 열어 더 알아보자.');render('c',j)}};
-$('people').onclick=e=>{const b=e.target.closest('[data-p]');if(!b||won)return;selected=+b.dataset.p;message(out.has(selected)?'제외한 친구야. 다시 살펴보려면 ‘제외 취소’를 눌러.':revealed<cur.clues.length?'남은 단서를 다 열면 정답을 확인할 수 있어.':animals[cur.people[selected].animal][0]+' 선택! 단서와 맞는지 확인해 봐.');render('p',selected)};
+$('clues').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const j=+b.dataset.c,c=cur.clues[j];if(j>revealed)return;activeClue=j;hintOn=false;speak(describe(c,d,cur.catalog));if(j===revealed){revealed++;message(revealed===cur.clues.length?'단서를 다 찾았어! 그림과 모두 맞는 친구를 골라 봐.':'좋아! 다음 봉투를 열어 더 알아보자.');render('c',j)}else{render('c',j)}};
+$('hint').onclick=()=>{if(!revealed||d===0||won)return;hintOn=!hintOn;render();if(hintOn)speak(describe(cur.clues[activeClue],d,cur.catalog,true));};
+$('people').onclick=e=>{const b=e.target.closest('[data-p]');if(!b||won)return;selected=+b.dataset.p;message(out.has(selected)?'제외한 친구야. 다시 살펴보려면 ‘제외 취소’를 눌러.':revealed<cur.clues.length?'남은 단서를 다 열면 정답을 확인할 수 있어.':peopleNames[cur.people[selected].person]+' 선택! 단서와 맞는지 확인해 봐.');render('p',selected)};
 $('exclude').onclick=()=>{if(selected<0||won)return;if(out.has(selected)){out.delete(selected);message('친구를 다시 살펴볼 수 있어.')}else{out.add(selected);message('이 친구에 제외 표시를 했어. 언제든 취소할 수 있어.')}render('p',selected)};
 function celebrate(){const e=document.createElement('div');e.className='confetti';e.setAttribute('aria-hidden','true');for(let i=0;i<24;i++){const p=document.createElement('i');p.className='sprinkle';p.style.cssText='left:'+(6+Math.random()*88)+'%;background:'+['#c877a1','#f2bd68','#82b89a','#a181cd'][i%4]+';--dx:'+(Math.random()*100-50)+'px;animation-delay:'+(Math.random()*.26)+'s';e.append(p)}document.querySelector('.cover').append(e);setTimeout(()=>e.remove(),1400)}
+function speechRetry(ix){speak((ix+1)+'번 단서를 다시 살펴봐.')}
 $('guess').onclick=()=>{
- if($('guess').disabled)return;const p=cur.people[selected],name=animals[p.animal][0];
+ if($('guess').disabled)return;const p=cur.people[selected],name=peopleNames[p.person];
  if(selected===cur.target){won=true;solved++;render();message('사건 해결! '+name+'가 케이크를 생일상에 놓으려고 가져갔대. 🍰','good');chime();celebrate();$('verdict-story').textContent=name+'가 케이크를 생일상에 올리려고 옮겨뒀대. 이제 모두 모여 생일 파티를 시작하자!';
  if(typeof $('verdict').showModal==='function'){$('verdict').showModal();$('verdict-next').focus();}else{$('next').focus({preventScroll:true})}}
- else{const clue=cur.clues.find(c=>!!(p.mask&(1<<c.i))!==c.yes);if(clue){message('한 번 더! ‘'+attrs[clue.i][clue.yes?1:2]+'’ 단서와 그림을 비교해 봐.','try');speak(attrs[clue.i][clue.yes?1:2])}}
+ else{const ix=cur.clues.findIndex(c=>!matches(p,c));if(ix!==-1){if(d===2){message('한 번 더! 세 단서 모두와 맞는지 물건을 다시 비교해 봐.','try');}else{message('한 번 더! '+(ix+1)+'번 단서와 이 사람의 소지품을 비교해 봐.','try');speechRetry(ix);}}}
 };
 $('next').onclick=()=>{start();document.querySelector('[data-c="0"]').focus({preventScroll:true})};
  $('verdict-next').onclick=()=>{$('verdict').close();$('next').click()};
