@@ -47,13 +47,22 @@ revoke all on schema game_rank from public;
 grant usage on schema game_rank to anon, authenticated;
 revoke all on all tables in schema game_rank from public,anon,authenticated;
 create function game_rank.profile(p_style int default null) returns text language plpgsql security definer set search_path='' as $$
-declare u uuid:=auth.uid(); n text; styles text[]:=array['별빛토끼','초코곰','구름고양이','행복한펭귄','달빛여우','반짝다람쥐','무지개고래','씩씩한사자']; begin
-if u is null then raise exception 'auth required'; end if;
-select nickname into n from game_rank.profiles where uid=u;
-if p_style is null then return n; end if;
-if p_style<1 or p_style>8 then raise exception 'invalid nickname'; end if;
-n:=styles[p_style]||'-'||left(replace(u::text,'-',''),12);
-insert into game_rank.profiles(uid,nickname) values(u,n) on conflict(uid) do update set nickname=excluded.nickname; return n;
+declare u uuid:=auth.uid(); n text; base text; styles text[]:=array['별빛토끼','초코곰','구름고양이','행복한펭귄','달빛여우','반짝다람쥐','무지개고래','씩씩한사자']; attempt int;
+begin
+ if u is null then raise exception 'auth required'; end if;
+ select nickname into n from game_rank.profiles where uid=u;
+ if p_style is null then return n; end if;
+ if p_style<1 or p_style>8 then raise exception 'invalid nickname'; end if;
+ base:=styles[p_style];
+ if n=base or n ~ ('^'||base||'-[0-9]{4}$') then return n; end if;
+ for attempt in 0..99 loop
+  n:=case when attempt=0 then base else base||'-'||lpad(floor(random()*10000)::int::text,4,'0') end;
+  begin
+   insert into game_rank.profiles(uid,nickname) values(u,n) on conflict(uid) do update set nickname=excluded.nickname; return n;
+  exception when unique_violation then null;
+  end;
+ end loop;
+ raise exception 'nickname unavailable';
 end $$;
 create function game_rank.start_run(p_game text) returns uuid language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); sid uuid; begin
