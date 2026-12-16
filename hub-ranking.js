@@ -58,7 +58,7 @@
   const mine = details.querySelector('.hub-rank-mine span');
   const play = details.querySelector('.hub-rank-play');
   const tabs = [...details.querySelectorAll('[data-period]')];
-  const groups = [["인기 게임",[["suika-normal","🍉 수박 만들기 · 보통"],["suika-easy","🍉 수박 만들기 · 쉬움"],["suika-hard","🍉 수박 만들기 · 어려움"],["suika","🍉 수박 만들기 · 이전 기록"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["gem","보석 탐험대"],["snake","뱀과 사다리"],["same-picture","똑같은 그림 찾기"],["animal-match","동물 친구 짝 맞추기"]]]];
+  const groups = [["인기 게임",[["suika-normal","🍉 수박 만들기 · 보통"],["suika-easy","🍉 수박 만들기 · 쉬움"],["suika-hard","🍉 수박 만들기 · 어려움"],["suika","🍉 수박 만들기 · 이전 기록"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["gem","💎 보석 탐험대"],["snake","🐍 뱀과 사다리"],["same-picture","🔍 똑같은 그림 찾기"],["animal-match","🐶 동물 친구 짝 맞추기"]]]];
   groups.forEach(([title,items])=>{
     const group=document.createElement('optgroup');group.label=title;
     items.forEach(([id,name])=>group.append(new Option(name,id)));select.append(group);
