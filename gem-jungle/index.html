@@ -13,6 +13,7 @@
 @media(max-width:360px){.shell{padding-inline:8px}.board-panel{padding:10px}.board-wrap{padding:8px}.tray-panel{padding:9px}.tray-piece{min-width:49px}.status-panel{padding:10px 8px;gap:8px}.brand p{letter-spacing:0}.tray-head span{font-size:10px}}
 @media(max-width:759px) and (max-height:670px){.shell{padding-top:10px}.top{margin-bottom:9px}.game{gap:10px}.board-wrap{width:min(100%,max(208px,calc(100dvh - 340px)));padding:8px}.board-panel{padding:10px 12px}.board-top{margin-bottom:6px}.board-bottom{margin-top:8px}.notice{margin-top:6px}.tray-panel{padding:10px}.tray-piece{min-height:72px}.status-panel{padding-block:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.tray,.tray-piece,.board-piece,.board-piece .block{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tray-piece{cursor:grab}.tray-piece.dragging,.board-piece.dragging .block{cursor:grabbing}.ghost{z-index:1000;overflow:visible;pointer-events:none!important}.ghost .block{pointer-events:none!important}
 </style>
 <script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=result-rank-2"></script>
 <script defer src="https://ssw3200-ops.github.io/kids-games/auto-fullscreen.js"></script>
@@ -163,47 +164,93 @@ function finish(won){
 }
 function celebrate(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<20;i++){let e=document.createElement('span');e.className='spark';e.textContent=['✨','✦','💎','⭐'][rand(4)];e.style.cssText='left:50%;top:45%;--dx:'+((Math.random()-.5)*innerWidth*.9)+'px;--dy:'+((Math.random()-.65)*innerHeight*.8)+'px;--rot:'+rand(360)+'deg';document.body.append(e);setTimeout(()=>e.remove(),1300)}}
 function clearPreview(){document.querySelectorAll('.preview-ok,.preview-bad').forEach(e=>e.classList.remove('preview-ok','preview-bad'))}
-function cancelDrag(){if(drag){drag=null}if(ghost){ghost.remove();ghost=null}clearPreview()}
+let ignoreBoardClickUntil=0;
+function cancelDrag(){
+ const d=drag;drag=null;
+ if(d){try{if(d.capture?.hasPointerCapture(d.pointer))d.capture.releasePointerCapture(d.pointer)}catch{}}
+ if(ghost){ghost.remove();ghost=null}
+ document.querySelectorAll('.dragging').forEach(el=>el.classList.remove('dragging'));
+ clearPreview();
+}
 function snapAt(clientX,clientY,d){
- let r=$('board').getBoundingClientRect(),step=cellSize+GAP;
- const near=clientX>=r.left-cellSize*.45&&clientX<=r.right+cellSize*.45&&clientY>=r.top-cellSize*.45&&clientY<=r.bottom+cellSize*.45;
- if(!near)return null;
- return {x:Math.round((clientX-r.left-d.offsetX)/step),y:Math.round((clientY-r.top-d.offsetY)/step)}
+ const r=$('board').getBoundingClientRect(),step=cellSize+GAP;
+ if(clientX<r.left-cellSize*.45||clientX>r.right+cellSize*.45||clientY<r.top-cellSize*.45||clientY>r.bottom+cellSize*.45)return null;
+ const fx=(clientX-r.left)/step-d.grabX,fy=(clientY-r.top)/step-d.grabY;
+ const x=Math.round(fx),y=Math.round(fy),p=pieces[d.id];
+ if(canPlace(p,p.shape,x,y))return {x,y};
+ // Forgive a slightly off-centre release, without allowing overlap or invalid cells.
+ let best=null,dist=.75;
+ for(let iy=y-1;iy<=y+1;iy++)for(let ix=x-1;ix<=x+1;ix++){
+  const delta=Math.hypot(ix-fx,iy-fy);
+  if(delta<dist&&canPlace(p,p.shape,ix,iy)){best={x:ix,y:iy};dist=delta}
+ }
+ return best||{x,y};
 }
 function pointerDown(e){
  if(!active()||drag||e.button!==0||e.isPrimary===false)return;
- let el=e.target.closest('[data-piece]');if(!el)return;let p=pieces[+el.dataset.piece];if(!p||p.locked)return;
- let isBoard=el.classList.contains('board-piece'),grid=isBoard?el:el.querySelector('.mini-grid');
- let rect=grid.getBoundingClientRect(),size=isBoard?cellSize:miniSize,gap=isBoard?GAP:2;
- let relativeX=(e.clientX-rect.left)/(size+gap),relativeY=(e.clientY-rect.top)/(size+gap);
- let [w,h]=dims(p.shape);relativeX=Math.max(0,Math.min(w-.05,relativeX));relativeY=Math.max(0,Math.min(h-.05,relativeY));
- // If the player picks a piece by its label or an empty corner, grab its nearest solid cell.
- let nearest=p.shape.reduce((best,c)=>Math.hypot(c[0]+.5-relativeX,c[1]+.5-relativeY)<Math.hypot(best[0]+.5-relativeX,best[1]+.5-relativeY)?c:best,p.shape[0]);
- if(!p.shape.some(([x,y])=>x===Math.floor(relativeX)&&y===Math.floor(relativeY))){relativeX=nearest[0]+.5;relativeY=nearest[1]+.5}
- drag={id:p.id,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,offsetX:relativeX*(cellSize+GAP),offsetY:relativeY*(cellSize+GAP),started:false,wasSelected:selected===p.id,fromBoard:isBoard};
+ const el=e.target.closest('[data-piece]');if(!el)return;
+ const p=pieces[+el.dataset.piece];if(!p||p.locked)return;
+ const isBoard=el.classList.contains('board-piece'),grid=isBoard?el:el.querySelector('.mini-grid');
+ const rect=grid.getBoundingClientRect(),size=isBoard?cellSize:miniSize,gap=isBoard?GAP:2;
+ const rx=(e.clientX-rect.left)/(size+gap),ry=(e.clientY-rect.top)/(size+gap);
+ const nearest=p.shape.reduce((best,c)=>Math.hypot(c[0]+.5-rx,c[1]+.5-ry)<Math.hypot(best[0]+.5-rx,best[1]+.5-ry)?c:best,p.shape[0]);
+ // Capture on the persistent board/tray element, not a piece that may be re-rendered.
+ const capture=e.currentTarget;
+ drag={id:p.id,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,grabX:nearest[0]+.5,grabY:nearest[1]+.5,started:false,wasSelected:selected===p.id,capture};
+ try{capture.setPointerCapture(e.pointerId)}catch{}
  e.preventDefault();
 }
 function pointerMove(e){
  if(!drag||e.pointerId!==drag.pointer)return;
- if(!drag.started&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
- if(!drag.started){begin();if(!active()){cancelDrag();return}drag.started=true;selected=drag.id;render();const p=pieces[drag.id];ghost=document.createElement('div');ghost.className='ghost';ghost.style.cssText=colorStyle(p.id);ghost.innerHTML=blockHTML(p.shape,cellSize,GAP);document.body.append(ghost);sound('select')}
- e.preventDefault();let p=pieces[drag.id],snap=snapAt(e.clientX,e.clientY,drag),r=$('board').getBoundingClientRect(),valid=snap&&canPlace(p,p.shape,snap.x,snap.y);clearPreview();
- if(snap){for(let [x,y] of cells(p.shape,snap.x,snap.y))if(x>=0&&x<N&&y>=0&&y<N){$('board').children[key(x,y)].classList.add(valid?'preview-ok':'preview-bad')}}
- ghost.style.left=(snap?r.left+snap.x*(cellSize+GAP):e.clientX-drag.offsetX)+'px';ghost.style.top=(snap?r.top+snap.y*(cellSize+GAP):e.clientY-drag.offsetY)+'px';ghost.classList.toggle('invalid',!!snap&&!valid)
+ if(!drag.started&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;
+ if(!drag.started){
+  begin();if(!active()){cancelDrag();return}
+  drag.started=true;selected=drag.id;
+  // Do not replace the piece nodes during an active pointer gesture (especially iOS).
+  document.querySelectorAll('[data-piece]').forEach(el=>{
+   const same=+el.dataset.piece===selected;
+   el.classList.toggle('selected',same);el.classList.toggle('dragging',same);
+   if(el.classList.contains('tray-piece'))el.setAttribute('aria-pressed',String(same));
+  });
+  renderHUD();
+  const p=pieces[drag.id];ghost=document.createElement('div');ghost.className='ghost';
+  ghost.style.cssText=colorStyle(p.id);const root=document.fullscreenElement||document.webkitFullscreenElement||document.body;
+  root.append(ghost);sound('select');
+ }
+ e.preventDefault();
+ const p=pieces[drag.id],oldSize=cellSize;metrics();
+ const [w,h]=dims(p.shape);
+ if(!ghost.childElementCount||oldSize!==cellSize){ghost.style.width=(w*(cellSize+GAP)-GAP)+'px';ghost.style.height=(h*(cellSize+GAP)-GAP)+'px';ghost.innerHTML=blockHTML(p.shape,cellSize,GAP)}
+ const snap=snapAt(e.clientX,e.clientY,drag),r=$('board').getBoundingClientRect(),step=cellSize+GAP,valid=snap&&canPlace(p,p.shape,snap.x,snap.y);
+ clearPreview();
+ if(snap){for(const [x,y] of cells(p.shape,snap.x,snap.y))if(x>=0&&x<N&&y>=0&&y<N)$('board').children[key(x,y)].classList.add(valid?'preview-ok':'preview-bad')}
+ ghost.style.left=(snap?r.left+snap.x*step:e.clientX-drag.grabX*step)+'px';
+ ghost.style.top=(snap?r.top+snap.y*step:e.clientY-drag.grabY*step)+'px';
+ ghost.classList.toggle('invalid',!!snap&&!valid);
 }
 function pointerUp(e){
- if(!drag||e.pointerId!==drag.pointer)return;let d=drag,p=pieces[d.id],snap=d.started?snapAt(e.clientX,e.clientY,d):null;cancelDrag();if(!active())return;
- if(!d.started){selectPiece(d.id,d.wasSelected);return}
+ if(!drag||e.pointerId!==drag.pointer)return;
+ const d=drag,p=pieces[d.id];metrics();
+ const moved=d.started||Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>=4;
+ const snap=moved?snapAt(e.clientX,e.clientY,d):null;
+ if(moved)ignoreBoardClickUntil=performance.now()+250;
+ cancelDrag();if(!active())return;
+ if(!moved){selectPiece(d.id,d.wasSelected);return}
  selected=p.id;
  if(snap&&canPlace(p,p.shape,snap.x,snap.y)){place(p,snap.x,snap.y);return}
  const tray=$('tray').getBoundingClientRect();
  if(!snap&&e.clientX>=tray.left-10&&e.clientX<=tray.right+10&&e.clientY>=tray.top-15&&e.clientY<=tray.bottom+15){if(p.pos){takeOut()}else{setNotice('조각을 밝은 칸에 끌어 놓아 보세요.');render()}return}
  if(snap){sound('bad');setNotice('앗! 밝은 빈칸에 겹치지 않게 놓아 보세요.','bad')}else setNotice('조각을 보드 위에 놓아 보세요.');render()
 }
-$('board').addEventListener('pointerdown',pointerDown);$('tray').addEventListener('pointerdown',pointerDown);
-window.addEventListener('pointermove',pointerMove,{passive:false});window.addEventListener('pointerup',pointerUp);window.addEventListener('pointercancel',()=>{cancelDrag();render()});
+function pointerCancel(e){if(drag&&e.pointerId===drag.pointer){cancelDrag();render()}}
+for(const id of ['board','tray']){
+ const el=$(id);el.addEventListener('pointerdown',pointerDown,{passive:false});
+ el.addEventListener('lostpointercapture',e=>{if(drag&&e.target===drag.capture)pointerCancel(e)});
+ el.addEventListener('dragstart',e=>e.preventDefault());
+}
+window.addEventListener('pointermove',pointerMove,{passive:false});window.addEventListener('pointerup',pointerUp);window.addEventListener('pointercancel',pointerCancel);
 window.addEventListener('blur',()=>{if(drag){cancelDrag();render()}});
-$('board').addEventListener('click',e=>{let cell=e.target.closest('[data-cell]');if(!cell||drag||!active()||selected===null)return;let [x,y]=coords(+cell.dataset.cell);place(pieces[selected],x,y)});
+$('board').addEventListener('click',e=>{let cell=e.target.closest('[data-cell]');if(!cell||drag||performance.now()<ignoreBoardClickUntil||!active()||selected===null)return;let [x,y]=coords(+cell.dataset.cell);place(pieces[selected],x,y)});
 $('tray').addEventListener('click',e=>{if(e.detail!==0)return;let el=e.target.closest('[data-piece]');if(el)selectPiece(+el.dataset.piece,selected===+el.dataset.piece)});
 $('board').addEventListener('keydown',e=>{let el=e.target.closest('[data-piece]');if(el&&(e.key===' '||e.key==='Enter')){e.preventDefault();selectPiece(+el.dataset.piece,selected===+el.dataset.piece)}});
 $('rotate').addEventListener('click',()=>transform('rotate'));$('flip').addEventListener('click',()=>transform('flip'));$('undo').addEventListener('click',takeOut);$('hint').addEventListener('click',hint);$('next').addEventListener('click',()=>newPuzzle({advance:true}));$('retry').addEventListener('click',()=>newPuzzle({same:true}));$('modalNext').addEventListener('click',()=>newPuzzle({advance:true}));
