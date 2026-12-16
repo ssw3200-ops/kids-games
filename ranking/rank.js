@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const games=[{"id":"gem","title":"보석 탐험대","unit":"개"},{"id":"snake","title":"뱀과 사다리","unit":"승"},{"id":"same-picture","title":"똑같은 그림 찾기","unit":"점"},{"id":"animal-match","title":"동물 친구 짝 맞추기","unit":"점"},{"id":"suika-normal","title":"수박 만들기 · 보통","unit":"점"},{"id":"suika-easy","title":"수박 만들기 · 쉬움","unit":"점"},{"id":"suika-hard","title":"수박 만들기 · 어려움","unit":"점"},{"id":"suika","title":"수박 만들기","unit":"점"},{"id":"worm","title":"젤리웜","unit":"길이"},{"id":"aquarium","title":"바다 한 조각","unit":"종"},{"id":"keycap","title":"키캡 ASMR · 타건 횟수","unit":"회"},{"id":"wax","title":"왁뿌볼 · 부순 개수","unit":"개"}];
+const games=[{"id":"gem","title":"우봉고","unit":"개"},{"id":"snake","title":"뱀과 사다리","unit":"승"},{"id":"same-picture","title":"똑같은 그림 찾기","unit":"점"},{"id":"animal-match","title":"동물 친구 짝 맞추기","unit":"점"},{"id":"suika-normal","title":"수박 만들기 · 보통","unit":"점"},{"id":"suika-easy","title":"수박 만들기 · 쉬움","unit":"점"},{"id":"suika-hard","title":"수박 만들기 · 어려움","unit":"점"},{"id":"suika","title":"수박 만들기","unit":"점"},{"id":"worm","title":"젤리웜","unit":"길이"},{"id":"aquarium","title":"바다 한 조각","unit":"종"},{"id":"keycap","title":"키캡 ASMR · 타건 횟수","unit":"회"},{"id":"wax","title":"왁뿌볼 · 부순 개수","unit":"개"}];
 const visibleGames=games.filter(g=>!g.id.startsWith('suika-'));
 const origin='https://ssw3200-ops.github.io';
 const styleNames=['별빛토끼','초코곰','구름고양이','행복한펭귄','달빛여우','반짝다람쥐','무지개고래','씩씩한사자'];
