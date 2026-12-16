@@ -80,7 +80,7 @@ create function game_rank.board(p_game text,p_period text) returns table(rank bi
 declare d date:=(now() at time zone 'Asia/Seoul')::date; cutoff date; begin
 if p_period not in ('day','week','all') then raise exception 'invalid period'; end if;
 cutoff:=case p_period when 'day' then d when 'week' then d-(extract(isodow from d)::int-1) else date '2000-01-01' end;
-return query with best as(select a.uid,(case when p_game in ('wax','keycap','aquarium','princess') then sum(a.score) else max(a.score) end)::int as score from game_rank.daily a where a.game=p_game and a.day>=cutoff group by a.uid), ranked as(select rank() over(order by b.score desc) as rank,b.uid,b.score from best b), top as(select * from ranked q order by q.rank,q.uid limit 100)
+return query with best as(select a.uid,(case when p_game in ('wax','keycap','aquarium','princess') then sum(a.score) else max(a.score) end)::int as score from game_rank.daily a where (a.game=p_game or (p_game='suika' and a.game in ('suika-easy','suika-normal','suika-hard'))) and a.day>=cutoff group by a.uid), ranked as(select rank() over(order by b.score desc) as rank,b.uid,b.score from best b), top as(select * from ranked q order by q.rank,q.uid limit 100)
 select q.rank,p.nickname,q.score,coalesce(q.uid=auth.uid(),false) from (select * from top union select * from ranked x where x.uid=auth.uid()) q join game_rank.profiles p on p.uid=q.uid order by q.rank,p.nickname;
 end $$;
 create function game_rank.leave() returns void language plpgsql security definer set search_path='' as $$begin if auth.uid() is null then raise exception 'auth required'; end if; delete from game_rank.profiles where uid=auth.uid(); end$$;
@@ -116,7 +116,7 @@ create or replace function game_rank.board(p_game text,p_period text) returns ta
 declare d date:=(now() at time zone 'Asia/Seoul')::date; cutoff date; begin
 if p_period not in ('day','week','all') then raise exception 'invalid period'; end if;
 cutoff:=case p_period when 'day' then d when 'week' then d-(extract(isodow from d)::int-1) else date '2000-01-01' end;
-return query with best as(select a.uid,(case when p_game in ('wax','keycap','aquarium','princess','gem','snake') then sum(a.score) else max(a.score) end)::int as score from game_rank.daily a where a.game=p_game and a.day>=cutoff group by a.uid), ranked as(select rank() over(order by b.score desc) as rank,b.uid,b.score from best b), top as(select * from ranked q order by q.rank,q.uid limit 100)
+return query with best as(select a.uid,(case when p_game in ('wax','keycap','aquarium','princess','gem','snake') then sum(a.score) else max(a.score) end)::int as score from game_rank.daily a where (a.game=p_game or (p_game='suika' and a.game in ('suika-easy','suika-normal','suika-hard'))) and a.day>=cutoff group by a.uid), ranked as(select rank() over(order by b.score desc) as rank,b.uid,b.score from best b), top as(select * from ranked q order by q.rank,q.uid limit 100)
 select q.rank,p.nickname,q.score,coalesce(q.uid=auth.uid(),false) from (select * from top union select * from ranked x where x.uid=auth.uid()) q join game_rank.profiles p on p.uid=q.uid order by q.rank,p.nickname;
 end $$;
 commit;

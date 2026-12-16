@@ -34,7 +34,7 @@
     .hub-rank-score{font-weight:850;color:#253450;font-variant-numeric:tabular-nums;white-space:nowrap}
     .hub-rank-empty{display:grid;place-items:center;text-align:center;min-height:135px;padding:16px 7px;color:#667085;font-size:13px;line-height:1.55}
     .hub-rank-mine{margin:12px 0 0;padding:12px 10px;border-radius:13px;background:#f0eaff;color:#5b46a3;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-    .hub-rank-mine strong{display:block;font-size:13px}
+    .hub-rank-mine strong{display:block;font-size:13px}.hub-rank-profile{display:block;width:100%;margin-top:9px;border:1px solid #d8cdf5;border-radius:10px;min-height:40px;background:#fff;color:#594bb3;font:inherit;font-weight:750;cursor:pointer}
     .hub-rank-play{display:block;margin-top:12px;padding:12px 8px;border-radius:12px;background:#6c5dc9;color:#fff;text-decoration:none;font-size:13px;font-weight:800;text-align:center}
     .hub-rank-play:hover{background:#5748b6}
     @media(min-width:920px){
@@ -50,7 +50,7 @@
   const details = document.createElement('details');
   details.id = 'hub-ranking';
   details.className = 'hub-ranking';
-  details.innerHTML = '<summary><span class="hub-rank-trophy" aria-hidden="true">🏆</span><span class="hub-rank-title">게임 랭킹<small>친구들의 최고 기록</small></span><span class="hub-rank-chevron" aria-hidden="true">⌄</span></summary><div class="hub-rank-content"><select class="hub-rank-select" aria-label="랭킹 게임 선택"></select><div class="hub-rank-tabs" role="group" aria-label="랭킹 기간"><button type="button" data-period="day" aria-pressed="true">오늘</button><button type="button" data-period="week" aria-pressed="false">이번 주</button><button type="button" data-period="all" aria-pressed="false">전체</button></div><div class="hub-rank-sub"><span class="hub-rank-status" aria-live="polite">TOP 5 · 한국 시간</span><button type="button" class="hub-rank-refresh" aria-label="랭킹 새로고침">↻ 새로고침</button></div><ol class="hub-rank-list" aria-label="게임 순위" aria-live="polite"></ol><div class="hub-rank-mine"><strong>내 기록</strong><span>게임에서 기록을 만들어 보세요!</span></div><a class="hub-rank-play" target="_blank" rel="noopener noreferrer">이 게임 도전하기 →</a></div>';
+  details.innerHTML = '<summary><span class="hub-rank-trophy" aria-hidden="true">🏆</span><span class="hub-rank-title">게임 랭킹<small>친구들의 최고 기록</small></span><span class="hub-rank-chevron" aria-hidden="true">⌄</span></summary><div class="hub-rank-content"><select class="hub-rank-select" aria-label="랭킹 게임 선택"></select><div class="hub-rank-tabs" role="group" aria-label="랭킹 기간"><button type="button" data-period="day" aria-pressed="true">오늘</button><button type="button" data-period="week" aria-pressed="false">이번 주</button><button type="button" data-period="all" aria-pressed="false">전체</button></div><div class="hub-rank-sub"><span class="hub-rank-status" aria-live="polite">TOP 5 · 한국 시간</span><button type="button" class="hub-rank-refresh" aria-label="랭킹 새로고침">↻ 새로고침</button></div><ol class="hub-rank-list" aria-label="게임 순위" aria-live="polite"></ol><div class="hub-rank-mine"><strong>내 기록</strong><span>게임에서 기록을 만들어 보세요!</span><button type="button" class="hub-rank-profile">랭킹 참여 · 내 정보</button></div><a class="hub-rank-play" target="_blank" rel="noopener noreferrer">이 게임 도전하기 →</a></div>';
   wrap.insertBefore(details,catalog);
   const select = details.querySelector('select');
   const list = details.querySelector('.hub-rank-list');
@@ -58,7 +58,7 @@
   const mine = details.querySelector('.hub-rank-mine span');
   const play = details.querySelector('.hub-rank-play');
   const tabs = [...details.querySelectorAll('[data-period]')];
-  const groups = [["인기 게임",[["suika-normal","🍉 수박 만들기 · 보통"],["suika-easy","🍉 수박 만들기 · 쉬움"],["suika-hard","🍉 수박 만들기 · 어려움"],["suika","🍉 수박 만들기 · 이전 기록"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["gem","💎 보석 탐험대"],["snake","🐍 뱀과 사다리"],["same-picture","🔍 똑같은 그림 찾기"],["animal-match","🐶 동물 친구 짝 맞추기"],["keycap","⌨️ 키캡 ASMR · 타건 횟수"]]]];
+  const groups = [["인기 게임",[["suika","🍉 수박 만들기"],["worm","🐛 젤리웜"],["aquarium","🐠 바다 한 조각 · 수집 기록"],["gem","💎 보석 탐험대"],["snake","🐍 뱀과 사다리"],["same-picture","🔍 똑같은 그림 찾기"],["animal-match","🐶 동물 친구 짝 맞추기"],["keycap","⌨️ 키캡 ASMR · 타건 횟수"],["wax","🟢 왁뿌볼 · 부순 개수"]]]];
   groups.forEach(([title,items])=>{
     const group=document.createElement('optgroup');group.label=title;
     items.forEach(([id,name])=>group.append(new Option(name,id)));select.append(group);
@@ -66,9 +66,8 @@
   let period='day',request=0,controller;
   function gameUrl(game){
     if(game==='suika')return 'https://ssw3200-ops.github.io/suika-game/';
-    if(['suika-easy','suika-normal','suika-hard'].includes(game))return 'https://ssw3200-ops.github.io/suika-game/?mode='+game.slice(6);
     if(game==='worm')return 'https://ssw3200-ops.github.io/worm-game/';
-    const path={keycap:'keycap',aquarium:'aquarium',gem:'gem-jungle',snake:'snake-ladders','same-picture':'same-picture','animal-match':'animal-match'}[game];if(path)return 'https://ssw3200-ops.github.io/kids-games/'+path+'/';
+    const path={wax:'wakppubol',keycap:'keycap',aquarium:'aquarium',gem:'gem-jungle',snake:'snake-ladders','same-picture':'same-picture','animal-match':'animal-match'}[game];if(path)return 'https://ssw3200-ops.github.io/kids-games/'+path+'/';
     return 'https://ssw3200-ops.github.io/kids-games/';
   }
   function token(){
@@ -90,12 +89,12 @@
   function empty(message){
     list.replaceChildren();const li=document.createElement('li');li.className='hub-rank-empty';li.textContent=message;list.append(li);
   }
-  function row(record){
+  function row(record,game){
     const li=document.createElement('li');const rank=Number(record.rank);
     li.className='hub-rank-row'+(rank>=1&&rank<=3?' rank'+rank:'');
     const number=document.createElement('span');number.className='hub-rank-number';number.textContent=['','🥇','🥈','🥉'][rank]||rank+'위';number.setAttribute('aria-label',rank+'위');
     const nick=document.createElement('span');nick.className='hub-rank-nick';nick.textContent=String(record.nickname||'친구')+(record.is_me?' (나)':'');
-    const score=document.createElement('span');score.className='hub-rank-score';score.textContent=Number(record.score).toLocaleString('ko-KR');
+    const score=document.createElement('span');score.className='hub-rank-score';score.textContent=Number(record.score).toLocaleString('ko-KR')+(game==='keycap'?'회':game==='wax'?'개':'');
     li.append(number,nick,score);return li;
   }
   async function load(){
@@ -112,7 +111,7 @@
       if(id!==request)return;
       const entries=rows.filter(r=>Number.isFinite(Number(r.rank))&&Number.isFinite(Number(r.score))).sort((a,b)=>Number(a.rank)-Number(b.rank));
       if(!entries.length)empty('✨ 아직 등록된 기록이 없어요. 첫 번째 주인공이 되어 보세요!');
-      else list.replaceChildren(...entries.slice(0,5).map(row));
+      else list.replaceChildren(...entries.slice(0,5).map(r=>row(r,game)));
       const me=entries.find(r=>r.is_me);
       mine.textContent=me?me.rank+'위 · '+Number(me.score).toLocaleString('ko-KR')+(window.KidsRank?.games.find(g=>g.id===game)?.unit||'점')+' · '+me.nickname:'아직 표시할 내 기록이 없어요.';
       status.textContent='TOP 5 · 한국 시간';
@@ -122,7 +121,8 @@
       status.textContent='연결 확인 필요';mine.textContent='지금은 확인할 수 없어요.';
     }finally{clearTimeout(timeout)}
   }
-  select.addEventListener('change',load);
+  select.addEventListener('change',()=>{if(select.value==='wax'){period='week';tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.period===period)))}load()});
+  details.querySelector('.hub-rank-profile').addEventListener('click',()=>window.KidsRank?.open(select.value,true));
   tabs.forEach(tab=>tab.addEventListener('click',()=>{period=tab.dataset.period;tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===tab)));load()}));
   details.querySelector('.hub-rank-refresh').addEventListener('click',load);
   details.addEventListener('toggle',()=>{if(details.open)load();else{request++;controller?.abort()}});
