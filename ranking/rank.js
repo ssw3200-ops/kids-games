@@ -10,6 +10,20 @@ const readOpt=()=>{try{return localStorage.getItem(optedKey)==='1'}catch{return 
 const setOpt=v=>{try{v?localStorage.setItem(optedKey,'1'):localStorage.removeItem(optedKey)}catch{}};
 let clientPromise, currentNickname=null, identityPromise;
 const sessions=new Map();
+const askedKey='kids-ranking-offered-v2';
+let consentPromise=null, nicknameDialogActive=false;
+const autoStyle=()=>1+Math.floor(Math.random()*styleNames.length);
+function offered(){try{return localStorage.getItem(askedKey)==='1'}catch{return false}}
+function markOffered(){try{localStorage.setItem(askedKey,'1')}catch{}}
+function allowRanking(){
+ if(readOpt())return Promise.resolve(true);
+ if(consentPromise)return consentPromise;
+ if(offered())return Promise.resolve(false);
+ markOffered();
+ if(!confirm('보호자와 함께 확인해 주세요. 게임 점수와 별명을 공개 랭킹에 기록할까요? 상위 3위 안에 들면 별명을 직접 정할 수 있어요. 실명이나 연락처는 사용하지 마세요. 취소하면 랭킹 없이 게임을 즐길 수 있어요.'))return Promise.resolve(false);
+ consentPromise=join(autoStyle()).then(()=>{window.dispatchEvent(new Event('kids-ranking-joined'));return true}).catch(()=>false).finally(()=>consentPromise=null);
+ return consentPromise;
+}
 async function client(){
  if(!config.url||!config.key)throw Error('온라인 랭킹 준비 중');
  if(!clientPromise)clientPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm').then(m=>m.createClient(config.url,config.key,{auth:{storageKey:'kids-ranking-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})).catch(e=>{clientPromise=null;throw e});
@@ -23,37 +37,39 @@ async function identity(){
  return identityPromise;
 }
 async function join(i){const c=await client();let {data,error}=await c.auth.getSession();if(error)throw error;if(!data.session){let result=await c.auth.signInAnonymously();if(result.error)throw result.error}currentNickname=await rpc('rank_profile',{p_style:i});setOpt(true);return currentNickname}
-async function leave(){await rpc('rank_leave');currentNickname=null;setOpt(false);sessions.clear();const c=await client();await c.auth.signOut()}
+async function leave(){await rpc('rank_leave');currentNickname=null;setOpt(false);markOffered();sessions.clear();const c=await client();await c.auth.signOut()}
 function begin(id){
- if(!readOpt()||!games.some(g=>g.id===id))return;
+ if(!games.some(g=>g.id===id))return;
+ const ready=allowRanking();
  const state={score:0,last:0,busy:false,started:Date.now(),day:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),run:null};
- state.promise=identity().then(n=>n?rpc('rank_start',{p_game:id}):null).then(run=>state.run=run).catch(()=>null);
+ state.promise=ready.then(ok=>ok?identity():null).then(n=>n?rpc('rank_start',{p_game:id}):null).then(run=>state.run=run).catch(()=>null);
  sessions.set(id,state);
 }
 async function send(id,score,continuous=false){
- let state=sessions.get(id);if(!state||!readOpt()||!Number.isSafeInteger(score)||score<0)return false;
+ let state=sessions.get(id);if(!state||!Number.isSafeInteger(score)||score<0)return false;
  if(continuous){state.score=Math.max(state.score,score);if(state.busy||Date.now()-state.last<11000)return false;score=state.score}
- state.busy=true;try{const run=await state.promise;if(!run||!readOpt()||sessions.get(id)!==state)return false;let ok=await rpc('rank_submit',{p_run:run,p_score:score});if(ok){state.last=Date.now();return true}return false}catch{return false}finally{state.busy=false}
+ state.busy=true;try{const run=await state.promise;if(!run||!readOpt()||sessions.get(id)!==state)return false;let ok=await rpc('rank_submit',{p_run:run,p_score:score});if(ok){state.last=Date.now();queueRankName(id,state,score,continuous);return true}return false}catch{return false}finally{state.busy=false}
 }
 function activity(id,amount=1){
- if(!readOpt()||!games.some(g=>g.id===id))return;
+ if(!games.some(g=>g.id===id)||(!readOpt()&&offered()&&!consentPromise))return;
  if(!sessions.has(id)||Date.now()-sessions.get(id).started>11*3600000||sessions.get(id).day!==new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}))begin(id);
- const state=sessions.get(id);if(!state)return;state.score+=amount;
+ const state=sessions.get(id);if(!state)return;state.score+=amount;state.lastAction=Date.now();
  if(!state.timer){state.timer=setTimeout(async()=>{state.timer=null;let ok=await send(id,state.score,true);if(!ok&&sessions.get(id)===state&&readOpt()&&state.retries!==2){state.retries=(state.retries||0)+1;state.timer=setTimeout(()=>{state.timer=null;send(id,state.score,true)},2500)}else if(ok){state.retries=0}},Math.max(2500,11500-(Date.now()-state.last)))}
 }
 // Highest uninterrupted combo, not accumulated taps. Reuse one run with rate-limited updates.
 function best(id,score){
- if(id!=='keycap-combo'||!readOpt()||!Number.isSafeInteger(score)||score<=0)return;
+ if(id!=='keycap-combo'||(!readOpt()&&offered()&&!consentPromise)||!Number.isSafeInteger(score)||score<=0)return;
  const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
  let state=sessions.get(id);
  if(!state||Date.now()-state.started>11*3600000||state.day!==day){begin(id);state=sessions.get(id)}
  if(!state)return;
+ state.lastAction=Date.now();
  if(score>state.score){state.score=score;state.bestRetries=0}
  const schedule=(delay)=>{
-  if(state.bestTimer||state.bestSending||!readOpt()||sessions.get(id)!==state||state.score<=(state.bestSent||0))return;
+  if(state.bestTimer||state.bestSending||(!readOpt()&&!consentPromise)||sessions.get(id)!==state||state.score<=(state.bestSent||0))return;
   state.bestTimer=setTimeout(async()=>{
    state.bestTimer=null;
-   if(!readOpt()||sessions.get(id)!==state)return;
+   if((!readOpt()&&!consentPromise)||sessions.get(id)!==state)return;
    state.bestSending=true;const candidate=state.score;
    const ok=await send(id,candidate,true);
    state.bestSending=false;
@@ -63,6 +79,54 @@ function best(id,score){
   },Math.max(delay,11500-(Date.now()-state.last)));
  };
  schedule(2500);
+}
+// Result-only nickname prompt. Continuous games wait until play settles.
+const prompted=new Set(), checking=new Set();
+function queueRankName(id,state,score,continuous){
+ if(score<=0||prompted.has(id))return;
+ clearTimeout(state.nameTimer);
+ const check=async()=>{
+  if(!readOpt()||prompted.has(id)||sessions.get(id)!==state)return;
+  if(continuous&&Date.now()-(state.lastAction||0)<3000){state.nameTimer=setTimeout(check,3100);return}
+  if(nicknameDialogActive||document.getElementById('kr-dialog')){state.nameTimer=setTimeout(check,2000);return}
+  if(checking.has(id))return;checking.add(id);
+  try{
+   const game=id.startsWith('suika-')?'suika':id;
+   for(const period of (id==='wax'?['week']:['week','day','all'])){
+    const rows=await rpc('rank_board',{p_game:game,p_period:period}), me=rows?.find(x=>x.is_me);
+    if(!me||Number(me.rank)>3||Number(me.score)<=0)continue;
+    if(!continuous&&Number(me.score)!==score)continue;
+    if(nicknameDialogActive||document.getElementById('kr-dialog')){state.nameTimer=setTimeout(check,2000);return}
+    prompted.add(id);showRankName(game,period,me);break;
+   }
+  }catch{}finally{checking.delete(id)}
+ };
+ state.nameTimer=setTimeout(check,continuous?3500:350);
+}
+function showRankName(id,period,record){
+ installStyle();nicknameDialogActive=true;
+ const game=games.find(g=>g.id===id), label={week:'이번 주',day:'오늘',all:'전체'}[period];
+ const d=el('dialog',null,{id:'kr-dialog','aria-label':'랭킹 진입 축하'});
+ const heading=el('h2','🏆 '+label+' '+record.rank+'위 달성!');
+ const msg=el('p',(game?.title||'게임')+' · '+Number(record.score).toLocaleString('ko-KR')+(game?.unit||''));
+ const input=el('input',null,{type:'text',maxlength:'12',placeholder:'닉네임 (선택)','aria-label':'랭킹 닉네임',autocomplete:'off'});
+ input.style.cssText='width:100%;padding:12px;border:1px solid #b8cec3;border-radius:10px;font:inherit;color:#213c34;background:white';
+ const help=el('p','2~12자 한글·영문·숫자·밑줄로 별명을 정해요. 실명과 연락처는 쓰지 마세요. 별명은 모든 게임에 함께 적용돼요.');
+ const status=el('p','',{'aria-live':'polite'}), actions=el('div',null,{class:'kr-controls'}), save=el('button','저장',{class:'kr-button',type:'button'}), auto=el('button','자동 별명으로 저장',{class:'kr-secondary',type:'button'});
+ const close=()=>{d.close();window.dispatchEvent(new Event('kids-ranking-joined'))};
+ auto.onclick=close;
+ save.onclick=async()=>{
+  const n=input.value.trim();
+  if(!n){close();return}
+  if(!/^[가-힣A-Za-z0-9_]{2,12}$/.test(n)||!/[가-힣A-Za-z]/.test(n)||/[0-9]{6,}/.test(n)){status.textContent='형식에 맞는 별명을 입력해 주세요.';return}
+  save.disabled=auto.disabled=true;
+  try{currentNickname=await rpc('rank_set_nickname',{p_game:id,p_period:period,p_nickname:n});close()}
+  catch(e){status.textContent=e?.code==='23505'?'이미 사용 중인 별명이에요. 다른 별명을 골라 주세요.':'별명을 저장하지 못했어요. 자동 별명으로 남기거나 다시 시도해 주세요.';save.disabled=auto.disabled=false}
+ };
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save.click()}});
+ actions.append(save,auto);d.append(heading,msg,input,help,status,actions);document.body.append(d);
+ d.addEventListener('cancel',e=>{e.preventDefault();if(!save.disabled)close()});
+ d.addEventListener('close',()=>{nicknameDialogActive=false;d.remove()},{once:true});d.showModal();
 }
 const el=(tag,txt,attrs={})=>{const e=document.createElement(tag);if(txt!==null)e.textContent=txt;for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e};
 function installStyle(){if(document.getElementById('kr-style'))return;const s=el('style',`
@@ -74,7 +138,7 @@ function installStyle(){if(document.getElementById('kr-style'))return;const s=el
 function open(id,profileOnly=false){
  if(id&&id.startsWith('suika-'))id='suika';
  if(id&&!games.some(g=>g.id===id))return;
- installStyle();document.getElementById('kr-dialog')?.remove();const dialog=el('dialog',null,{id:'kr-dialog','aria-label':'온라인 랭킹'});
+ if(nicknameDialogActive)return;installStyle();document.getElementById('kr-dialog')?.remove();const dialog=el('dialog',null,{id:'kr-dialog','aria-label':'온라인 랭킹'});
  let game=games.find(g=>g.id===id)||games.find(g=>g.id==='suika'),period='week',generation=0;
  const head=el('div',null,{class:'kr-header'}),close=el('button','닫기',{class:'kr-close',type:'button'});close.onclick=()=>dialog.close();head.append(el('h2',profileOnly?'🏆 랭킹 참여 · 내 정보':'🏆 온라인 랭킹'),close);
  const profile=el('div',null,{class:'kr-profile'}),select=el('select',null,{'aria-label':'게임 선택'});visibleGames.forEach(g=>select.append(el('option',({"gem":"💎","snake":"🐍","same-picture":"🔍","animal-match":"🐶","suika":"🍉","suika-normal":"🍉","suika-easy":"🍉","suika-hard":"🍉","worm":"🐛","aquarium":"🐠","keycap-combo":"⌨️","wax":"🟢"}[g.id]||'🎮')+' '+g.title,{value:g.id})));select.value=game.id;
@@ -83,7 +147,7 @@ function open(id,profileOnly=false){
  for(const [value,label] of [['day','오늘'],['week','이번 주'],['all','전체']]){const b=el('button',label,{type:'button','data-period':value});b.onclick=()=>{period=value;refresh()};tabs.append(b)}
  async function showProfile(){profile.replaceChildren(el('p','닉네임 확인 중…'));let n=null;try{n=await identity()}catch{}profile.replaceChildren();if(n){profile.append(el('b',n),el('p','이 브라우저의 게임 기록이 공개 랭킹에 표시됩니다.'));const stop=el('button','참여 종료 및 기록 삭제',{class:'kr-secondary',type:'button'});stop.onclick=async()=>{if(!confirm('공개 랭킹의 내 기록을 모두 삭제할까요?'))return;stop.disabled=true;try{await leave();showProfile();refresh();window.dispatchEvent(new Event('kids-ranking-joined'))}catch{stop.disabled=false;profile.append(el('p','삭제하지 못했어요. 다시 시도해 주세요.'))}};profile.append(stop);return}
  profile.append(el('b','보호자와 함께 참여하기'),el('p','가입 없이 별명으로 참여할 수 있어요. 별명과 게임 기록만 공개되며 카메라 영상이나 이름은 전송하지 않습니다. 이 브라우저의 저장 데이터를 지우면 기록에 다시 접근할 수 없어요.'));
- const style=el('select',null,{'aria-label':'별명 선택'});styleNames.forEach((v,i)=>style.append(el('option',v,{value:String(i+1)})));const joinBtn=el('button','이해했어요 · 랭킹 참여',{class:'kr-button',type:'button'}),error=el('p','');joinBtn.onclick=async()=>{joinBtn.disabled=true;try{await join(Number(style.value));showProfile();refresh();window.dispatchEvent(new Event('kids-ranking-joined'))}catch{error.textContent='참여할 수 없어요. 연결 상태를 확인해 주세요.';joinBtn.disabled=false}};const controls=el('div',null,{class:'kr-controls'});controls.append(joinBtn);profile.append(style,controls,error)}
+ const joinBtn=el('button','이해했어요 · 랭킹 참여',{class:'kr-button',type:'button'}),error=el('p','');joinBtn.onclick=async()=>{joinBtn.disabled=true;try{markOffered();await join(autoStyle());showProfile();refresh();window.dispatchEvent(new Event('kids-ranking-joined'))}catch{error.textContent='참여할 수 없어요. 연결 상태를 확인해 주세요.';joinBtn.disabled=false}};const controls=el('div',null,{class:'kr-controls'});controls.append(joinBtn);profile.append(el('p','별명은 자동으로 정해지며, 상위 3위에 들면 직접 정할 수 있어요.'),controls,error)}
  select.onchange=()=>{game=games.find(g=>g.id===select.value);refresh()};dialog.append(head,profile,...(profileOnly?[]:[select,tabs,rows,note]));document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');showProfile();refresh();
 }
 function button(target,id){if(id&&!games.some(g=>g.id===id))return;const parent=typeof target==='string'?document.querySelector(target):target;if(!parent||parent.querySelector('.kr-launch'))return;installStyle();const b=el('button',id?'🏆 랭킹':'🏆 온라인 랭킹',{class:'kr-launch',type:'button','aria-label':'온라인 랭킹'});b.onclick=e=>{e.stopPropagation();open(id)};parent.append(b);return b}

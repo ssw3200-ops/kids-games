@@ -130,3 +130,21 @@ return query with best as(select a.uid,(case when p_game in ('wax','keycap','aqu
 select q.rank,p.nickname,q.score,coalesce(q.uid=auth.uid(),false) from (select * from top union select * from ranked x where x.uid=auth.uid()) q join game_rank.profiles p on p.uid=q.uid order by q.rank,p.nickname;
 end $$;
 commit;
+
+begin;
+create function game_rank.set_rank_nickname(p_game text,p_period text,p_nickname text) returns text language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); n text:=btrim(p_nickname); saved text;
+begin
+ if u is null then raise exception 'auth required'; end if;
+ if not exists(select 1 from game_rank.board(p_game,p_period) b where b.is_me and b.rank between 1 and 3 and b.score>0) then raise exception 'top three required'; end if;
+ if n is null or char_length(n)<2 or char_length(n)>12 or n !~ '^[가-힣A-Za-z0-9_]+$' or n !~ '[가-힣A-Za-z]' or n ~ '[0-9]{6,}' then raise exception 'invalid nickname'; end if;
+ update game_rank.profiles set nickname=n where uid=u returning nickname into saved;
+ if saved is null then raise exception 'profile required'; end if;
+ return saved;
+end $$;
+revoke all on function game_rank.set_rank_nickname(text,text,text) from public,anon,authenticated;
+grant execute on function game_rank.set_rank_nickname(text,text,text) to authenticated;
+create function public.rank_set_nickname(p_game text,p_period text,p_nickname text) returns text language sql security invoker set search_path='' as $$select game_rank.set_rank_nickname(p_game,p_period,p_nickname)$$;
+revoke all on function public.rank_set_nickname(text,text,text) from public,anon,authenticated;
+grant execute on function public.rank_set_nickname(text,text,text) to authenticated;
+commit;
