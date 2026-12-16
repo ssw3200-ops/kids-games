@@ -7,7 +7,8 @@ button,select,.back{border:1px solid var(--key-line);background:#202729;color:va
 .keycap-controls{display:grid;gap:11px}.keycap-bar,.keycap-choice{display:flex;gap:8px;align-items:center}.keycap-bar{justify-content:space-between;flex-wrap:wrap}.keycap-choice span:first-child,.keycap-settings label{font-size:12px;color:var(--key-dim)}.keycap-stepper{display:flex;align-items:center;gap:6px}.keycap-stepper output{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}.keycap-stepper button{min-width:36px}.keycap-bar select{min-width:95px;flex:1;max-width:200px}.keycap-settings{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}.keycap-settings[hidden]{display:none}.keycap-settings label{display:grid;gap:5px;min-width:0}.keycap-settings select{width:100%;min-width:0;padding:5px}
 .keycap-choice .keycap-swatches{display:flex;flex:1;gap:7px;align-items:center}.keycap-choice .keycap-swatch{flex:0 1 42px;min-width:25px;aspect-ratio:1;min-height:0;padding:0;box-shadow:inset 0 1px 1px #fff5,inset 0 -6px 14px #0005;background:var(--sample)}.keycap-choice .keycap-swatch[aria-pressed="true"]{outline:2px solid var(--key-accent);outline-offset:2px}
 @media(max-height:600px){main{height:auto;min-height:100dvh}#stage{flex:1 0 250px}}@media(max-width:360px){header{gap:6px}.brand b{font-size:19px}.actions button{min-width:34px;padding:6px}.keycap-bar{gap:5px}.keycap-bar select{min-width:0}.keycap-stepper{gap:3px}.keycap-choice{gap:6px}.keycap-choice .keycap-swatches{gap:5px}}
-</style></head>
+</style><script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js"></script>
+</head>
 <body><main><header><div class="brand"><a class="back" href="../" aria-label="게임 허브로 돌아가기">‹</a><div><b>키캡 ASMR</b><div id="count">0회 타건</div></div></div><div class="actions"><button id="sound" aria-label="소리" aria-pressed="true">♪</button><button id="vib" aria-label="진동" aria-pressed="true">≈</button><button id="full" aria-label="전체화면">⛶</button></div></header>
 <div id="stage"><div id="status">3D 키캡을 준비하고 있어요…</div></div>
 <p class="hint">키를 눌러 타건 · 빈 공간을 드래그해서 시점 이동</p>
@@ -31,4 +32,4 @@ button,select,.back{border:1px solid var(--key-line);background:#202729;color:va
     <label>눌림 깊이<select id="keycap-depth"><option value="short">얕게</option><option value="standard">보통</option><option value="deep">깊게</option></select></label>
   </div>
 </section>
-</main><script>window.addEventListener('error',function(e){const status=document.getElementById('status');if(!status.hidden)status.textContent='3D 키캡을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.'},true);</script><script type="module" src="./game.js"></script></body></html>
+</main><script>window.addEventListener('error',function(e){const status=document.getElementById('status');if(!status.hidden)status.textContent='3D 키캡을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.'},true);</script><script type="module" src="./game.js"></script><script>window.KidsRank?.button(document.querySelector("header")||document.querySelector(".top")||document.querySelector("main"),"keycap")</script></body></html>
