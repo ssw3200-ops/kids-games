@@ -26,82 +26,105 @@ dialog{margin:auto;padding:0;border:1px solid #d1c5a7;border-radius:22px;max-wid
 .person .inventory{display:flex;justify-content:center;align-items:center;gap:2px;min-height:30px;padding:0 2px 5px;border:0;background:none;flex-wrap:wrap}
 .person .inventory b{height:23px;width:23px;display:grid;place-items:center;background:#ecebdf;border:1px solid #e2decd;border-radius:6px}.person .inventory .object-svg{width:17px;height:17px;filter:none}.person .inventory em{font-size:.64rem;color:#655f55;font-style:normal}
 @media(max-width:490px){.casegrid .clue{min-height:100px}.casegrid .clue.open>span:last-child{font-size:.72rem}.combo-art .object-svg{width:18px}.casegrid .clue .combo-art b{font-size:.53rem}.person .inventory b{width:20px;height:20px}.person .inventory .object-svg{width:14px;height:14px}}
+.casegrid .clues{display:grid;grid-template-columns:1fr;gap:6px}
+.casegrid .clue,.casegrid .clue.lock{display:flex;align-items:baseline;justify-content:flex-start;gap:9px;min-height:44px;padding:9px 10px;border-radius:8px;text-align:left;line-height:1.4}
+.casegrid .clue.open{display:grid;grid-template-columns:1fr;gap:3px;background:#fff9e9}
+.casegrid .clue b{font-size:.7rem;letter-spacing:.03em;color:#675031}
+.casegrid .clue.open b span{float:right;color:#355d47}
+.casegrid .clue.open>span:last-child{font-size:.83rem;line-height:1.5;color:#263e31;word-break:keep-all;overflow-wrap:anywhere}
+.casegrid .clue.lock span{font-size:.8rem}
+.casegrid .interview{background:#f5f0e3;border:1px solid #ded5bf;border-radius:10px;margin:12px 0 0;padding:10px 12px;min-height:78px}
+.interview h3{margin:0 0 6px;color:#213d33;font-size:.92rem;line-height:1.35}
+.interview p{margin:0;color:#59564e;font-size:.75rem}
+.route-log{list-style:none;padding:0;margin:0}
+.route-log li{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:5px 6px;border-bottom:1px solid #e2dac5;font-size:.8rem;line-height:1.3}
+.route-log li.marked{background:#e1ecdd;border-radius:5px;color:#193d2e}
+.route-log small{display:inline-block;margin-right:8px;color:#575b4a}
+.route-log strong{font-weight:850;flex:none}
+.read-log{margin-top:6px;min-height:44px}
+.person .person-name{padding:6px 1px 7px}
+.timepick{padding:0 0 11px;margin:0 0 9px;border-bottom:1px dashed #ddd5c5}
+.events{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.event-chip{display:flex;align-items:center;gap:5px;min-height:44px;padding:4px 7px;border-radius:7px;border:1px solid #dfd7c2;background:#fffaf0;font-weight:800;color:#264b3d;font-size:.75rem;text-align:left}
+.event-chip b{display:grid;place-items:center;min-width:18px;height:18px;border-radius:4px;background:#eae4d4;color:#3b4b41}
+.event-chip[aria-pressed="true"]{background:#1f483b;border-color:#1f483b;color:#fff9e7}
+.verdict-reasons{text-align:left;font-size:.83rem;line-height:1.5;padding-left:1.35rem}
+.verdict-reasons li+li{margin-top:6px}
+dialog{max-height:calc(100% - 28px);overflow:auto}
 </style><script defer src="https://ssw3200-ops.github.io/kids-games/auto-fullscreen.js"></script>
 </head><body><main>
 <header class="bar"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#254e41"/><path d="m19.5 19.5 5 5m-2.5-11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" stroke="#f7da96" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg><span>세아이랩 탐정단<small>SEAILAB DETECTIVE CLUB</small></span></div><button id="sound" class="pill" aria-pressed="true">♪ 소리 켜짐</button></header>
-<section class="cover"><div class="copy"><div class="eyebrow">The missing cake</div><h1>케이크 탐정</h1><p>빵집에서 생일 케이크가 사라졌어! 봉투 속 그림 단서로 케이크를 찾아봐.</p></div><svg viewBox="0 0 520 330" class="scene" aria-hidden="true" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="moon" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff1c9"/><stop offset="1" stop-color="#ddb666"/></linearGradient><linearGradient id="shop" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f2d3a0"/><stop offset="1" stop-color="#b88864"/></linearGradient><linearGradient id="window" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3b4"/><stop offset="1" stop-color="#ed9c63"/></linearGradient><pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#6a4c3c" opacity=".23"/></pattern></defs>
+<section class="cover"><div class="copy"><div class="eyebrow">The missing cake</div><h1>케이크 탐정</h1><p>빵집에서 생일 케이크가 사라졌어! 목격담과 사람들의 행적을 맞춰 사건을 풀어 봐.</p></div><svg viewBox="0 0 520 330" class="scene" aria-hidden="true" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="moon" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff1c9"/><stop offset="1" stop-color="#ddb666"/></linearGradient><linearGradient id="shop" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f2d3a0"/><stop offset="1" stop-color="#b88864"/></linearGradient><linearGradient id="window" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3b4"/><stop offset="1" stop-color="#ed9c63"/></linearGradient><pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#6a4c3c" opacity=".23"/></pattern></defs>
 <circle cx="359" cy="111" r="96" fill="#e6c887" opacity=".12"/><circle cx="359" cy="111" r="81" fill="url(#moon)"/><circle cx="359" cy="111" r="81" fill="url(#grain)"/>
 <g fill="#f8df9f"><path d="M159 70l4 9 9 4-9 3-4 9-4-9-9-3 9-4Z"/><path d="M448 94l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/><circle cx="242" cy="30" r="2"/><circle cx="462" cy="46" r="3"/><circle cx="211" cy="88" r="2"/><circle cx="140" cy="137" r="2"/></g>
 <path d="M28 275q94-44 174-33t160 4q89-22 147 19l15 65H17Z" fill="#285347"/><path d="M24 292q152-33 249-8 116-24 249 2v44H24Z" fill="#1b3e36"/><ellipse cx="345" cy="284" rx="139" ry="20" fill="#112d27" opacity=".6"/>
 <g stroke="#4e3c36" stroke-width="3" stroke-linejoin="round"><path d="M243 130h190v149H243Z" fill="url(#shop)"/><path d="m228 136 34-47h147l34 47Z" fill="#7b4d54"/><path d="M251 106h169M239 121h193" stroke="#a96b69" opacity=".7"/><path d="M279 92v-26h19v27" fill="#a16d66"/><path d="M236 138h205v10H236Z" fill="#f3ddaf"/><path d="M260 204a29 29 0 0 1 58 0v49h-58zm89 0a29 29 0 0 1 58 0v49h-58z" fill="url(#window)"/><path d="M289 181v72m89-72v72m-119-28h59m30 0h59" stroke="#98654a"/><path d="M316 279v-72q0-15 17-15t17 15v72Z" fill="#465d50"/><path d="M323 214q10-15 20 0v24h-20Z" fill="#dfaf77"/><path d="M248 156h178l12 21q-7 12-15 1-12 11-22 0-12 11-23 0-9 11-21 0-11 11-22 0-11 11-22 0-12 11-22 0-12 11-24 0-10 11-20 0-11 11-18-1Z" fill="#f6dec1"/><path d="M259 156h16l-8 22q-10 11-20 0Zm39 0h16l-1 22q-12 11-22 0Zm39 0h16l4 22q-11 11-22 0Zm40 0h16l8 22q-12 11-23 0Zm39 0h10l12 21q-7 12-15 1Z" fill="#c97570" stroke="none"/><path d="M238 271h197v10H238Z" fill="#e6c18d"/></g>
 <g transform="translate(75 163) rotate(-8 78 60)"><ellipse cx="83" cy="131" rx="69" ry="12" fill="#0d2a23" opacity=".55"/><path d="M15 103h137v8q-57 39-137 0Z" fill="#abccae" stroke="#493f36" stroke-width="3"/><path d="M33 59h99v40q-47 16-99 1Z" fill="#d89366" stroke="#5f453d" stroke-width="3"/><path d="M34 76q51 16 97-1v12q-49 14-97 1Z" fill="#f9e2ab"/><ellipse cx="82" cy="58" rx="51" ry="21" fill="#fbddcd" stroke="#5f453d" stroke-width="3"/><path d="M34 59q8 25 19 12 7-7 15 2 7 8 15-1 7-6 12 2 9 10 18-2l16-9" fill="#edb0ac" stroke="#805456" stroke-width="3"/><path d="M72 47q-10-9 0-19 6-5 11 1 8-7 14-1 9 10-4 22l-10 8Z" fill="#a94655" stroke="#6a4545" stroke-width="2"/><path d="m82 33-8-9 9 2 8-6v10Z" fill="#6c9561"/></g>
-<g transform="rotate(-34 425 238)"><path d="M426 241v63" stroke="#594b3b" stroke-width="16" stroke-linecap="round"/><path d="M426 251v49" stroke="#d1a050" stroke-width="9" stroke-linecap="round"/><circle cx="426" cy="216" r="34" fill="#dcecc7" fill-opacity=".45" stroke="#e8c582" stroke-width="7"/><circle cx="426" cy="216" r="34" fill="none" stroke="#765c42" stroke-width="1.5"/><path d="M407 214q1-12 12-17" fill="none" stroke="#fff4c4" stroke-width="4" stroke-linecap="round"/></g></svg></section><div class="toolbar"><div class="segment" role="group" aria-label="난이도"><button data-d="0" aria-pressed="true">쉬움</button><button data-d="1" aria-pressed="false">보통</button><button data-d="2" aria-pressed="false">어려움</button></div><div class="segment" role="group" aria-label="인원"><button data-m="1" aria-pressed="true">혼자</button><button data-m="2" aria-pressed="false">둘이 함께</button></div></div>
+<g transform="rotate(-34 425 238)"><path d="M426 241v63" stroke="#594b3b" stroke-width="16" stroke-linecap="round"/><path d="M426 251v49" stroke="#d1a050" stroke-width="9" stroke-linecap="round"/><circle cx="426" cy="216" r="34" fill="#dcecc7" fill-opacity=".45" stroke="#e8c582" stroke-width="7"/><circle cx="426" cy="216" r="34" fill="none" stroke="#765c42" stroke-width="1.5"/><path d="M407 214q1-12 12-17" fill="none" stroke="#fff4c4" stroke-width="4" stroke-linecap="round"/></g></svg></section><div class="toolbar"><div class="segment" role="group" aria-label="난이도"><button data-d="0" aria-pressed="false">쉬움</button><button data-d="1" aria-pressed="true">보통</button><button data-d="2" aria-pressed="false">어려움</button></div><div class="segment" role="group" aria-label="인원"><button data-m="1" aria-pressed="true">혼자</button><button data-m="2" aria-pressed="false">둘이 함께</button></div></div>
 <section class="board" aria-label="탐정 사건판"><div class="casebar"><div id="caseNo" class="id"></div><div id="turn" class="turn"></div></div>
-<div class="casegrid"><section><h2 class="section-title"><span class="step" aria-hidden="true">1</span>그림 단서 열기</h2><p class="muted">봉투를 열고 그림과 말을 살펴봐. 열린 단서를 다시 누르면 읽어줘.</p><div id="clues" class="clues"></div><div class="evidence-tools"><div id="evidence" class="evidence-line" aria-hidden="true"></div><button id="hint" class="hint" aria-pressed="false" hidden>그림 힌트</button></div></section><section><h2 class="section-title"><span class="step" aria-hidden="true">2</span>어떤 친구일까?</h2><p class="muted">인물 카드 아래의 소지품을 살펴봐. 단서와 맞지 않으면 제외해.</p><div id="people" class="people"></div></section></div>
-<div class="actionbar"><div class="actions"><button id="exclude" class="secondary" disabled>아닌 것 같아</button><button id="guess" class="primary" disabled>이 사람이야!</button></div>
+<div class="casegrid"><section><h2 class="section-title"><span class="step" aria-hidden="true">1</span>사건 기록 읽기</h2><p class="muted">단서를 열어 무슨 일이 먼저였는지 알아봐. 열린 기록을 다시 누르면 읽어 줘.</p><div id="clues" class="clues"></div><div class="evidence-tools"><div id="evidence" class="evidence-line" aria-hidden="true"></div><button id="hint" class="hint" hidden>추리 도움말</button></div></section><section><h2 class="section-title"><span class="step" aria-hidden="true">2</span>용의자 행적 조사</h2><p class="muted">인물을 눌러 시간별 이동 기록을 봐. 기록을 보고 후보에서 제외할 수 있어.</p><div id="people" class="people"></div><section class="interview" aria-labelledby="interviewTitle"><h3 id="interviewTitle">이동 기록</h3><div id="interviewLog"><p>인물 카드를 눌러 기록을 펼쳐 봐.</p></div></section></section></div>
+<div class="actionbar"><div class="timepick"><h2 class="section-title"><span class="step" aria-hidden="true">3</span>언제 옮겼을까?</h2><p class="muted">사람과 시점을 둘 다 골라야 추리를 제출할 수 있어.</p><div id="events" class="events" role="group" aria-label="케이크를 옮긴 시점"></div></div><div class="actions"><button id="exclude" class="secondary" disabled>아닌 것 같아</button><button id="guess" class="primary" disabled>추리 제출</button></div>
 <div class="message" id="message" role="status" aria-live="polite"></div>
 <div class="next"><span id="score" class="counter"></span><button id="next" class="soft">새 사건 ↻</button></div></div></section>
-<details><summary>놀이 방법</summary><p>단서를 모두 열고 사람들의 소지품을 비교해요. 빨간 빗금은 ‘없어요’, ‘또는’은 두 물건 중 딱 하나만 있다는 뜻이에요. 보통·어려움에서 막히면 열린 단서를 고르고 ‘그림 힌트’를 눌러요. 둘이 함께 모드에서는 그림 단서를 열 때마다 탐정 차례가 바뀌어요. 정답은 함께 골라요. 틀려도 다시 고를 수 있어요.</p></details>
-<footer><span>SEAILAB · 작은 탐정단</span><a href="../">세아이랩 게임허브 ↗</a></footer></main><dialog id="verdict" aria-labelledby="verdict-title" aria-describedby="verdict-story"><div class="verdict-head"><span class="seal" aria-hidden="true">✓</span><h2 id="verdict-title">사건 해결!</h2></div><div class="verdict-body"><p id="verdict-story"></p><button class="primary" id="verdict-next">다음 사건 →</button><button class="bare" id="verdict-close">사건판 다시 보기</button></div></dialog>
+<details><summary>놀이 방법</summary><p>기록을 모두 듣고 케이크가 사라진 시점을 찾으세요. 용의자들의 이동 기록에서 그때와 앞뒤 행적을 비교하고, 사람과 시점을 함께 제출해요. 둘이 함께 모드에서는 단서를 열 때마다 차례가 바뀌어요. 어려움에서는 두 번 틀리면 사건 해설이 열려요.</p></details>
+<footer><span>SEAILAB · 작은 탐정단</span><a href="../">세아이랩 게임허브 ↗</a></footer></main><dialog id="verdict" aria-labelledby="verdict-title" aria-describedby="verdict-story"><div class="verdict-head"><span class="seal" id="verdictSeal" aria-hidden="true">✓</span><h2 id="verdict-title">사건 해결!</h2></div><div class="verdict-body"><p id="verdict-story"></p><ol id="verdictReasons" class="verdict-reasons"></ol><button class="primary" id="verdict-next">다음 사건 →</button><button class="bare" id="verdict-close">사건판 다시 보기</button></div></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-
-const cfg=[{n:3,k:2,label:'쉬움'},{n:5,k:3,label:'보통'},{n:6,k:3,label:'어려움'}];
+const cfg=[{n:4,label:'쉬움'},{n:5,label:'보통'},{n:6,label:'어려움'}];
 const peopleNames=['서윤','민준','지우','하나','도훈','유진'];
-const items=[
- {name:'우산',art:'☂',sign:'☔',clue:'빗방울이 내려도 옷이 젖지 않게 해 주는 물건',ink:'#875894'},
- {name:'열쇠',art:'⚿',sign:'🚪',clue:'잠긴 문을 열 때 자물쇠에 끼우는 물건',ink:'#a56d31'},
- {name:'카메라',art:'▣',sign:'🌄',clue:'예쁜 풍경을 한 장의 사진으로 남기는 물건',ink:'#3f686e'},
- {name:'수첩',art:'▤',sign:'✎',clue:'잊으면 안 되는 일을 한 장 한 장 적어 두는 물건',ink:'#966378'},
- {name:'손전등',art:'◈',sign:'🌙',clue:'어두운 길에서 앞을 비춰 주는 작은 물건',ink:'#716195'},
- {name:'지도',art:'◫',sign:'🧭',clue:'처음 가는 곳에서 어느 길로 가야 하는지 알려 주는 물건',ink:'#567852'},
- {name:'시계',art:'◷',sign:'⏰',clue:'지금이 몇 시인지 작은 바늘로 알려 주는 물건',ink:'#966344'}
-];
-const objectPaths=[
- '<path d="M4 23a16 16 0 0 1 32 0q-5-4-8 0-4-4-8 0-4-4-8 0-4-4-8 0Z" fill="currentColor"/><path d="M20 8v-3m0 17v12a3 3 0 0 0 6 0" fill="none"/>',
- '<circle cx="12.5" cy="14" r="7" fill="none"/><circle cx="12.5" cy="14" r="1" fill="currentColor"/><path d="m18 19 15 15m-4-4 5-5m-9 1 5-5" fill="none"/>',
- '<rect x="4" y="13" width="32" height="20" rx="4" fill="currentColor"/><path d="M12 13l3-5h10l3 5" fill="none"/><circle cx="20" cy="23" r="6" fill="#fffdf4" stroke="none"/><circle cx="20" cy="23" r="3" fill="currentColor" stroke="none"/><path d="M29 17h2" stroke="#fffdf4"/>',
- '<rect x="9" y="5" width="24" height="30" rx="3" fill="currentColor"/><path d="M14 5v30" stroke="#fffdf4"/><path d="M19 13h9m-9 5h9m-9 5h6" stroke="#fffdf4"/>',
- '<g transform="rotate(34 20 20)"><path d="M14 13h12l-2 8v13q-4 3-8 0V21Z" fill="currentColor"/><path d="M14 13h12m-10 8h8M12 7l-3-3m11 2V2m8 5 3-3" fill="none"/><path d="M19 25h2" stroke="#fffdf4"/></g>',
- '<path d="m5 10 10-4 10 4 10-4v24l-10 4-10-4-10 4Z" fill="currentColor"/><path d="M15 6v24m10-20v24M8 19q4-7 11-4t9 4 4-4" fill="none" stroke="#fffdf4"/>',
- '<path d="M17 4h6m-3 0v4m10 5 3-3" fill="none"/><circle cx="20" cy="23" r="13" fill="currentColor"/><path d="M20 15v8l6 3" fill="none" stroke="#fffdf4"/>'
+const venues=['주방','정원','카운터','현관','휴게실','창고','홀'];
+const programs=[
+ ['손님 도착','첫 종','노래 시작','박수','사진 촬영','풍선 터짐','불 켜짐'],
+ ['문 열림','음악 시작','인사','건배','촛불 켜짐','두 번째 종','인사 끝'],
+ ['불 켜짐','방문객 도착','첫 박수','선물 도착','커튼 열림','합창','기념사진']
 ];
 const shuffle=(a,r=Math.random)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function makeCase(d,r=Math.random){
- const {n,k}=cfg[d], size=1<<k;
- const catalog=shuffle(items.map((_,i)=>i),r).slice(0,d===2?4:k);
- const answer=d===0?3:d===2?[2,3,6][Math.floor(r()*3)]:Math.floor(r()*size);
- const oneAway=shuffle(Array.from({length:k},(_,i)=>answer^(1<<i)),r);
- const extra=shuffle(Array.from({length:size},(_,i)=>i).filter(x=>x!==answer&&!oneAway.includes(x)),r);
- const codes=shuffle([answer,...oneAway,...extra].slice(0,n),r);
- const cast=shuffle(peopleNames.map((_,i)=>i),r).slice(0,n);
- const rules=(d===2?[{slots:[0],requirement:!!(answer&1)},{slots:[1,2],requirement:true},{slots:[3],requirement:!!(answer&4)}]:
- Array.from({length:k},(_,i)=>({slots:[i],requirement:!!(answer&(1<<i))})));
- const people=codes.map((code,i)=>{
-   let mask=code;
-   if(d===2){const a=+(r()>=.5),b=a^+!!(code&2);mask=(code&1)|(a<<1)|(b<<2)|((code&4)<<1)}
-   return {mask,person:cast[i]};
- });
- return {people,target:codes.indexOf(answer),catalog,clues:shuffle(rules,r)};
+ const events=programs[Math.floor(r()*programs.length)], t=3+Math.floor(r()*2);
+ const [before,after,other,reference]=shuffle([1,2,3,4,5,6],r), pool=Array.from({length:6},(_,i)=>i);
+ const route=(x)=>{const a=events.map(()=>1+Math.floor(r()*6));a[0]=reference;a[x-1]=before;a[x]=0;a[x+1]=after;return a};
+ const roles=[['answer',route(t)],['early',route(t-1)],['late',route(t+1)],['before',route(t)]];
+ roles[3][1][t-1]=other;
+ if(d>0){const a=route(t);a[t+1]=other;roles.push(['after',a])}
+ if(d===2){const a=route(t);a[0]=other;roles.push(['reference',a]);roles[0][1][t+1]=before}
+ const cast=shuffle(pool,r).slice(0,roles.length);
+ const roster=shuffle(roles.map(([role,log],i)=>({role,log,person:cast[i]})),r);
+ const anchor=roster.findIndex(p=>p.role==='before');
+ const clues=[
+  {k:'present',label:'현장 사진',text:'「'+events[t-1]+'」까지 케이크는 주방에 그대로 있었어요.'},
+  {k:'missing',label:'제빵사 기록',text:'「'+events[t+1]+'」에는 주방에 케이크가 없었어요.'},
+  {k:'before',label:'들어오는 길',text:'케이크를 옮기기 한 칸 전, 그 사람은 '+venues[before]+'에 있었어요.'}
+ ];
+ if(d===1)clues.push({k:'after',label:'나가는 길',text:'케이크를 옮긴 바로 다음 칸, 그 사람은 '+venues[after]+'에 있었어요.'});
+ if(d===2){
+  clues.push({k:'after',label:'목격자 기록',text:'케이크를 옮긴 바로 다음 칸, 그 사람은 '+venues[other]+'에 없었어요.'});
+  clues.push({k:'reference',label:'첫 행사 기록',text:'첫 행사 때 그 사람은 '+peopleNames[roster[anchor].person]+'와 같은 장소에 있었어요.'});
+ }
+ const ordered=d===0?clues:[...shuffle(clues.slice(0,2),r),...shuffle(clues.slice(2),r)];
+ return {d,events,t,people:roster,target:roster.findIndex(p=>p.role==='answer'),anchor,before,after,other,clues:ordered};
 }
-function matches(p,c){const truths=c.slots.map(i=>!!(p.mask&(1<<i)));return (truths.length===1?truths[0]:truths[0]!==truths[1])===c.requirement}
-function itemSvg(i){return '<svg class="object-svg" viewBox="0 0 40 40" aria-hidden="true" style="color:'+items[i].ink+'"><g stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">'+objectPaths[i]+'</g></svg>'}
-function describe(c,d,catalog,give=false){
- const a=items[catalog[c.slots[0]]], b=c.slots.length>1?items[catalog[c.slots[1]]]:null;
- if(b)return a.name+'·'+b.name+' 중 하나만 있어요.';
- if(d===0||give)return a.name+(c.requirement?' 있음':' 없음');
- return a.clue+(c.requirement?'을 찾아요.':'은 가지고 있지 않았어요.');
+function check(c,i,x,key){
+ const l=c.people[i].log;
+ if(key==='present')return x>c.t-1;
+ if(key==='missing')return x<c.t+1;
+ if(key==='before')return l[x-1]===c.before;
+ if(key==='after')return c.d===2?l[x+1]!==c.other:l[x+1]===c.after;
+ if(key==='reference')return l[0]===c.people[c.anchor].log[0];
+ return false;
 }
-function clueArt(c,d,catalog,give=false){
- if(c.slots.length>1)return '<span class="combo-art">'+c.slots.map(x=>itemSvg(catalog[x])).join('<b>또는</b>')+'</span>';
- const i=catalog[c.slots[0]];
- return '<span class="evidence-art">'+((d===0||give)?itemSvg(i):'<span class="clue-sign" aria-hidden="true">'+items[i].sign+'</span>')+(!c.requirement?'<i aria-hidden="true"></i>':'')+'</span>';
+function fits(c,i,x,ignore=''){
+ return c.people[i]?.log[x]===0&&c.clues.every(e=>e.k===ignore||check(c,i,x,e.k));
+}
+function resolution(c){
+ const l=c.people[c.target].log, e=c.events;
+ const out=['시간: 「'+e[c.t-1]+'」까지는 있었고 「'+e[c.t+1]+'」에는 없었어. 그 사이의 「'+e[c.t]+'」에 주방에 있던 사람이 후보야.',
+ '이동: 바로 전에는 '+venues[l[c.t-1]]+'에 있었어.'+(c.d?' 바로 뒤에는 '+venues[l[c.t+1]]+'에 있었어.':'')];
+ if(c.d===2)out.push('첫 행사: '+peopleNames[c.people[c.anchor].person]+'와 같은 '+venues[l[0]]+'에 있었어.');
+ return out;
 }
 function portrait(p){return '<div class="photo" style="--px:'+((p.person%3)*50)+'%;--py:'+((p.person>2)?100:0)+'%" aria-hidden="true"></div>'}
-function inventory(p,cat){return cat.map((item,x)=>p.mask&(1<<x)?item:null).filter(i=>i!==null)}
-function inventoryArt(inv){return '<span class="inventory" aria-hidden="true">'+(inv.length?inv.map(i=>'<b title="'+items[i].name+'">'+itemSvg(i)+'</b>').join(''):'<em>빈 주머니</em>')+'</span>'}
-let d=0,m=1,number=0,solved=0,cur,revealed=0,selected=-1,out=new Set(),won=false,sound=true,ctx,activeClue=0,hintOn=false;
+let d=1,m=1,number=0,solved=0,cur,revealed=0,selected=-1,when=-1,out=new Set(),done=false,win=false,sound=true,ctx,attempts=0;
 function speak(s){
  if(!sound||!('speechSynthesis'in window))return;
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='ko-KR';u.rate=.85; speechSynthesis.speak(u)}catch{}
@@ -111,44 +134,75 @@ function chime(){
  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=ctx||new AC();ctx.resume().catch(()=>{});[523,659,784].forEach((f,i)=>{const t=ctx.currentTime+i*.105,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.14,t+.026);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.21)})}catch{}
 }
 function message(s,style=''){const e=$('message');e.className='message '+style;e.textContent=s}
+function celebrate(){const e=document.createElement('div');e.className='confetti';e.setAttribute('aria-hidden','true');for(let i=0;i<24;i++){const p=document.createElement('i');p.className='sprinkle';p.style.cssText='left:'+(6+Math.random()*88)+'%;background:'+['#c877a1','#f2bd68','#82b89a','#a181cd'][i%4]+';--dx:'+(Math.random()*100-50)+'px;animation-delay:'+(Math.random()*.26)+'s';e.append(p)}document.querySelector('.cover').append(e);setTimeout(()=>e.remove(),1400)}
 function start(){
- let last=cur&&JSON.stringify(cur),tries=0;
- do{cur=makeCase(d)}while(JSON.stringify(cur)===last&&++tries<5);
- number++;revealed=0;activeClue=0;hintOn=false;selected=-1;out=new Set();won=false;
- message('첫 번째 봉투를 열어 단서를 확인해 봐!');render();
+ if(sound&&'speechSynthesis'in window)speechSynthesis.cancel();
+ const last=cur&&JSON.stringify(cur);let tries=0;
+ do{cur=makeCase(d)}while(JSON.stringify(cur)===last&&++tries<8);
+ number++;revealed=0;selected=-1;when=-1;out=new Set();done=false;win=false;attempts=0;
+ $('hint').textContent='추리 도움말';
+ message('첫 번째 봉투를 열어 사건 기록을 읽어 봐.');render();
 }
 function render(focusType='',focusIndex=0){
  $('caseNo').textContent='사건 '+String(number).padStart(2,'0')+' · '+cfg[d].label;
- $('turn').textContent=won?'사건 해결!':m===1?'혼자 탐정':revealed===cur.clues.length?'둘이 함께 정답 고르기':'탐정 '+(revealed%2+1)+' 차례';
+ $('turn').textContent=done?(win?'사건 해결!':'사건 해설'):m===1?'혼자 탐정':revealed===cur.clues.length?'함께 추리하기':'탐정 '+(revealed%2+1)+' 차례';
  $('score').textContent='해결한 사건 '+solved+'개';
- $('next').textContent=won?'다음 사건 →':'새 사건 ↻';
- $('clues').dataset.count=cur.clues.length;
- $('evidence').innerHTML=cur.clues.map((_,i)=>'<span class="tickdot'+(i<revealed?' on':'')+'"></span>').join('')+'<span>단서 '+revealed+' / '+cur.clues.length+'</span>';
- $('hint').hidden=d===0||!revealed||won;$('hint').setAttribute('aria-pressed',String(hintOn));$('hint').textContent=hintOn?'힌트 접기':'그림 힌트';
- $('clues').innerHTML=cur.clues.map((cl,j)=>{const give=hintOn&&activeClue===j, desc=describe(cl,d,cur.catalog,give);return j<revealed?'<button class="clue open" data-c="'+j+'" aria-label="'+desc+' 다시 듣기"><small>♪</small>'+clueArt(cl,d,cur.catalog,give)+'<span>'+desc+'</span></button>':'<button class="clue lock" data-c="'+j+'" '+(j!==revealed?'disabled':'')+' aria-label="'+(j+1)+'번 단서 열기"><svg aria-hidden="true" viewBox="0 0 52 43"><rect x="4" y="8" width="44" height="29" rx="5" fill="#eecbaf" stroke="#865b6d" stroke-width="2"/><path d="m6 11 20 14 20-14" fill="#ffe7ca" stroke="#865b6d" stroke-width="2"/><circle cx="26" cy="23" r="5" fill="#c16e91"/></svg><span>단서 '+(j+1)+'</span></button>'}).join('');
-
- $('people').innerHTML=cur.people.map((p,i)=>{const name=peopleNames[p.person],inv=inventory(p,cur.catalog),label=inv.length?inv.map(j=>items[j].name).join(', '):'없음',status=out.has(i)?' · 제외됨':'';return '<button class="person'+(out.has(i)?' out':'')+(won&&i===cur.target?' win':'')+'" data-p="'+i+'" aria-pressed="'+(selected===i)+'" aria-label="'+name+', 소지품: '+label+status+'" '+(won?'disabled':'')+'>'+portrait(p)+'<span class="person-name">'+name+'</span>'+inventoryArt(inv)+'</button>'}).join('');
- $('exclude').disabled=selected<0||won;$('exclude').textContent=out.has(selected)?'제외 취소':'아닌 것 같아';
- $('guess').disabled=selected<0||out.has(selected)||won||revealed!==cur.clues.length;
+ $('next').textContent=done?'다음 사건 →':'새 사건 ↻';
+ $('evidence').textContent='기록 '+revealed+' / '+cur.clues.length;
+ $('hint').hidden=!revealed||done;
+ $('clues').innerHTML=cur.clues.map((cl,j)=>j<revealed?
+  '<button class="clue open" data-c="'+j+'" aria-label="'+cl.text+' 다시 듣기"><b>'+String(j+1).padStart(2,'0')+' · '+cl.label+' <span aria-hidden="true">♪</span></b><span>'+cl.text+'</span></button>':
+  '<button class="clue lock" data-c="'+j+'" '+(j!==revealed?'disabled':'')+'><b>'+String(j+1).padStart(2,'0')+'</b><span>봉투 열기</span></button>').join('');
+ $('people').innerHTML=cur.people.map((p,i)=>'<button class="person'+(out.has(i)?' out':'')+(done&&i===cur.target?' win':'')+'" data-p="'+i+'" aria-pressed="'+(selected===i)+'" aria-label="'+peopleNames[p.person]+' 이동 기록'+(out.has(i)?' · 제외됨':'')+'">'+portrait(p)+'<span class="person-name">'+peopleNames[p.person]+'</span></button>').join('');
+ const p=cur.people[selected];
+ const heading=p?peopleNames[p.person]+'의 이동 기록':'이동 기록';
+ $('interviewTitle').textContent=heading;
+ $('interviewLog').innerHTML=p?'<ol class="route-log">'+cur.events.map((event,i)=>'<li'+(i===when?' class="marked"':'')+'><span><small>'+String(i+1).padStart(2,'0')+'</small>'+event+'</span><strong>'+venues[p.log[i]]+'</strong></li>').join('')+'</ol><button class="read-log hint" id="readLog">♪ 이동 기록 듣기</button>':'<p>인물 카드를 눌러 기록을 펼쳐 봐.</p>';
+ if(p)$('readLog').onclick=()=>speak(heading+'. '+cur.events.map((e,i)=>(i+1)+'번 '+e+', '+venues[p.log[i]]).join('. '));
+ $('events').innerHTML=cur.events.map((event,i)=>'<button class="event-chip" data-e="'+i+'" aria-pressed="'+(when===i)+'" '+(done?'disabled':'')+'><b>'+(i+1)+'</b>'+event+'</button>').join('');
+ $('exclude').disabled=selected<0||done;$('exclude').textContent=out.has(selected)?'제외 취소':'용의자 제외';
+ $('guess').disabled=selected<0||when<0||out.has(selected)||done||revealed!==cur.clues.length;
  if(focusType)document.querySelector('[data-'+focusType+'="'+focusIndex+'"]')?.focus({preventScroll:true});
 }
-$('clues').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const j=+b.dataset.c,c=cur.clues[j];if(j>revealed)return;activeClue=j;hintOn=false;speak(describe(c,d,cur.catalog));if(j===revealed){revealed++;message(revealed===cur.clues.length?'단서를 다 찾았어! 그림과 모두 맞는 친구를 골라 봐.':'좋아! 다음 봉투를 열어 더 알아보자.');render('c',j)}else{render('c',j)}};
-$('hint').onclick=()=>{if(!revealed||d===0||won)return;hintOn=!hintOn;render();if(hintOn)speak(describe(cur.clues[activeClue],d,cur.catalog,true));};
-$('people').onclick=e=>{const b=e.target.closest('[data-p]');if(!b||won)return;selected=+b.dataset.p;message(out.has(selected)?'제외한 친구야. 다시 살펴보려면 ‘제외 취소’를 눌러.':revealed<cur.clues.length?'남은 단서를 다 열면 정답을 확인할 수 있어.':peopleNames[cur.people[selected].person]+' 선택! 단서와 맞는지 확인해 봐.');render('p',selected)};
-$('exclude').onclick=()=>{if(selected<0||won)return;if(out.has(selected)){out.delete(selected);message('친구를 다시 살펴볼 수 있어.')}else{out.add(selected);message('이 친구에 제외 표시를 했어. 언제든 취소할 수 있어.')}render('p',selected)};
-function celebrate(){const e=document.createElement('div');e.className='confetti';e.setAttribute('aria-hidden','true');for(let i=0;i<24;i++){const p=document.createElement('i');p.className='sprinkle';p.style.cssText='left:'+(6+Math.random()*88)+'%;background:'+['#c877a1','#f2bd68','#82b89a','#a181cd'][i%4]+';--dx:'+(Math.random()*100-50)+'px;animation-delay:'+(Math.random()*.26)+'s';e.append(p)}document.querySelector('.cover').append(e);setTimeout(()=>e.remove(),1400)}
-function speechRetry(ix){speak((ix+1)+'번 단서를 다시 살펴봐.')}
+$('clues').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const j=+b.dataset.c;if(j>revealed)return;speak(cur.clues[j].text);if(j===revealed){revealed++;message(revealed===cur.clues.length?'기록을 모두 열었어. 사람과 케이크를 옮긴 시점을 골라 봐.':'다음 봉투에서 다른 기록도 확인해 봐.');render('c',j)}};
+$('hint').onclick=()=>{
+ const tips=['마지막으로 케이크가 보인 때와 처음 없어진 때 사이를 찾아봐.','시점을 찾았다면, 후보들이 그때와 바로 앞뒤에 어디 있었는지 비교해 봐.','시간표를 먼저 맞춰. 다른 사람이 언급된 기록은 그 사람의 이동 기록도 따로 봐야 해.'];
+ message(tips[d]);speak(tips[d]);
+};
+$('people').onclick=e=>{
+ const b=e.target.closest('[data-p]');if(!b)return;selected=+b.dataset.p;
+ if(!done)message(out.has(selected)?'제외한 용의자야. 언제든 ‘제외 취소’를 할 수 있어.':peopleNames[cur.people[selected].person]+'의 이동 기록을 열었어.');
+ render('p',selected);
+ const panel=$('interviewTitle').getBoundingClientRect();
+ if(e.detail>0&&panel.bottom>window.innerHeight-24)$('interviewTitle').scrollIntoView({block:'nearest'});
+};
+$('events').onclick=e=>{const b=e.target.closest('[data-e]');if(!b||done)return;when=+b.dataset.e;message('지목한 시점: '+cur.events[when]+'.');render('e',when)};
+$('exclude').onclick=()=>{if(selected<0||done)return;if(out.has(selected)){out.delete(selected);message('후보에 다시 넣었어.')}else{out.add(selected);message('후보에서 제외했어. 언제든 취소할 수 있어.')}render('p',selected)};
+function finish(success){
+ done=true;win=success;if(success){solved++;chime();celebrate();}
+ const name=peopleNames[cur.people[cur.target].person];
+ const verdict=(success?'정확해! ':'이번 사건의 답은 ')+name+'의 「'+cur.events[cur.t]+'」 이동이야. 케이크를 생일상에 가져다 둔 거래.';
+ message(verdict,success?'good':'try');render();
+ $('verdict-title').textContent=success?'사건 해결!':'사건 해설';
+ $('verdictSeal').textContent=success?'✓':'?';
+ $('verdict-story').textContent=verdict;
+ $('verdictReasons').replaceChildren(...resolution(cur).map(reason=>{const li=document.createElement('li');li.textContent=reason;return li}));
+ if(typeof $('verdict').showModal==='function'){$('verdict').showModal();$('verdict-next').focus()}else $('next').focus();
+}
 $('guess').onclick=()=>{
- if($('guess').disabled)return;const p=cur.people[selected],name=peopleNames[p.person];
- if(selected===cur.target){won=true;solved++;render();message('사건 해결! '+name+'가 케이크를 생일상에 놓으려고 가져갔대. 🍰','good');chime();celebrate();$('verdict-story').textContent=name+'가 케이크를 생일상에 올리려고 옮겨뒀대. 이제 모두 모여 생일 파티를 시작하자!';
- if(typeof $('verdict').showModal==='function'){$('verdict').showModal();$('verdict-next').focus();}else{$('next').focus({preventScroll:true})}}
- else{const ix=cur.clues.findIndex(c=>!matches(p,c));if(ix!==-1){if(d===2){message('한 번 더! 세 단서 모두와 맞는지 물건을 다시 비교해 봐.','try');}else{message('한 번 더! '+(ix+1)+'번 단서와 이 사람의 소지품을 비교해 봐.','try');speechRetry(ix);}}}
+ if($('guess').disabled)return;
+ if(fits(cur,selected,when)){finish(true);return}
+ attempts++;
+ if(d===2&&attempts>=2){finish(false);return}
+ const err=d===2?'한 번 더 조사할 수 있어. 케이크가 사라진 시점과 앞뒤 행적을 함께 확인해 봐.':
+ ((when<=cur.t-1||when>=cur.t+1)?'사진과 제빵사 기록을 같이 읽고, 그 사이의 시점을 다시 확인해 봐.':'시점은 맞아. 이 사람의 이동 기록이 목격담과 모두 맞는지 다시 살펴봐.');
+ message(err,'try');speak(err);
 };
 $('next').onclick=()=>{start();document.querySelector('[data-c="0"]').focus({preventScroll:true})};
- $('verdict-next').onclick=()=>{$('verdict').close();$('next').click()};
- $('verdict-close').onclick=()=>{$('verdict').close();$('next').focus({preventScroll:true})};
- $('verdict').addEventListener('cancel',()=>requestAnimationFrame(()=>$('next').focus({preventScroll:true})));
-$('sound').onclick=()=>{sound=!sound;$('sound').setAttribute('aria-pressed',String(sound));$('sound').textContent=sound?'♪ 소리 켜짐':'♪ 소리 꺼짐';if(sound)speak('케이크 탐정! 그림 단서를 열어 봐.');else if('speechSynthesis'in window)speechSynthesis.cancel()};
+$('verdict-next').onclick=()=>{$('verdict').close();$('next').click()};
+$('verdict-close').onclick=()=>{$('verdict').close();$('next').focus({preventScroll:true})};
+$('verdict').addEventListener('cancel',()=>requestAnimationFrame(()=>$('next').focus({preventScroll:true})));
+$('sound').onclick=()=>{sound=!sound;$('sound').setAttribute('aria-pressed',String(sound));$('sound').textContent=sound?'♪ 소리 켜짐':'♪ 소리 꺼짐';if(sound)speak('탐정단 출동! 사건 기록을 열어 봐.');else if('speechSynthesis'in window)speechSynthesis.cancel()};
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;if(d===i)return;d=i;document.querySelectorAll('[data-d]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));start()});
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{m=+b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()});
 start();
