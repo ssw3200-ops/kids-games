@@ -234,6 +234,15 @@
   .art.gem-jungle .gem-board i:nth-child(11),.art.gem-jungle .gem-board i:nth-child(12),.art.gem-jungle .gem-board i:nth-child(16),.art.gem-jungle .gem-board i:nth-child(21) { background:linear-gradient(135deg,#e2befa,#9962ce); }
   .art.gem-jungle .gem-board i:nth-child(14),.art.gem-jungle .gem-board i:nth-child(15),.art.gem-jungle .gem-board i:nth-child(19),.art.gem-jungle .gem-board i:nth-child(20) { background:linear-gradient(135deg,#f6ddad,#c3a375); }
   .art.gem-jungle .gem-jewel { position:absolute; z-index:2; left:50%; top:2%; transform:translateX(-50%); font-size:clamp(20px,5vw,40px); line-height:1; filter:drop-shadow(0 2px 2px #174338); }
+
+  .art.snake-ladders{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(150deg,#cff7cb,#a9d9f6 60%,#e9d6ff);box-shadow:inset 0 0 0 2px #fff8}
+  .art.snake-ladders .snake-board{position:absolute;inset:9% 8% 11%;padding:3%;border-radius:12%;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:2%;background:#fff;transform:rotate(-6deg);box-shadow:0 4px 0 #7aa89b,0 6px 12px #426b6b45}
+  .snake-board i{background:#f8d2df;border-radius:12%}
+  .snake-board i:nth-child(4n+1){background:#fff0a0}.snake-board i:nth-child(4n+2){background:#b5e6cd}.snake-board i:nth-child(4n+3){background:#c5dfff}.snake-board i:nth-child(4n){background:#dfcdfb}
+  .art.snake-ladders .snake-art,.art.snake-ladders .ladder-art,.art.snake-ladders .dice-art{position:absolute;z-index:2;line-height:1;filter:drop-shadow(0 3px 2px #34594a45)}
+  .snake-art{left:10%;top:10%;font-size:clamp(32px,8vw,60px);transform:rotate(-18deg)}
+  .ladder-art{right:10%;top:10%;font-size:clamp(34px,9vw,65px);transform:rotate(25deg)}
+  .dice-art{bottom:6%;left:50%;font-size:clamp(30px,8vw,58px);transform:translateX(-50%) rotate(12deg)}
 </style>
 </head>
 <body>
@@ -276,12 +285,14 @@
     {cover:"santa", name:"산타 룰렛",
      desc:"룰렛을 돌려 크리스마스 선물 고르기", path:"santa-roulette/"},
     {cover:"gem-jungle", name:"보석 탐험대",
-     desc:"블록을 맞추는 정글 보석 퍼즐", path:"kids-games/gem-jungle/"}
+     desc:"블록을 맞추는 정글 보석 퍼즐", path:"kids-games/gem-jungle/"},
+    {cover:"snake-ladders", name:"뱀과 사다리",
+     desc:"캐릭터 선택 · 혼자 또는 둘이서", path:"kids-games/snake-ladders/"}
   ];
   document.getElementById("games").innerHTML = GAMES.map(game => `
     <li>
       <a class="game" href="${game.url || BASE + game.path}" target="_blank" rel="noopener">
-        <span class="art ${game.cover}" aria-hidden="true">${game.cover === "santa" ? '<span class="santa-pin">🎅</span>' : game.cover === "gem-jungle" ? '<span class="gem-jewel">💎</span><span class="gem-board">' + "<i></i>".repeat(25) + "</span>" : ""}</span>
+        <span class="art ${game.cover}" aria-hidden="true">${game.cover === "santa" ? '<span class="santa-pin">🎅</span>' : game.cover === "gem-jungle" ? '<span class="gem-jewel">💎</span><span class="gem-board">' + "<i></i>".repeat(25) + "</span>" : game.cover === "snake-ladders" ? '<span class="snake-board">' + "<i></i>".repeat(25) + '</span><span class="snake-art">🐍</span><span class="ladder-art">🪜</span><span class="dice-art">🎲</span>' : ""}</span>
         <span class="name">${game.name}</span>
         <span class="desc">${game.desc}</span>
       </a>
