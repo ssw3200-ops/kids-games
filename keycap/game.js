@@ -28,7 +28,7 @@ function createKeySoftwareRenderer() {
   function drawMesh(mesh, camera) {
     const geometry = mesh.geometry;
     const coords = geometry.attributes.position, normals = geometry.attributes.normal;
-    const indices = geometry.index.array, material = mesh.material;
+    const indices = geometry.index?.array || Array.from({length:coords.count},(_,i)=>i), material = mesh.material;
     const vertices = new Float32Array(coords.count*6);
     normalMatrix.getNormalMatrix(mesh.matrixWorld);
     emission.setRGB(0,0,0);
@@ -92,9 +92,9 @@ function createKeySoftwareRenderer() {
         for (let x=0;x<width;x++) {
           const offset=(y*width+x)*4;
           const glow=Math.max(0,1-((x/width-.43)**2+(y/height-.35)**2)*2.9);
-          pixels[offset]=22+glow*23;
-          pixels[offset+1]=28+glow*26;
-          pixels[offset+2]=30+glow*28;
+          pixels[offset]=218+glow*35;
+          pixels[offset+1]=232+glow*21;
+          pixels[offset+2]=245+glow*10;
           pixels[offset+3]=255;
         }
       }
@@ -196,13 +196,15 @@ const keyCapGeometry = roundedLoft([
 const lowerSwitch = roundedBox(.79, .105, .79, .022);
 const upperSwitch = roundedBox(.66, .145, .66, .030);
 const keyStem = roundedBox(.245, .23, .245, .023);
-const keyBaseMat = new T.MeshStandardMaterial({ color: 0x232a31, metalness: .52, roughness: .34 });
-const keyPlateMat = new T.MeshStandardMaterial({ color: 0x595f64, metalness: .59, roughness: .38 });
-const lowerSwitchMat = new T.MeshStandardMaterial({ color: 0x455052, metalness: .1, roughness: .41 });
+const keyBaseMat = new T.MeshStandardMaterial({ color: 0x91a5b8, metalness: .52, roughness: .34 });
+const keyPlateMat = new T.MeshStandardMaterial({ color: 0xd6e0eb, metalness: .59, roughness: .38 });
+const lowerSwitchMat = new T.MeshStandardMaterial({ color: 0x899bad, metalness: .1, roughness: .41 });
 const upperSwitchMat = new T.MeshPhysicalMaterial({ color: 0xc5ced0, roughness: .26, clearcoat: .4 });
-const keyStemMat = new T.MeshStandardMaterial({ color: 0xa0beb7, roughness: .31 });
+const keyStemMat = new T.MeshStandardMaterial({ color: 0xa5c2b7, roughness: .31 });
 const ledMaterial = new T.MeshStandardMaterial({ color: 0x64827c, emissive: 0xcafbf0, emissiveIntensity: 0 });
-const ledGeometry = roundedBox(.725, .026, .725, .005);
+const ledGeometry = roundedBox(.86, .036, .86, .014);
+const selectionGeo=roundedBox(1.02,.037,1.02,.024);
+const selectionMat=new T.MeshStandardMaterial({color:0x39b6a1,emissive:0x126759,emissiveIntensity:.65,roughness:.45});
 const paintMaterial = new T.MeshPhysicalMaterial({ color: 0x9b2437, roughness: .34, clearcoat: .21, clearcoatRoughness: .36 });
 
 const aura = document.createElement('canvas');
@@ -221,46 +223,121 @@ contactShadow.position.set(.10, -.077, .20);
 keyScene.add(contactShadow);
 
 const shades = [
-  ['루비', '#9b2437'], ['코발트', '#325cae'], ['민트', '#479e90'],
-  ['크림', '#d8c6a2'], ['그래파이트', '#383d49'], ['앰버', '#d39931']
+ ['루비','#e66b79'],['코발트','#669ce7'],['민트','#7cccb7'],['크림','#f5d9ac'],
+ ['그래파이트','#78849b'],['앰버','#db9c4f'],['초록','#89ce71'],['핑크','#f6a9cc'],
+ ['라벤더','#b8a4ec'],['레몬','#ffd85e'],['아이보리','#fff4de'],['하늘','#a9dbf3']
 ];
+const models = [
+ ['classic','기본 키캡',0],['cat','냥이',10],['bear','곰돌이',5],['frog','개구리',6],
+ ['paw','고양이 발',7],['donut','딸기 도넛',7],['flower','꽃송이',8],['star','별사탕',9],
+ ['duck','오리',9],['berry','딸기',0],['sushi','연어 초밥',10],['cloud','구름',11]
+];
+const quantityOptions=[1,2,4,8,9,12,16];
 const capsByKey = [];
 const keyCanvas = renderer.domElement;
 const pressedKeys = new Map();
 const ray = new T.Raycaster();
 const aim = new T.Vector2();
 const facing = new T.Vector3();
-const origin = new T.Vector3(0, .35, 0);
-const orbit = { azimuth: .46, elevation: .64 };
-const keyConfig = { count: 1, paint: 0, led: 'none', finish: 'matte', depth: 'standard', sound: 0 };
+const origin = new T.Vector3(0, .46, 0);
+const orbit = { azimuth: .46, elevation: .72 };
+const keyConfig = { count: 1, paint: 0, led: 'none', finish: 'matte', depth: 'standard', sound: 0, speed:'normal', items:[] };
 const keyDepth = { short: .10, standard: .173, deep: .216 };
-const ledColors = { none: 0, ice: 0x9cedff, lime: 0xb4ff65, amber: 0xffab30, purple: 0xbd81ff };
+const ledColors = { none: 0, ice: 0x28b9ff, lime: 0x53ec39, amber: 0xffae32, purple: 0xa150ff, rainbow: 0xffffff };
 const finishes = {
-  matte: { roughness: .39, clearcoat: .20, opacity: 1 },
-  satin: { roughness: .26, clearcoat: .50, opacity: 1 },
-  frost: { roughness: .20, clearcoat: .57, opacity: .62 }
+ matte: { roughness: .42, clearcoat: .18, opacity: 1 },
+ satin: { roughness: .25, clearcoat: .5, opacity: 1 },
+ frost: { roughness: .23, clearcoat: .52, opacity: .68 }
 };
-let baseGeometry = [];
-let grab = null;
-let keyWidth = 1, keyLength = 1, keyFrame = 0;
-let keyFrameDirty = true;
+let baseGeometry = [], grab = null, keyWidth = 1, keyLength = 1, keyFrame = 0, keyFrameDirty = true;
+let editing=false,selectedKey=0,autoRunning=false,autoNext=0,autoRelease=0,autoLast=-1;
 try {
-  const saved = JSON.parse(localStorage.getItem('wakppuKeycap'));
-  if (saved) {
-    for (const [key, max, min] of [['count',16,1], ['paint',5,0], ['sound',keys.length-1,0]]) {
-      if (Number.isInteger(saved[key]) && saved[key] >= min && saved[key] <= max) keyConfig[key] = saved[key];
-    }
-    for (const [key, values] of [['led',ledColors], ['finish',finishes], ['depth',keyDepth]]) {
-      if (Object.hasOwn(values,saved[key])) keyConfig[key] = saved[key];
-    }
+ const saved=JSON.parse(localStorage.getItem('wakppuKeycap'));
+ if(saved){
+  if(Number.isInteger(saved.count))keyConfig.count=quantityOptions.reduce((a,b)=>Math.abs(b-saved.count)<Math.abs(a-saved.count)?b:a,1);
+  if(Number.isInteger(saved.paint)&&saved.paint>=0&&saved.paint<shades.length)keyConfig.paint=saved.paint;
+  if(Number.isInteger(saved.sound)&&saved.sound>=0&&saved.sound<keys.length)keyConfig.sound=saved.sound;
+  for(const [k,values] of [['led',ledColors],['finish',finishes],['depth',keyDepth],['speed',{slow:1,normal:1,fast:1}]])if(Object.hasOwn(values,saved[k]))keyConfig[k]=saved[k];
+  if(Array.isArray(saved.items))keyConfig.items=saved.items.slice(0,16);
+ }
+}catch(e){}
+keyConfig.items=Array.from({length:16},(_,i)=>{
+ const it=keyConfig.items[i]||{};
+ return {model:models.some(m=>m[0]===it.model)?it.model:'classic',paint:Number.isInteger(it.paint)&&shades[it.paint]?it.paint:keyConfig.paint,finish:Object.hasOwn(finishes,it.finish)?it.finish:keyConfig.finish};
+});
+function addKeyMesh(parent, geometry, material, y) {const mesh=new T.Mesh(geometry,material);mesh.position.y=y;parent.add(mesh);return mesh}
+const matPool=new Map();
+function detailMat(color){if(!matPool.has(color))matPool.set(color,new T.MeshPhysicalMaterial({color,roughness:.40,clearcoat:.28}));return matPool.get(color)}
+const sphereGeo=new T.SphereGeometry(1,softwareKeys?12:24,softwareKeys?8:16);
+const coneGeo=new T.ConeGeometry(1,1,3),torusGeo=new T.TorusGeometry(.29,.115,softwareKeys?8:14,softwareKeys?20:40);
+const lowCap=roundedLoft([[0,.945,.945,.075],[.035,.995,.995,.09],[.13,.98,.98,.09],[.22,.87,.87,.12],[.25,.79,.79,.12]]);
+const shortCap=roundedLoft([[0,.945,.945,.075],[.025,.995,.995,.08],[.10,.985,.985,.09],[.15,.88,.88,.11],[.18,.79,.79,.12]]);
+const sushiTop=roundedBox(.80,.19,.69,.08);
+const starGeo=(()=>{
+ const positions=[],faces=[],n=10,rings=[[.0,.76],[.05,.95],[.17,1],[.23,.90],[.27,.72]];
+ for(const [y,s] of rings)for(let j=0;j<n;j++){const a=Math.PI*2*j/n-Math.PI/2,r=(j%2?.25:.46)*s;positions.push(Math.cos(a)*r,y,Math.sin(a)*r)}
+ for(let k=0;k<rings.length-1;k++)for(let j=0;j<n;j++){const a=k*n+j,b=k*n+(j+1)%n;faces.push(a,a+n,b,b,a+n,b+n)}
+ const low=positions.length/3,high=low+1,last=(rings.length-1)*n;positions.push(0,0,0,0,.27,0);
+ for(let j=0;j<n;j++){const next=(j+1)%n;faces.push(j,next,low,last+j,high,last+next)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(faces);g.computeVertexNormals();return g;
+})();
+function shapeMesh(group,geo,material,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
+ const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);group.add(m);return m;
+}
+function ell(group,material,x,y,z,sx,sy,sz){return shapeMesh(group,sphereGeo,material,x,y,z,sx,sy,sz)}
+function makeCap(key,index){
+ const it=keyConfig.items[index], model=it.model;
+ const paint=key.paint;paint.color.set(shades[it.paint][1]);Object.assign(paint,finishes[it.finish]);paint.transparent=paint.opacity<1;paint.depthWrite=!paint.transparent;paint.needsUpdate=true;
+ const g=key.modelGroup;g.clear();
+ const add=(geo,material,y)=>addKeyMesh(g,geo,material,y), d=color=>detailMat(color), E=(material,x,y,z,sx,sy,sz)=>ell(g,material,x,y,z,sx,sy,sz);
+ const white=d(0xfff5e5),dark=d(0x35404d),pink=d(0xff91ad),orange=d(0xff9b46),leaf=d(0x5abc6a);
+ const face=(y,z,span=.16)=>{for(const side of [-1,1]){E(dark,side*span,y,z,.038,.05,.026);E(white,side*span-.010,y+.019,z+.021,.012,.013,.008)}};
+ if(model==='classic'){add(keyCapGeometry,paint,0)}
+ else if(['cat','bear','frog'].includes(model)){
+  add(shortCap,paint,0);E(paint,0,.35,0,.415,.255,.397);
+  if(model==='cat'){
+   for(const side of [-1,1]){shapeMesh(g,coneGeo,paint,side*.245,.59,-.045,.17,.32,.16,0,-Math.PI/2,side*-.24);shapeMesh(g,coneGeo,pink,side*.245,.60,.046,.10,.20,.06,0,-Math.PI/2,side*-.24)}
+   face(.43,.344);E(pink,0,.365,.395,.046,.028,.022);
+   for(const side of [-1,1]){E(pink,side*.245,.355,.302,.055,.022,.024);for(let j=0;j<2;j++)shapeMesh(g,sphereGeo,dark,side*.271,.39-j*.046,.302,.072,.009,.008,0,0,side*(j?-.14:.14))}
+  } else if(model==='bear'){
+   for(const side of [-1,1]){E(paint,side*.30,.54,-.05,.15,.145,.13);E(d(0xf4c699),side*.30,.56,.052,.09,.09,.036)}
+   face(.42,.35);E(white,0,.325,.37,.145,.091,.066);E(dark,0,.361,.427,.049,.031,.024);E(dark,0,.303,.425,.02,.032,.012);
+  } else {
+   for(const side of [-1,1]){E(paint,side*.215,.56,.04,.158,.16,.145);E(white,side*.215,.60,.137,.097,.102,.075);E(dark,side*.215,.60,.198,.045,.055,.022);E(pink,side*.24,.37,.32,.063,.027,.023)}
+   E(dark,0,.347,.397,.091,.02,.024);
   }
-} catch (error) {}
-
-function addKeyMesh(parent, geometry, material, y) {
-  const mesh = new T.Mesh(geometry, material);
-  mesh.position.y = y;
-  parent.add(mesh);
-  return mesh;
+ } else if(model==='paw'){
+  add(lowCap,paint,0);E(pink,0,.30,.13,.224,.102,.185);
+  for(let j=0;j<4;j++){const x=(j-1.5)*.18,z=-.22+Math.abs(j-1.5)*.065;E(pink,x,.28,z,.086,.095,.097)}
+ } else if(model==='donut'){
+  add(shortCap,d(0xe8b775),0);shapeMesh(g,torusGeo,d(0xd99c57),0,.32,0,1,1,1,Math.PI/2);
+  shapeMesh(g,torusGeo,paint,0,.39,0,.96,.96,.82,Math.PI/2);
+  for(let i=0;i<14;i++){let a=i*2*Math.PI/14;shapeMesh(g,sphereGeo,d([0xffd64e,0x77d6d1,0xfef9e7,0xb7a3ed][i%4]),Math.cos(a)*.293,.474,Math.sin(a)*.293,.038,.012,.015,0,-a,0)}
+ } else if(model==='flower'){
+  add(shortCap,white,0);
+  for(let j=0;j<6;j++){let a=j*Math.PI/3;shapeMesh(g,sphereGeo,paint,Math.cos(a)*.23,.34,Math.sin(a)*.23,.21,.14,.15,0,-a,0)}
+  E(d(0xffd45b),0,.39,0,.18,.16,.18);for(const side of [-1,1])E(dark,side*.058,.48,.09,.017,.023,.014);
+ } else if(model==='star'){
+  add(shortCap,d(0xf8e9bc),0);add(starGeo,paint,.17);
+  for(const side of [-1,1])E(dark,side*.078,.433,.017,.026,.010,.037);
+  E(pink,0,.432,.089,.037,.009,.021);
+ } else if(model==='duck'){
+  add(shortCap,white,0);E(paint,0,.33,-.06,.36,.22,.37);
+  E(paint,0,.54,.13,.24,.25,.23);E(orange,0,.47,.331,.125,.065,.13);
+  face(.58,.307,.106);E(paint,-.31,.4,-.27,.12,.105,.14);
+ } else if(model==='berry'){
+  add(shortCap,white,0);E(paint,0,.38,0,.36,.29,.36);
+  for(let j=0;j<3;j++)for(let i=0;i<8;i++){let a=i*Math.PI/4+j*.32,b=.26+j*.25,r=.34*Math.sin(b+1.0);E(d(0xffe2a0),r*Math.cos(a),.29+j*.12,r*Math.sin(a),.025,.033,.022)}
+  for(let j=0;j<5;j++){let a=j*Math.PI*2/5;shapeMesh(g,sphereGeo,leaf,Math.cos(a)*.13,.65,Math.sin(a)*.13,.19,.035,.075,0,-a,0)}E(leaf,0,.70,0,.035,.09,.035);
+ } else if(model==='sushi'){
+  add(shortCap,paint,0);for(let i=0;i<5;i++)E(paint,(i-2)*.13,.22,.25,.095,.095,.105);
+  add(sushiTop,d(0xff966f),.32);
+  for(let i=0;i<4;i++)shapeMesh(g,sphereGeo,white,(i-1.5)*.17,.415,0,.025,.014,.28,0,.36,0);
+ } else if(model==='cloud'){
+  add(shortCap,white,0);for(const [x,y,z,r] of [[-.24,.33,.02,.22],[.22,.34,.02,.24],[0,.42,-.06,.28],[0,.29,.20,.25]])E(paint,x,y,z,r,r*.80,r);
+  face(.34,.375,.13);E(pink,0,.27,.404,.038,.025,.013);
+ }
+ g.traverse(o=>{if(o.isMesh)o.userData.keyIndex=index});key.cap=g;keyFrameDirty=true;
 }
 
 function fitKeyCamera() {
@@ -268,12 +345,12 @@ function fitKeyCamera() {
   const width = stage.clientWidth, height = stage.clientHeight;
   if (!width || !height) return;
   const flat = 10 * Math.cos(orbit.elevation);
-  keyCamera.position.set(flat * Math.sin(orbit.azimuth), 10 * Math.sin(orbit.elevation) + .35, flat * Math.cos(orbit.azimuth));
+  keyCamera.position.set(flat * Math.sin(orbit.azimuth), 10 * Math.sin(orbit.elevation) + .46, flat * Math.cos(orbit.azimuth));
   keyCamera.lookAt(origin);
   keyCamera.updateMatrixWorld();
   let radiusX = 0, radiusY = 0;
   for (const x of [-keyWidth / 2, keyWidth / 2]) {
-    for (const y of [0, 1.17]) {
+    for (const y of [0, 1.58]) {
       for (const z of [-keyLength / 2, keyLength / 2]) {
         facing.set(x,y,z).applyMatrix4(keyCamera.matrixWorldInverse);
         radiusX = Math.max(radiusX, Math.abs(facing.x));
@@ -290,42 +367,26 @@ function fitKeyCamera() {
   keyCamera.updateProjectionMatrix();
 }
 
-function makeKeyBoard() {
-  keyBoard.clear();
-  capsByKey.length = 0;
-  pressedKeys.clear();
-  baseGeometry.forEach(geometry => geometry.dispose());
-  const quantity = keyConfig.count;
-  const columns = quantity === 9 ? 3 : Math.min(quantity, 4);
-  const rows = Math.ceil(quantity / columns);
-  const pitch = 1.085;
-  keyWidth = columns * pitch + .15;
-  keyLength = rows * pitch + .15;
-  baseGeometry = [
-    roundedBox(keyWidth, .274, keyLength, .065),
-    roundedBox(keyWidth - .071, .085, keyLength - .071, .027)
-  ];
-  addKeyMesh(keyBoard, baseGeometry[0], keyBaseMat, .066);
-  addKeyMesh(keyBoard, baseGeometry[1], keyPlateMat, .223);
-  contactShadow.scale.set(keyWidth * 1.68, keyLength * 1.65, 1);
-  for (let i = 0; i < quantity; i++) {
-    const seat = new T.Group();
-    seat.position.set((i % columns - (columns - 1) / 2) * pitch, 0, (Math.floor(i / columns) - (rows - 1) / 2) * pitch);
-    keyBoard.add(seat);
-    addKeyMesh(seat, lowerSwitch, lowerSwitchMat, .300);
-    addKeyMesh(seat, upperSwitch, upperSwitchMat, .413);
-    const led = addKeyMesh(seat, ledGeometry, ledMaterial, .373);
-    const capAssembly = new T.Group();
-    capAssembly.position.y = .623;
-    seat.add(capAssembly);
-    addKeyMesh(capAssembly, keyStem, keyStemMat, -.103);
-    const cap = addKeyMesh(capAssembly, keyCapGeometry, paintMaterial, 0);
-    cap.userData.keyIndex = i;
-    capsByKey.push({ cap, assembly:capAssembly, led, travel:0, velocity:0 });
-  }
-  fitKeyCamera();
+function makeKeyBoard(){
+ for(const key of capsByKey){key.paint.dispose();key.led.material.dispose()}
+ keyBoard.clear();capsByKey.length=0;pressedKeys.clear();baseGeometry.forEach(g=>g.dispose());
+ const quantity=keyConfig.count,columns=quantity===4?2:quantity===9?3:Math.min(quantity,4),rows=Math.ceil(quantity/columns),pitch=1.085;
+ keyWidth=columns*pitch+.15;keyLength=rows*pitch+.15;
+ baseGeometry=[roundedBox(keyWidth,.274,keyLength,.065),roundedBox(keyWidth-.071,.085,keyLength-.071,.027)];
+ addKeyMesh(keyBoard,baseGeometry[0],keyBaseMat,.066);addKeyMesh(keyBoard,baseGeometry[1],keyPlateMat,.223);
+ contactShadow.scale.set(keyWidth*1.68,keyLength*1.65,1);
+ for(let i=0;i<quantity;i++){
+  const seat=new T.Group();seat.position.set((i%columns-(columns-1)/2)*pitch,0,(Math.floor(i/columns)-(rows-1)/2)*pitch);keyBoard.add(seat);
+  addKeyMesh(seat,lowerSwitch,lowerSwitchMat,.300);addKeyMesh(seat,upperSwitch,upperSwitchMat,.413);
+  const led=addKeyMesh(seat,ledGeometry,ledMaterial.clone(),.36);led.visible=false;
+  const selection=addKeyMesh(seat,selectionGeo,selectionMat,.275);selection.visible=false;
+  const assembly=new T.Group();assembly.position.y=.623;seat.add(assembly);addKeyMesh(assembly,keyStem,keyStemMat,-.103);
+  const modelGroup=new T.Group();assembly.add(modelGroup);
+  const key={cap:modelGroup,modelGroup,assembly,led,selection,paint:paintMaterial.clone(),travel:0,velocity:0,flash:0,glow:0,swapStarted:0,swapPending:false};
+  capsByKey.push(key);makeCap(key,i);
+ }
+ fitKeyCamera();
 }
-
 const switchSounds = [
   { pitch: 3200, duration: .069, gain: .20, body: 430 },
   { pitch: 1240, duration: .087, gain: .17, body: 230 },
@@ -379,85 +440,101 @@ function switchSound(index, releasing = false) {
   } catch (error) {}
 }
 
-function updateKeyOptions() {
-  keyFrameDirty = true;
-  $('keycap-quantity').value = keyConfig.count;
-  $('keycap-minus').disabled = keyConfig.count <= 1;
-  $('keycap-plus').disabled = keyConfig.count >= 16;
-  $('keycap-switch').value = keyConfig.sound;
-  for (const option of ['led','finish','depth']) $('keycap-' + option).value = keyConfig[option];
-  for (const [i, button] of Array.from($('keycap-swatches').children).entries()) {
-    button.setAttribute('aria-pressed', String(i === keyConfig.paint));
-  }
-  paintMaterial.color.set(shades[keyConfig.paint][1]);
-  Object.assign(paintMaterial, finishes[keyConfig.finish]);
-  paintMaterial.transparent = paintMaterial.opacity < 1;
-  paintMaterial.depthWrite = !paintMaterial.transparent;
-  paintMaterial.needsUpdate = true;
-  const glow = ledColors[keyConfig.led];
-  ledMaterial.color.setHex(glow || 0x64827c);
-  ledMaterial.emissive.setHex(glow);
-  ledMaterial.emissiveIntensity = glow ? .93 : 0;
-  for (const key of capsByKey) key.led.visible = Boolean(glow);
+function updateKeyOptions(){
+ keyFrameDirty=true;
+ $('keycap-quantity').value=String(keyConfig.count);$('keycap-switch').value=String(keyConfig.sound);
+ $('keycap-led').value=keyConfig.led;$('auto-speed').value=keyConfig.speed;$('keycap-depth').value=keyConfig.depth;
+ const it=keyConfig.items[selectedKey];$('keycap-target').value=String(selectedKey);
+ $('selected-label').textContent=(selectedKey+1)+'번 키 · '+models.find(m=>m[0]===it.model)[1];
+ $('keycap-finish').value=it.finish;
+ Array.from($('keycap-swatches').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===it.paint)));
+ Array.from($('keycap-models').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(models[i][0]===it.model)));
+ capsByKey.forEach((key,i)=>{key.selection.visible=editing&&i===selectedKey;if(keyConfig.led==='none'){key.flash=0;key.led.visible=false}});
 }
-
-function saveKeyOptions(rebuild = false) {
-  if (rebuild) makeKeyBoard();
-  updateKeyOptions();
-  try { localStorage.setItem('wakppuKeycap', JSON.stringify(keyConfig)); } catch (error) {}
+function saveKeyOptions(){updateKeyOptions();try{localStorage.setItem('wakppuKeycap',JSON.stringify(keyConfig))}catch(e){}}
+function populateTargets(){
+ const select=$('keycap-target');select.replaceChildren();
+ for(let i=0;i<keyConfig.count;i++)select.add(new Option((i+1)+'번 키',i));
+ selectedKey=Math.min(selectedKey,keyConfig.count-1);
 }
-
-for (const [i,[label,color]] of shades.entries()) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'keycap-swatch';
-  button.style.setProperty('--sample',color);
-  button.setAttribute('aria-label',label);
-  button.title = label;
-  button.onclick = () => { keyConfig.paint = i; saveKeyOptions(); };
-  $('keycap-swatches').append(button);
+function selectKey(index){selectedKey=T.MathUtils.clamp(index,0,keyConfig.count-1);updateKeyOptions()}
+function replaceCap(model){
+ const it=keyConfig.items[selectedKey], key=capsByKey[selectedKey];
+ if(it.model===model)return;
+ it.model=model;it.paint=models.find(m=>m[0]===model)[2];key.swapStarted=performance.now();key.swapPending=true;
+ saveKeyOptions();
 }
-for (const key of keys) $('keycap-switch').add(new Option(key.name, key.id));
-$('keycap-switch').onchange = event => {
-  keyConfig.sound = Number(event.target.value);
-  saveKeyOptions();
-  switchSound(0);
+for(const [i,[id,label]] of models.entries()){
+ const button=document.createElement('button');button.type='button';button.className='model';button.setAttribute('aria-label',label);
+ const thumb=document.createElement('i');thumb.style.backgroundPosition=(i%4*100/3)+'% '+Math.floor(i/4)*50+'%';thumb.setAttribute('aria-hidden','true');button.append(thumb,document.createTextNode(label));
+ button.onclick=()=>replaceCap(id);$('keycap-models').append(button);
+}
+for(const [i,[label,color]] of shades.entries()){
+ const button=document.createElement('button');button.type='button';button.className='swatch';button.style.setProperty('--sample',color);button.setAttribute('aria-label',label);button.title=label;
+ button.onclick=()=>{keyConfig.items[selectedKey].paint=i;makeCap(capsByKey[selectedKey],selectedKey);saveKeyOptions()};$('keycap-swatches').append(button);
+}
+for(const key of keys)$('keycap-switch').add(new Option(key.name,key.id));
+$('keycap-switch').onchange=e=>{keyConfig.sound=Number(e.target.value);saveKeyOptions();switchSound(0)};
+$('keycap-led').onchange=e=>{keyConfig.led=e.target.value;saveKeyOptions()};
+$('keycap-finish').onchange=e=>{keyConfig.items[selectedKey].finish=e.target.value;makeCap(capsByKey[selectedKey],selectedKey);saveKeyOptions()};
+$('keycap-depth').onchange=e=>{keyConfig.depth=e.target.value;saveKeyOptions()};
+$('auto-speed').onchange=e=>{keyConfig.speed=e.target.value;saveKeyOptions()};
+$('keycap-target').onchange=e=>selectKey(Number(e.target.value));
+$('keycap-quantity').onchange=e=>{
+ const n=Number(e.target.value);if(!quantityOptions.includes(n)||n===keyConfig.count)return;
+ stopAuto();keyConfig.count=n;populateTargets();makeKeyBoard();saveKeyOptions();
 };
-for (const key of ['led','finish','depth']) {
-  $('keycap-' + key).onchange = event => { keyConfig[key] = event.target.value; saveKeyOptions(); };
+function setEditing(value){
+ editing=value;if(editing)stopAuto();pressedKeys.clear();grab=null;
+ $('keycap-settings').hidden=!editing;$('app').classList.toggle('editing',editing);
+ $('keycap-more').classList.toggle('on',editing);$('keycap-more').setAttribute('aria-expanded',String(editing));
+ $('keycap-more').textContent=editing?'교체 완료':'키캡 교체';
+ $('hint').textContent=editing?'바꾸고 싶은 키를 누르고, 아래에서 새 키캡을 골라주세요':'키를 눌러 타건 · 빈 공간을 드래그해서 시점 이동';
+ updateKeyOptions();requestAnimationFrame(()=>fitKeyCamera());
 }
-for (const [button, change] of [['keycap-minus',-1],['keycap-plus',1]]) {
-  $(button).onclick = () => {
-    const quantity = T.MathUtils.clamp(keyConfig.count + change,1,16);
-    if (keyConfig.count !== quantity) {
-      keyConfig.count = quantity;
-      saveKeyOptions(true);
-    }
-  };
+$('keycap-more').onclick=()=>setEditing(!editing);
+function stopAuto(){
+ if(!autoRunning)return;
+ autoRunning=false;releaseKey('auto');autoNext=0;autoRelease=0;
+ $('auto').setAttribute('aria-pressed','false');$('auto').classList.remove('on');$('auto').textContent='▶ 자동 ASMR';
 }
-$('keycap-more').onclick = event => {
-  const panel = $('keycap-settings');
-  panel.hidden = !panel.hidden;
-  event.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
-};
+function startAuto(){
+ if(editing)setEditing(false);autoRunning=true;autoLast=-1;autoRelease=0;autoNext=performance.now();
+ $('auto').setAttribute('aria-pressed','true');$('auto').classList.add('on');$('auto').textContent='Ⅱ 자동 멈춤';
+ // Run the first click from the user's gesture to unlock mobile audio.
+ processAuto(performance.now());
+}
+$('auto').onclick=()=>autoRunning?stopAuto():startAuto();
+function processAuto(now){
+ if(!autoRunning)return;
+ if(autoRelease&&now>=autoRelease){releaseKey('auto');autoRelease=0}
+ if(now<autoNext||pressedKeys.has('auto'))return;
+ const candidates=capsByKey.map((_,i)=>i).filter(i=>!Array.from(pressedKeys.values()).includes(i));
+ if(!candidates.length){autoNext=now+100;return}
+ let index=keyConfig.count===1?0:(Math.random()<.65?(autoLast+1)%keyConfig.count:candidates[Math.floor(Math.random()*candidates.length)]);
+ if(!candidates.includes(index))index=candidates[0];
+ autoLast=index;holdKey('auto',index);autoRelease=now+60+Math.random()*45;
+ const interval={slow:620,normal:320,fast:155}[keyConfig.speed];autoNext=now+interval*(.76+Math.random()*.50);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAuto();pressedKeys.clear();grab=null}});
 
 function keyAt(event) {
   const box = keyCanvas.getBoundingClientRect();
   aim.set((event.clientX-box.left)/box.width * 2 - 1, -(event.clientY-box.top)/box.height * 2 + 1);
-  ray.setFromCamera(aim,keyCamera);
-  const hit = ray.intersectObjects(capsByKey.map(key=>key.cap), false)[0];
+  keyScene.updateMatrixWorld(true);ray.setFromCamera(aim,keyCamera);
+  const hit = ray.intersectObjects(capsByKey.map(key=>key.cap), true)[0];
   return hit?.object.userData.keyIndex;
 }
 
 function holdKey(source, index) {
-  if (!capsByKey[index] || pressedKeys.has(source)) return;
+  if (!capsByKey[index] || pressedKeys.has(source) || editing) return;
   const alreadyHeld = Array.from(pressedKeys.values()).includes(index);
   pressedKeys.set(source,index);
   if (alreadyHeld) return;
   capsByKey[index].travel = keyDepth[keyConfig.depth] * .60;
   switchSound(index);
-  buzz(9);
-  completed();
+  const key=capsByKey[index];key.flash=1;key.glow=keyConfig.led==='rainbow'?new T.Color().setHSL(Math.random(),.9,.56).getHex():ledColors[keyConfig.led];keyFrameDirty=true;
+  if(source!=='auto'){buzz(9);completed()}
 }
 function releaseKey(source) {
   const index = pressedKeys.get(source);
@@ -471,7 +548,7 @@ keyCanvas.addEventListener('pointerdown',event=>{
   keyCanvas.focus({preventScroll:true});
   keyCanvas.setPointerCapture(event.pointerId);
   const index = keyAt(event);
-  if (index !== undefined) holdKey(event.pointerId,index);
+  if (index !== undefined) {if(editing)selectKey(index);else holdKey(event.pointerId,index)}
   else if (!grab) grab = {id:event.pointerId, x:event.clientX, y:event.clientY};
 });
 keyCanvas.addEventListener('pointermove',event=>{
@@ -494,33 +571,43 @@ keyCanvas.addEventListener('keydown',event=>{
   const index = event.code === 'Space' || event.code === 'Enter' ? 0 : keyCodes.indexOf(event.code);
   if (index < 0 || index >= keyConfig.count) return;
   event.preventDefault();
-  holdKey(event.code,index);
+  if(editing)selectKey(index);else holdKey(event.code,index);
 });
 window.addEventListener('keyup',event=>releaseKey(event.code));
-window.addEventListener('blur',()=>{ pressedKeys.clear(); grab=null; });
+window.addEventListener('blur',()=>{ stopAuto();pressedKeys.clear(); grab=null; });
 keyCanvas.addEventListener('blur',()=>{
-  for (const source of pressedKeys.keys()) if (typeof source === 'string') releaseKey(source);
+  for (const source of pressedKeys.keys()) if (typeof source === 'string'&&source!=='auto') releaseKey(source);
 });
 
-makeKeyBoard();
+populateTargets();makeKeyBoard();
 updateKeyOptions();
 keyCanvas.tabIndex=0;
 keyCanvas.setAttribute('aria-label','3D 키캡. 스페이스로 첫 키를 누를 수 있습니다.');
 function resize(){const width=stage.clientWidth,height=stage.clientHeight;if(!width||!height)return;renderer.setSize(width,height,false);fitKeyCamera();}
 new ResizeObserver(resize).observe(stage);resize();$('status').hidden=true;
-function renderKeyWorkshop(now) {
-  const dt = Math.min(.028, (now - keyFrame) / 1000 || .016);
-  keyFrame = now;
-  const active = new Set(pressedKeys.values());
-  let moving = false;
-  for (const [index,key] of capsByKey.entries()) {
-    const target = active.has(index) ? keyDepth[keyConfig.depth] : 0;
-    moving ||= Math.abs(target-key.travel) > .0001 || Math.abs(key.velocity) > .002;
-    key.velocity += ((target-key.travel)*520 - key.velocity*34)*dt;
-    key.travel += key.velocity*dt;
-    key.assembly.position.y = .623 - Math.max(-.018,key.travel);
+function renderKeyWorkshop(now){
+ processAuto(now);
+ const dt=Math.min(.032,(now-keyFrame)/1000||.016);keyFrame=now;
+ const active=new Set(pressedKeys.values());let moving=false;
+ for(const [index,key] of capsByKey.entries()){
+  const target=active.has(index)?keyDepth[keyConfig.depth]:0;
+  moving ||= Math.abs(target-key.travel)>.0001||Math.abs(key.velocity)>.002;
+  key.velocity+=((target-key.travel)*520-key.velocity*34)*dt;key.travel+=key.velocity*dt;
+  let lift=0;
+  if(key.swapStarted){
+   const age=now-key.swapStarted;
+   if(age<150)lift=.48*Math.sin(age/150*Math.PI/2);
+   else {if(key.swapPending){makeCap(key,index);key.swapPending=false}lift=.48*Math.max(0,1-(age-150)/240)**1.6}
+   if(age>=390){key.swapStarted=0;lift=0}moving=true;
   }
-  if (!softwareKeys || moving || keyFrameDirty) renderer.render(keyScene,keyCamera);
-  keyFrameDirty = false;
+  key.assembly.position.y=.623-Math.max(-.018,key.travel)+lift;
+  const prev=key.flash;key.flash=Math.max(active.has(index)?1:0,key.flash-dt*2.3);
+  const glow=keyConfig.led!=='none'&&key.flash>.015&&key.glow;
+  key.led.visible=!!glow;
+  if(glow){key.led.material.color.setHex(key.glow);key.led.material.emissive.setHex(key.glow);key.led.material.emissiveIntensity=.25+key.flash*1.4;}
+  if(prev!==key.flash||key.flash>0)moving=true;
+ }
+ if(moving||keyFrameDirty)renderer.render(keyScene,keyCamera);
+ keyFrameDirty=false;
 }
 function loop(now){renderKeyWorkshop(now);requestAnimationFrame(loop)}requestAnimationFrame(loop);
