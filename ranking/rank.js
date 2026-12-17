@@ -41,7 +41,7 @@ async function join(i){const c=await client();let {data,error}=await c.auth.getS
 async function leave(){await rpc('rank_leave');currentNickname=null;setOpt(false);markOffered();sessions.clear();const c=await client();await c.auth.signOut()}
 function begin(id){
  if(!games.some(g=>g.id===id))return;
- const ready=allowRanking();
+ const ready=Promise.resolve(readOpt());
  const state={score:0,last:0,busy:false,started:Date.now(),day:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),run:null};
  state.promise=ready.then(ok=>ok?identity():null).then(n=>n?rpc('rank_start',{p_game:id}):null).then(run=>{state.run=run;state.runReadyAt=Date.now();return run}).catch(()=>null);
  sessions.set(id,state);
@@ -64,7 +64,7 @@ async function send(id,score,continuous=false){
    try{ok=await rpc('rank_submit',{p_run:run,p_score:score});break}
    catch(error){if(attempt||!(error instanceof TypeError||!error?.code||String(error.code).startsWith('5')))throw error;await delay(650)}
   }
-  if(ok){state.last=Date.now();queueRankName(id,state,score,continuous);return true}
+  if(ok){state.last=Date.now();return true}
   return false;
  }catch{return false}finally{state.busy=false}
 }
@@ -189,7 +189,7 @@ function installStyle(){if(document.getElementById('kr-style'))return;const s=el
 #kr-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;max-width:calc(100vw - 24px);width:430px;max-height:85dvh;border:1px solid #e0e9e4;border-radius:22px;padding:18px;color:#213c34;background:#fff;font:14px/1.5 system-ui,sans-serif;overflow:auto;z-index:2147483647;box-shadow:0 12px 55px #162b3670}
 #kr-dialog::backdrop{background:#15251e99}#kr-dialog *{box-sizing:border-box}#kr-dialog button,#kr-dialog select{font:inherit;min-height:44px}#kr-dialog select{width:100%;border:1px solid #b8cec3;padding:8px;border-radius:10px;background:white;color:#213c34}#kr-dialog .kr-header{display:flex;align-items:center;justify-content:space-between;gap:10px}#kr-dialog h2{margin:0;font-size:21px;color:#213c34}#kr-dialog p{margin:8px 0;color:#435850}#kr-dialog .kr-close{color:#213c34;background:#edf3ef;border:0;border-radius:10px;padding:0 14px}#kr-dialog .kr-tabs{display:flex;gap:5px;margin:12px 0}#kr-dialog .kr-tabs button{flex:1;background:#eff4f1;border:0;border-radius:9px;color:#213c34}#kr-dialog .kr-tabs button[aria-pressed=true]{background:#17644e;color:white;font-weight:700}#kr-dialog .kr-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 8px;border-bottom:1px solid #e8efeb}#kr-dialog .kr-row span{overflow-wrap:anywhere}#kr-dialog .kr-me{background:#e6f6ed;border-radius:9px}#kr-dialog .kr-profile{background:#f2f7f4;border-radius:12px;padding:12px;margin:12px 0}#kr-dialog .kr-secondary{background:white;border:1px solid #b8cec3;border-radius:10px;color:#213c34;padding:8px 12px}#kr-dialog .kr-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 `,{id:'kr-style'});document.head.append(s)}
-function open(id,profileOnly=false){
+function open(id,profileOnly=false){if(!/^\/kids-games\/(?:index\.html)?$/.test(location.pathname))return;
  if(id&&id.startsWith('suika-'))id='suika';
  if(id&&!games.some(g=>g.id===id))return;
  if(nicknameDialogActive)return;installStyle();document.getElementById('kr-dialog')?.remove();const dialog=el('dialog',null,{id:'kr-dialog','aria-label':'온라인 랭킹'});
@@ -204,6 +204,6 @@ function open(id,profileOnly=false){
  const joinBtn=el('button','이해했어요 · 랭킹 참여',{class:'kr-button',type:'button'}),error=el('p','');joinBtn.onclick=async()=>{joinBtn.disabled=true;try{markOffered();await join(autoStyle());showProfile();refresh();window.dispatchEvent(new Event('kids-ranking-joined'))}catch{error.textContent='참여할 수 없어요. 연결 상태를 확인해 주세요.';joinBtn.disabled=false}};const controls=el('div',null,{class:'kr-controls'});controls.append(joinBtn);profile.append(el('p','별명은 자동으로 정해지며, 상위 3위에 들면 직접 정할 수 있어요.'),controls,error)}
  select.onchange=()=>{game=games.find(g=>g.id===select.value);refresh()};dialog.append(head,profile,...(profileOnly?[]:[select,tabs,rows,note]));document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');showProfile();refresh();
 }
-function button(target,id){if(id&&!games.some(g=>g.id===id))return;const parent=typeof target==='string'?document.querySelector(target):target;if(!parent||parent.querySelector('.kr-launch'))return;installStyle();const b=el('button',id?'🏆 랭킹':'🏆 온라인 랭킹',{class:'kr-launch',type:'button','aria-label':'온라인 랭킹'});b.onclick=e=>{e.stopPropagation();open(id)};parent.append(b);return b}
+function button(target,id){if(!/^\/kids-games\/(?:index\.html)?$/.test(location.pathname))return;if(id&&!games.some(g=>g.id===id))return;const parent=typeof target==='string'?document.querySelector(target):target;if(!parent||parent.querySelector('.kr-launch'))return;installStyle();const b=el('button',id?'🏆 랭킹':'🏆 온라인 랭킹',{class:'kr-launch',type:'button','aria-label':'온라인 랭킹'});b.onclick=e=>{e.stopPropagation();open(id)};parent.append(b);return b}
 window.KidsRank={begin,send,activity,best,open,button,games};
 })();
