@@ -15,7 +15,7 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .tray,.tray-piece,.board-piece,.board-piece .block{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tray-piece{cursor:grab}.tray-piece.dragging,.board-piece.dragging .block{cursor:grabbing}.ghost{z-index:1000;overflow:visible;pointer-events:none!important}.ghost .block{pointer-events:none!important}
 </style>
-<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=result-rank-2"></script>
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=hub-only-3"></script>
 <script defer src="https://ssw3200-ops.github.io/kids-games/auto-fullscreen.js"></script>
 </head>
 <body>
@@ -261,5 +261,5 @@ $('sound').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('
 const resize=new ResizeObserver(()=>{if(!drag){renderBoard();renderTray()}});resize.observe($('board'));resize.observe($('tray'));
 renderSound();newPuzzle();
 </script>
-<script>window.KidsRank?.button("header","gem")</script></body>
+</body>
 </html>
