@@ -298,13 +298,174 @@ const landscapeCache={key:'',canvas:document.createElement('canvas')};
 const landscapeImage=document.createElement('img');
 landscapeImage.onload=()=>{landscapeCache.key=''};
 landscapeImage.src='ocean-landscapes.webp?v=1';
+// Separate high-resolution, original art layers. These are sprites, not a flattened
+// scene: character, dock, rod, reel, water and line remain independently rendered.
+const harborPremium=document.createElement('img');
+const dockPremium=document.createElement('img');
+const anglerPremium=document.createElement('img');
+let anglerVariants=[];
+const artOk=img=>Boolean(img.complete&&img.naturalWidth>0&&img.naturalHeight>0);
+harborPremium.onload=()=>{landscapeCache.key=''};
+harborPremium.src='harbor-premium.webp?v=1';
+dockPremium.src='dock-premium.webp?v=1';
+anglerPremium.onload=()=>{anglerVariants=[]};
+anglerPremium.src='angler-premium.webp?v=1';
+function sourceForOutfit(outfit){
+ const id=clamp(Number(outfit)||0,0,3);
+ if(id===0||!artOk(anglerPremium))return anglerPremium;
+ if(anglerVariants[id])return anglerVariants[id];
+ // Color only saturated jacket materials and preserve skin, leather, trousers,
+ // highlights and texture. Compute once on demand, never per animation frame.
+ try{
+  const ci=document.createElement('canvas'),iw=anglerPremium.naturalWidth,ih=anglerPremium.naturalHeight;
+  ci.width=iw;ci.height=ih;
+  const cx=ci.getContext('2d',{willReadFrequently:true});cx.drawImage(anglerPremium,0,0);
+  const image=cx.getImageData(0,0,iw,ih),d=image.data;
+  const targets=[null,[.19,.48,.83],[.88,.35,.46],[.42,.28,.73]],tc=targets[id];
+  for(let i=0;i<d.length;i+=4){
+   if(d[i+3]<20)continue;
+   const j=i/4,x=(j%iw)/iw,y=Math.floor(j/iw)/ih;
+   if(y<.19||y>.60||x>.87||((x<.17)&&(y<.39))||((x<.31)&&(y>.37&&y<.46)))continue;
+   const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),delta=mx-mn;
+   if(mx!==r||delta<22||mx<38||g<b)continue;
+   const hue=60*(g-b)/delta,sat=delta/Math.max(1,mx);
+   if(hue<20||hue>58||sat<.44)continue;
+   const m=clamp((sat-.44)/.22,0,1)*clamp((hue-20)/10,0,1)*clamp((58-hue)/9,0,1);
+   const lum=.2126*r+.7152*g+.0722*b,grey=lum/255;
+   let lr=.2126*tc[0]+.7152*tc[1]+.0722*tc[2],gain=grey/Math.max(.1,lr);
+   const nr=clamp(tc[0]*gain*255,0,255),ng=clamp(tc[1]*gain*255,0,255),nb=clamp(tc[2]*gain*255,0,255);
+   d[i]=r*(1-m)+nr*m;d[i+1]=g*(1-m)+ng*m;d[i+2]=b*(1-m)+nb*m;
+  }
+  cx.putImageData(image,0,0);anglerVariants[id]=ci;return ci;
+ }catch{return anglerPremium}
+}
+function premiumDockGeometry(w,h){
+ const ratio=artOk(dockPremium)?dockPremium.naturalWidth/dockPremium.naturalHeight:1.59;
+ const dw=Math.min(h*1.11,w*.87),dh=dw/ratio;
+ // Let the near edge extend just beyond the viewport, as in the approved artwork.
+ return {x:w-dw*.94,y:h-dh*.83,w:dw,h:dh};
+}
+function renderPremiumDock(c,w,h,night){
+ if(!artOk(dockPremium))return null;
+ const g=premiumDockGeometry(w,h);
+ c.save();
+ if(night)c.filter='brightness(.61) saturate(.74) hue-rotate(5deg)';
+ c.drawImage(dockPremium,g.x,g.y,g.w,g.h);
+ c.restore();
+ return g;
+}
+function anglerLayout(x,y,height,t,remote=false){
+ const ratio=artOk(anglerPremium)?anglerPremium.naturalWidth/anglerPremium.naturalHeight:.516;
+ const width=height*ratio;
+ const tilt=remote?Math.sin(t*.9)*.007:Math.sin(t*1.15)*.006+(phase==='charge'?-.024*castPower:phase==='reel'?-tension*.023+Math.sin(t*8)*.007:0);
+ const scaleY=1+Math.sin(t*1.3)*.0025;
+ const cos=Math.cos(tilt),sin=Math.sin(tilt);
+ function pt(u,v){
+   const dx=(u-.50)*width,dy=(v-1)*height*scaleY;
+   return {x:x+dx*cos-dy*sin,y:y+dx*sin+dy*cos};
+ }
+ return {x,y,width,height,tilt,scaleY,upper:pt(.079,.331),lower:pt(.215,.414)};
+}
+function renderPremiumAngler(c,a,outfit,night,remote=false){
+ if(!artOk(anglerPremium))return false;
+ // Soft contact shadow and sun-direction cast shadow.
+ c.save();
+ c.globalAlpha=night?.20:.23;
+ const sg=c.createRadialGradient(a.x+a.width*.12,a.y+a.height*.002,0,a.x+a.width*.12,a.y+a.height*.002,a.width*.48);sg.addColorStop(0,'#14272f');sg.addColorStop(1,'#182b3200');
+ c.translate(a.x+a.width*.10,a.y+a.height*.004);c.scale(1,.30);
+ c.fillStyle=sg;
+ // Reset to local radial geometry; the shadow has a tight contact edge.
+ c.beginPath();c.ellipse(0,0,a.width*.55,a.width*.45,0,0,TAU);c.fillStyle='#26373555';c.fill();
+ c.restore();ellipse(c,a.x+a.width*.09,a.y-a.height*.014,a.width*.41,a.height*.012,night?'#15273869':'#2630375e');
+ c.save();
+ c.translate(a.x,a.y);c.rotate(a.tilt);c.scale(1,a.scaleY);
+ if(night)c.filter='brightness(.66) saturate(.77) hue-rotate(3deg)';
+ c.drawImage(sourceForOutfit(outfit),-a.width*.50,-a.height,a.width,a.height);
+ c.restore();
+ if(remote){c.save();c.font='700 11px system-ui';c.textAlign='center';c.fillStyle='#153b4b99';const labelY=a.y-a.height-12;c.fillRect(a.x-17,labelY-10,34,15);c.fillStyle='#fff';c.fillText('친구',a.x,labelY+1);c.restore()}
+ return true;
+}
+function cubicAt(a,b,c,d,t){
+ const q=1-t;return {x:q*q*q*a.x+3*q*q*t*b.x+3*q*t*t*c.x+t*t*t*d.x,y:q*q*q*a.y+3*q*q*t*b.y+3*q*t*t*c.y+t*t*t*d.y};
+}
+function strokeSegment(c,a,b,color,width){
+ c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+function rodGeometry(a,w,h,t,remote=false){
+ const up=a.upper,lower=a.lower,L=Math.min(a.height*1.13,w*.64),baseDir=Math.atan2(up.y-lower.y,up.x-lower.x);
+ let angle=-2.38,bend=.0;
+ if(!remote&&phase==='charge'){angle=-1.93-.16*castPower;bend=.11*castPower}
+ if(!remote&&phase==='cast'){
+   const p=clamp((performance.now()-castStart)/900,0,1);angle=-2.38+.53*Math.sin(p*Math.PI);bend=.17*Math.sin(p*Math.PI)
+ }
+ if(!remote&&phase==='reel'){angle=-2.35-.16*tension+.07*Math.sin(t*9);bend=.14*tension+.026*Math.sin(t*12)}
+ if(!remote&&phase==='bite'){angle=-2.38+.055*Math.sin(t*17);bend=.055*Math.sin(t*17)}
+ if(!remote&&phase==='wait')angle+=Math.sin(t*1.5)*.012;
+ const tip={x:Math.max(w*.035,up.x+Math.cos(angle)*L),y:Math.max(h*.055,up.y+Math.sin(angle)*L+L*bend)};
+ const p1={x:up.x+Math.cos(baseDir)*L*.26,y:up.y+Math.sin(baseDir)*L*.26};
+ const p2={x:up.x+(tip.x-up.x)*.72,y:up.y+(tip.y-up.y)*.78-L*bend*.5};
+ const butt={x:lower.x+Math.cos(baseDir+Math.PI)*a.height*.10,y:lower.y+Math.sin(baseDir+Math.PI)*a.height*.10};
+ return {up,lower,p1,p2,tip,butt,angle,baseDir,L};
+}
+function renderPremiumRod(c,a,r,night,rodID){
+ const H=a.height,scale=H/270,up=r.up,lower=r.lower;
+ const shaft=['#596867','#344e58','#314550','#645677'][rodID]||'#364650';
+ c.save();c.lineCap='round';c.lineJoin='round';
+ // Cork/split-grip and realistic graphite taper. Grip goes behind fingers.
+ strokeSegment(c,r.butt,up,night?'#2c303b':'#292a2a',8.5*scale);
+ strokeSegment(c,r.butt,up,night?'#746b57':'#bd9564',6.1*scale);
+ strokeSegment(c,{x:r.butt.x-1.2*scale,y:r.butt.y-1.2*scale},{x:up.x-1.2*scale,y:up.y-1.2*scale},night?'#a39170':'#eac79a',1.35*scale);
+ for(let j=0;j<8;j++){
+  const f=j/8,x=r.butt.x+(up.x-r.butt.x)*f,y=r.butt.y+(up.y-r.butt.y)*f;
+  strokeSegment(c,{x:x-1.4*scale,y:y+1.2*scale},{x:x+1.3*scale,y:y-1.2*scale},'#4f382a40',.85*scale)
+ }
+ // Segmented strokes make a true tapered shaft with a metal highlight.
+ let prev=up;
+ for(let i=1;i<=26;i++){
+  const q=i/26,p=cubicAt(up,r.p1,r.p2,r.tip,q),th=(3.9-3.15*q)*scale;
+  strokeSegment(c,prev,p,'#1e282a',th+1.15*scale);
+  strokeSegment(c,prev,p,night?'#748e9a':shaft,th);
+  strokeSegment(c,{x:prev.x-.35*scale,y:prev.y-.55*scale},{x:p.x-.35*scale,y:p.y-.55*scale},night?'#b0bdc7':'#e6e0d1',Math.max(.3,th*.29));
+  prev=p
+ }
+ // Fine metal line-guide rings attached to the flexing rod.
+ for(const q of [.20,.39,.58,.76,.91,.995]){
+  const p=cubicAt(up,r.p1,r.p2,r.tip,q),pp=cubicAt(up,r.p1,r.p2,r.tip,Math.max(0,q-.015)),ang=Math.atan2(p.y-pp.y,p.x-pp.x);
+  c.save();c.translate(p.x,p.y);c.rotate(ang);
+  const rr=(2.6-1.25*q)*scale;strokeSegment(c,{x:0,y:0},{x:0,y:rr*2.0},'#353b3d',1.1*scale);
+  c.beginPath();c.ellipse(0,rr*1.8,rr*.74,rr,0,0,TAU);c.strokeStyle=night?'#c0c6c9':'#d5d8d5';c.lineWidth=.9*scale;c.stroke();c.restore();
+ }
+ c.restore();
+}
+function renderPremiumReel(c,a,r,night,t,remote=false){
+ const sc=a.height/270,grip={x:(r.lower.x+r.up.x)*.5,y:(r.lower.y+r.up.y)*.5};
+ // Put the spinning reel under the rod in open space, just outside the lower hand.
+ const next={x:grip.x-12*sc,y:grip.y+18*sc};
+ c.save();c.translate(next.x,next.y);c.rotate(-.26);
+ const base=night?'#38434b':'#333b40',metal=night?'#8a9ba6':'#d7d9d3';
+ const body=gradient(c,-8*sc,-9*sc,7*sc,12*sc,[[0,'#13252d'],[.36,metal],[.67,base],[1,'#101e26']]);
+ strokeSegment(c,{x:8*sc,y:0},{x:15*sc,y:-11*sc},base,4.2*sc);
+ ellipse(c,0,0,10.2*sc,8.2*sc,'#1b252b',-.34);
+ ellipse(c,0,0,9.1*sc,7.4*sc,body,-.34);
+ let spool=c.createRadialGradient(-3*sc,-3*sc,1*sc,0,0,8.5*sc);
+ spool.addColorStop(0,night?'#d1c49f':'#fff0c5');spool.addColorStop(.37,'#bf9b54');spool.addColorStop(.57,'#675339');spool.addColorStop(.74,night?'#85939b':'#d1d9da');spool.addColorStop(1,'#303b40');
+ ellipse(c,-1*sc,-1.3*sc,7.3*sc,6.1*sc,spool,-.34);
+ c.beginPath();c.ellipse(0,0,10.5*sc,7.6*sc,-.34,Math.PI*.08,Math.PI*1.65);c.strokeStyle=metal;c.lineWidth=1.15*sc;c.stroke();
+ const rot=!remote&&phase==='reel'?t*9:.42;
+ strokeSegment(c,{x:1*sc,y:1*sc},{x:Math.cos(rot)*10.5*sc,y:Math.sin(rot)*10.5*sc},base,2*sc);
+ ellipse(c,Math.cos(rot)*10.5*sc,Math.sin(rot)*10.5*sc,2.2*sc,3.1*sc,base,rot);
+ c.restore();
+}
+
 function paintLandscapeArt(c,w,h,night){
- if(!landscapeImage.complete||!landscapeImage.naturalWidth)return false;
- const tw=landscapeImage.naturalWidth/2,th=landscapeImage.naturalHeight/3,tx=(spot%2)*tw,ty=Math.floor(spot/2)*th;
- let sw=Math.min(tw-2,(th-2)*(w/h)),sx=tx+(tw-sw)*(spot===0?.64:.5);
+ const dedicated=spot===0&&artOk(harborPremium);
+ const art=dedicated?harborPremium:landscapeImage;
+ if(!artOk(art))return false;
+ const tw=dedicated?art.naturalWidth:art.naturalWidth/2,th=dedicated?art.naturalHeight:art.naturalHeight/3,tx=dedicated?0:(spot%2)*tw,ty=dedicated?0:Math.floor(spot/2)*th;
+ let sw=Math.min(tw-2,(th-2)*(w/h)),sx=tx+(tw-sw)*(dedicated?.53:.5);
  c.save();
  if(night&&spot!==5)c.filter='brightness(.46) saturate(.68) hue-rotate(12deg)';
- c.drawImage(landscapeImage,sx,ty+1,sw,th-2,0,0,w,h);
+ c.drawImage(art,sx,ty+1,sw,th-2,0,0,w,h);
  c.restore();
  if(night&&spot!==5){let tint=gradient(c,0,0,0,h,[[0,'#10285c72'],[.4,'#122a4e20'],[1,'#15254226']]);c.fillStyle=tint;c.fillRect(0,0,w,h);for(let i=0;i<32;i++){let x=rand(i+121)*w,y=rand(i+58)*h*.27;ellipse(c,x,y,.5+rand(i+2)*.8,.5+rand(i+2)*.8,'#d8e8ffc0')}}
  return true
@@ -380,13 +541,13 @@ function drawPerson(c,x,y,s,outfit,t,remote=false){
  c.restore();return [x-44*s,y-47*s+(Math.sin(t*1.7)*1.4)*s]
 }
 function drawFishing(t){
- let g=getCanvas($('fishingCanvas'));if(!g)return;let[c,w,h]=g,y=h*.39,night=state.night||spot===5,sunset=spot===4&&!night,key=[w,h,night,spot,window.devicePixelRatio].join(':');
+ let g=getCanvas($('fishingCanvas'));if(!g)return;let[c,w,h]=g,y=h*(spot===0&&artOk(harborPremium)?.35:.39),night=state.night||spot===5,sunset=spot===4&&!night,key=[w,h,night,spot,window.devicePixelRatio].join(':');
  if(landscapeCache.key!==key){landscapeCache.key=key;let can=landscapeCache.canvas;can.width=Math.ceil(w*1.5);can.height=Math.ceil(h*1.5);let cx=can.getContext('2d');cx.setTransform(1.5,0,0,1.5,0,0);if(!paintLandscapeArt(cx,w,h,night))landscape(cx,w,h,night)}
  c.drawImage(landscapeCache.canvas,0,0,w,h);
- const hasArt=landscapeImage.complete&&landscapeImage.naturalWidth>0;
+ const hasArt=artOk(landscapeImage)||(spot===0&&artOk(harborPremium));
  if(hasArt){
  // Distort the painterly water in moving, overlapping bands; retain the sharp horizon.
- const src=landscapeCache.canvas,syScale=src.height/h,step=Math.max(5,(h-y)/30);
+ const src=landscapeCache.canvas,syScale=src.height/h,step=Math.max(7,(h-y)/22);
  for(let at=y+2;at<h;at+=step){let depth=(at-y)/(h-y),height=Math.min(step+1,h-at),shift=Math.sin(t*1.35+at*.052)*depth*4.5+Math.sin(t*.77-at*.039)*depth*2;c.drawImage(src,0,at*syScale,src.width,height*syScale,-Math.abs(shift)+shift*.45,at,w+Math.abs(shift)*2,height)}
  }
  // Perspective-scaled moving wave bands and glitter, avoiding heavy per-pixel shaders.
@@ -395,13 +556,35 @@ function drawFishing(t){
  let sunx=w*.66;for(let i=0;i<(hasArt?0:33);i++){let z=i/32,yy=y+z*z*(h-y),xx=sunx+(rand(i+40)-.5)*(18+z*w*.40),ww=4+z*34;path(c,q=>{q.moveTo(xx-ww/2,yy);q.lineTo(xx+ww/2,yy)},null,night?`rgba(220,234,255,${.12+Math.sin(t+i)*.04})`:`rgba(255,238,181,${.22+Math.sin(t+i)*.08})`,.8+z*.9)}
  // Tiny birds, foreground platform and original modelled character silhouette.
  for(let i=0;i<(night?0:4);i++){let bx=((t*11+i*67)% (w+70))-30,by=y*.43+rand(i)*y*.32;path(c,q=>{q.moveTo(bx-6,by+2);q.quadraticCurveTo(bx-3,by-3-Math.sin(t*4+i)*2,bx,by);q.quadraticCurveTo(bx+3,by-3-Math.sin(t*4+i)*2,bx+6,by+2)},null,'#4e6c796e',1)}
- drawDock(c,w,h,night);
- let s=Math.max(.69,Math.min(w/670,h/460)*1.14),px=w*.83,py=h*.88;
- let others=remoteAnglers.filter(a=>a.spot===spot).slice(0,3);others.forEach((a,i)=>drawPerson(c,w*(.95-i*.066),h*(.76+i*.035),s*.65,a.outfit,t+i,true));
- let [hx,hy]=drawPerson(c,px,py,s,state.outfit,t);
- let charge=phase==='charge',fishing=['cast','wait','bite','reel','result'].includes(phase),tipx=hx-(charge?30:120)*s,tipy=hy-(charge?96:105)*s;
- if(phase==='reel'){tipx=hx-106*s;tipy=hy-(90+20*Math.sin(t*11))*s}
- let rodCol=state.rod===0?'#b2a36c':state.rod===3?'#dec4ff':'#a4d7d1';path(c,q=>{q.moveTo(hx,hy);q.quadraticCurveTo(hx-53*s,hy-55*s,tipx,tipy)},null,'#203e47',4*s);path(c,q=>{q.moveTo(hx,hy);q.quadraticCurveTo(hx-53*s,hy-55*s,tipx,tipy)},null,rodCol,2.3*s);ellipse(c,hx+3*s,hy+1*s,6*s,6*s,'#26464e');ellipse(c,hx+2*s,hy+1*s,3.5*s,3.5*s,'#c5d8ce');
+ // Separate dock, character sprites, dynamic rod and line.
+ let dock=renderPremiumDock(c,w,h,night);
+ if(!dock)drawDock(c,w,h,night);
+ let s=Math.max(.69,Math.min(w/670,h/460)*1.14);
+ let px=dock?dock.x+dock.w*.52:w*.83,py=dock?dock.y+dock.h*.69:h*.88;
+ let hx,hy,tipx,tipy;
+ let fishing=['cast','wait','bite','reel','result'].includes(phase);
+ let others=remoteAnglers.filter(a=>a.spot===spot).slice(0,3);
+ if(artOk(anglerPremium)&&dock){
+  const height=Math.min(h*.52,dock.w*.57,w*.53);
+  others.forEach((a,i)=>{
+   const ax=dock.x+dock.w*(.76-i*.14),ay=dock.y+dock.h*(.40+i*.072);
+   const remoteLayout=anglerLayout(ax,ay,height*.66,t+i,true),rr=rodGeometry(remoteLayout,w,h,t+i,true);
+   renderPremiumRod(c,remoteLayout,rr,night,0);
+   renderPremiumAngler(c,remoteLayout,a.outfit,night,true);
+   renderPremiumReel(c,remoteLayout,rr,night,t+i,true);
+  });
+  const main=anglerLayout(px,py,height,t),r=rodGeometry(main,w,h,t);
+  renderPremiumRod(c,main,r,night,state.rod);
+  renderPremiumAngler(c,main,state.outfit,night);
+  renderPremiumReel(c,main,r,night,t);
+  hx=r.up.x;hy=r.up.y;tipx=r.tip.x;tipy=r.tip.y;
+ }else{
+  others.forEach((a,i)=>drawPerson(c,w*(.95-i*.066),h*(.76+i*.035),s*.65,a.outfit,t+i,true));
+  [hx,hy]=drawPerson(c,px,py,s,state.outfit,t);
+  const charge=phase==='charge';tipx=hx-(charge?30:120)*s;tipy=hy-(charge?96:105)*s;
+  if(phase==='reel'){tipx=hx-106*s;tipy=hy-(90+20*Math.sin(t*11))*s}
+  let rodCol=state.rod===0?'#b2a36c':state.rod===3?'#dec4ff':'#a4d7d1';path(c,q=>{q.moveTo(hx,hy);q.quadraticCurveTo(hx-53*s,hy-55*s,tipx,tipy)},null,'#203e47',5*s);path(c,q=>{q.moveTo(hx,hy);q.quadraticCurveTo(hx-53*s,hy-55*s,tipx,tipy)},null,rodCol,2.5*s);ellipse(c,hx+3*s,hy+1*s,6*s,6*s,'#26464e');ellipse(c,hx+2*s,hy+1*s,3.5*s,3.5*s,'#c5d8ce');
+ }
  if(fishing){
  let dist=clamp(castPower,0,1),targetX=w*(.56-dist*.34),targetY=h*(.68-dist*.19),bx=targetX,by=targetY+Math.sin(t*2.3)*2.0;
  if(phase==='cast'){let p=clamp((performance.now()-castStart)/900,0,1);bx=tipx+(targetX-tipx)*p;by=tipy+(targetY-tipy)*p-Math.sin(p*Math.PI)*h*.19}
