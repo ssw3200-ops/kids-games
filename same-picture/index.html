@@ -55,7 +55,7 @@ h1{color:#214d57;text-shadow:0 4px #fff;letter-spacing:-.07em}
 .pill{border-color:#efe7d5;box-shadow:0 3px #eae0c9}.action{background:#198d80;box-shadow:0 5px #116a60}.big-score{color:#198d80}
 @media(min-width:761px){.boards:not(.duel) .pair{max-width:min(860px,calc((100dvh - 205px)*2))}}
 </style>
-<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=result-rank-2"></script>
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=hub-only-3"></script>
 <script defer src="https://ssw3200-ops.github.io/kids-games/auto-fullscreen.js"></script>
 </head>
 <body>
@@ -105,5 +105,5 @@ function finish(player){if(mode==='solo')window.KidsRank?.send('same-picture',Ma
 document.querySelectorAll('[data-art]').forEach(el=>{const img=document.createElement('img');img.alt='';img.src=ART[Number(el.dataset.art)];el.append(img)});
 $('soloBtn').onclick=()=>start('solo');$('duelBtn').onclick=()=>start('duel');$('homeBtn').onclick=goHome;$('back').onclick=goHome;$('again').onclick=()=>start(mode);$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent=sound?'🔊':'🔇';$('soundBtn').setAttribute('aria-pressed',String(sound));$('soundBtn').setAttribute('aria-label',sound?'소리 끄기':'소리 켜기');if(sound){initAudio();play('correct')}};
 </script>
-<script>window.KidsRank?.button("#home","same-picture")</script></body>
+</body>
 </html>
