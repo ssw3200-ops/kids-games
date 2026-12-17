@@ -56,7 +56,7 @@ h1{margin:0;font-size:clamp(23px,4.8vw,34px);letter-spacing:-1.6px;line-height:1
 .hub-link{display:grid;place-items:center;text-decoration:none;color:inherit}
 @media(max-width:380px){.char-panel{padding:16px 12px}.char-grid{gap:6px}.char-option{font-size:11px}.char-tabs{margin:8px 0}.char-tab{padding:6px;font-size:12px}.char-tab img{width:30px;height:30px}.char-panel h2{font-size:23px}}
 </style>
-<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=result-rank-2"></script>
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=hub-only-3"></script>
 <script defer src="https://ssw3200-ops.github.io/kids-games/auto-fullscreen.js"></script>
 </head>
 <body>
@@ -157,5 +157,5 @@ let start=positions[i],target=ladders[start]||snakes[start];if(target){let up=Bo
 if(positions[i]===30){celebrate(i);return}turn=1-i;busy=false;updateTurn();say(players[turn].emoji+' '+players[turn].name+' 차례!');if(mode==='solo'&&turn===1){await sleep(950);if(run===session&&!busy&&!finished&&turn===1)play(true)}}
 $('solo').addEventListener('click',()=>choose('solo'));$('duo').addEventListener('click',()=>choose('duo'));$('charBack').addEventListener('click',menu);$('charStart').addEventListener('click',()=>start(mode));$('roll').addEventListener('click',()=>play());$('home').addEventListener('click',menu);$('change').addEventListener('click',menu);$('again').addEventListener('click',()=>start(mode));$('sound').addEventListener('click',()=>{muted=!muted;$('sound').textContent=muted?'🔇':'🔊';$('sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');if(!muted){unlock();sfx('step')}});layout();
 </script>
-<script>window.KidsRank?.button("header","snake")</script></body>
+</body>
 </html>
