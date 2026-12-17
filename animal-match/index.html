@@ -101,7 +101,7 @@ h1{color:#28583f;text-shadow:0 3px 0 #dce9d5;position:relative;letter-spacing:-.
 @media(orientation:landscape) and (max-height:650px){.hero{height:78px}.hero-card{width:72px;height:80px;padding:3px}.mode{min-height:90px}.mode-animals{height:35px}.board{padding:5px}.game-head{padding:10px 8px}}
 
 </style>
-<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=result-rank-2"></script>
+<script src="https://ssw3200-ops.github.io/kids-games/ranking/rank.js?v=hub-only-3"></script>
 <script defer src="https://ssw3200-ops.github.io/kids-games/auto-fullscreen.js"></script>
 </head>
 <body>
@@ -168,5 +168,5 @@ function showWin(){window.KidsRank?.send('animal-match',Math.max(1,Math.round(10
 document.querySelectorAll('[data-pairs]').forEach(b=>b.addEventListener('click',()=>begin(Number(b.dataset.pairs))));$('home').addEventListener('click',showStart);$('levels').addEventListener('click',showStart);$('chooseAgain').addEventListener('click',showStart);$('restart').addEventListener('click',()=>begin(pairs));$('again').addEventListener('click',()=>begin(pairs));$('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'🔊':'🔇';$('sound').setAttribute('aria-pressed',String(soundOn));$('sound').setAttribute('aria-label',soundOn?'소리 끄기':'소리 켜기');$('sound').title=$('sound').getAttribute('aria-label');if(soundOn){wakeAudio();flipSound()}});
 overlay.addEventListener('keydown',e=>{if(e.key==='Tab'){const buttons=[$('again'),$('chooseAgain')];if(e.shiftKey&&document.activeElement===buttons[0]){e.preventDefault();buttons[1].focus()}else if(!e.shiftKey&&document.activeElement===buttons[1]){e.preventDefault();buttons[0].focus()}}});
 </script>
-<script>window.KidsRank?.button("header","animal-match")</script></body>
+</body>
 </html>
