@@ -4,11 +4,7 @@
   "short_name": "게임허브",
   "start_url": "/kids-games/",
   "scope": "/kids-games/",
-  "display": "fullscreen",
-  "display_override": [
-    "fullscreen",
-    "standalone"
-  ],
+  "display": "browser",
   "background_color": "#ffffff",
   "theme_color": "#cceeff",
   "icons": [
