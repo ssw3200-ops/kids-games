@@ -55,6 +55,13 @@ function earField(){
  oval(b,270,574,94,94,radial(b,270,574,94,[[0,'#f1bfa480'],[.6,'#db987340'],[1,'#d9947300']]));
  let r=rng(900+level);for(let k=0;k<6400;k++){let x=r()*W,y=r()*H;b.globalAlpha=.04+r()*.09;oval(b,x,y,.65+r()*1.4,.55+r(),'#59362b');oval(b,x-.5,y-1,.6,.5,'#ffe8ce')};b.globalAlpha=1;b.restore();
 }
+const saveKey=()=>'seailab.cleanAsmr.'+mode;
+function saveStage(){try{const done=targets.flatMap((t,i)=>t.done?[i]:[]);localStorage.setItem(saveKey(),JSON.stringify(done.length===total?{level:level+1,done:[]}:{level,done}))}catch{}}
+function resume(){
+ let saved=null;try{saved=JSON.parse(localStorage.getItem(saveKey())||'null')}catch{}
+ const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok?saved.level:1);
+ if(ok&&Array.isArray(saved.done)&&saved.done.length<total){saved.done.forEach(i=>{if(targets[i])targets[i].done=true});update()}
+}
 function reset(newLevel=1){
  level=newLevel;active=null;point=null;fx=[];doneAt=0;ready=false;rand=rng(8903+level*953+(mode==='ear'?420:0));targets=[];selected=0;const ear=mode==='ear';
  ear?earField():skinField();
@@ -105,13 +112,14 @@ function draw(now){
  frame=requestAnimationFrame(draw);
 }
 function coords(e){let r=c.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=(r.width-W*s)/2,oy=(r.height-H*s)/2;return{x:(e.clientX-r.left-ox)/s,y:(e.clientY-r.top-oy)/s}}
-function complete(t,p){if(t.done)return;t.done=true;fx.push({x:p.x,y:p.y,t,start:performance.now()});active=null;point=null;ready=false;sound('pop');if(navigator.vibrate)navigator.vibrate(23);update();hint('시원하게 제거 성공!');}
+function complete(t,p){if(t.done)return;t.done=true;fx.push({x:p.x,y:p.y,t,start:performance.now()});active=null;point=null;ready=false;sound('pop');if(navigator.vibrate)navigator.vibrate(23);update();saveStage();hint('시원하게 제거 성공!');}
 c.addEventListener('pointerdown',e=>{if(active||!$('#modal').hidden)return;e.preventDefault();let p=coords(e);let t=targets.filter(v=>!v.done).sort((a,b)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y))[0];if(!t||Math.hypot(p.x-t.x,p.y-t.y)>t.r+27){hint('눈에 보이는 대상을 선택하세요');return;}if(t.type!==selected){hint(t.type===1?'정밀 핀셋으로 바꿔보세요':'다른 도구로 바꿔보세요');return;}
  active=t;pressAt=performance.now();point=p;ready=false;c.setPointerCapture(e.pointerId);sound('grip');});
 c.addEventListener('pointermove',e=>{if(active)point=coords(e)});
 function release(e){if(active){let p=coords(e);if(ready&&Math.hypot(p.x-active.x,p.y-active.y)>=72){complete(active,p);return;}active=null;ready=false;point=null;hint('충분히 누른 다음 당겨보세요')}}
 c.addEventListener('pointerup',release);c.addEventListener('pointercancel',()=>{active=null;point=null;ready=false});c.addEventListener('lostpointercapture',()=>{active=null;point=null;ready=false});
-document.querySelectorAll('[data-mode]').forEach(v=>v.onclick=()=>{mode=v.dataset.mode;try{history.replaceState(null,'','?mode='+mode)}catch{}reset(1)});
+document.querySelectorAll('[data-mode]').forEach(v=>v.onclick=()=>{mode=v.dataset.mode;try{history.replaceState(null,'','?mode='+mode)}catch{}resume()});
 $('#sound').onclick=()=>{muted=!muted;$('#sound').textContent=muted?'×':'♪';$('#sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');if(!muted)sound('grip')};
-$('#restart').onclick=()=>reset(1);$('#next').onclick=()=>reset(level+1);reset();requestAnimationFrame(draw);
+// First tap restarts this stage; tapping again before removing anything goes back to stage 1.
+$('#restart').onclick=()=>{const again=level>1&&!targets.some(t=>t.done);reset(again?1:level);saveStage();if(level>1)hint('한 번 더 누르면 1단계부터 시작해요')};$('#next').onclick=()=>{reset(level+1);saveStage()};resume();requestAnimationFrame(draw);
 </script></body></html>

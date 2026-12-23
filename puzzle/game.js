@@ -8,6 +8,18 @@ try{stars=Math.max(0,Number(localStorage.getItem('mongle-puzzle-stars'))||0);sou
 $('starCount').textContent=stars;$('sound').textContent=sound?'🔊':'🔇';
 const images=new Map();function getImage(id){if(!images.has(id)){const im=new Image();im.src=WORLDS[id].file;images.set(id,im)}return images.get(id)}
 function store(){try{localStorage.setItem('mongle-puzzle-stars',String(stars));localStorage.setItem('mongle-puzzle-sound',sound?'on':'off');localStorage.setItem('mongle-puzzle-finished',JSON.stringify([...finished]))}catch{}}
+// One unfinished puzzle is kept, so it can be continued after the page is closed.
+const PLAY_KEY='mongle-puzzle-playing';
+function saveGame(){try{localStorage.setItem(PLAY_KEY,JSON.stringify({file:WORLDS[world].file,n,order,placed:[...placed],rotations:[...rotations]}))}catch{}}
+function clearGame(){try{localStorage.removeItem(PLAY_KEY)}catch{}}
+function loadGame(){
+ try{
+  const s=JSON.parse(localStorage.getItem(PLAY_KEY)||'null');if(!s||![2,3,4,6].includes(s.n))return null;
+  const w=WORLDS.findIndex(x=>x.file===s.file),total=s.n*s.n,valid=i=>Number.isInteger(i)&&i>=0&&i<total;
+  if(w<0||s.order.length!==total||new Set(s.order).size!==total||!s.order.every(valid)||!s.placed.every(valid)||s.placed.length>=total)return null;
+  return {world:w,n:s.n,order:s.order,placed:s.placed,rotations:s.rotations.filter(([i,r])=>valid(i)&&[0,1,2,3].includes(r))};
+ }catch{return null}
+}
 function tone(type='ok'){
  if(!sound)return;
  try{audio ||= new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});let notes=type==='win'?[523,659,784,1046]:type==='ok'?[570,800]:[280,220];
@@ -99,13 +111,15 @@ $('randomWorld').addEventListener('click',()=>{let a=galleryItems().filter(({i})
 function setFeedback(text){$('feedback').textContent=text}
 const themeNames={adventure:['🦖','모험'],magic:['👑','마법'],vehicles:['🚗','탈것'],pets:['🐰','동물'],sweets:['🍰','간식'],nature:['🌈','자연']};
 function applyTheme(){const group=WORLDS[world].group;document.body.dataset.theme=group;$('themeIcon').textContent=themeNames[group]?.[0]||'🧩';}
-function start(){
+function start(fresh=false){
  clearTimeout(phaseTimer);clearTimeout(peekTimer);peekActive=false;phase='ready';rotations.clear();
  clearTimeout(completeTimer);endDrag();generation++;const serial=generation;placed.clear();selected=null;hinted=null;hintActive=false;$('hint').classList.remove('active');closeModal();order=scramble(n*n);if(n===6){order.forEach(id=>rotations.set(id,Math.floor(Math.random()*4)));rotations.set(order[0],1)}
+ const saved=fresh?null:loadGame(),resumed=saved&&saved.world===world&&saved.n===n&&saved.placed.length>0;
+ if(resumed){order=saved.order;placed=new Set(saved.placed);rotations=new Map(saved.rotations)}
  $('boardTitle').innerHTML=WORLDS[world].name+'<small id="boardSubtitle">조각을 하나씩 맞춰요!</small>';
  $('refImage').src=WORLDS[world].file;
  document.querySelectorAll('.level').forEach(b=>{b.classList.toggle('active',+b.dataset.n===n);b.setAttribute('aria-pressed',+b.dataset.n===n?'true':'false')});
- applyTheme();renderWorlds();picture=getImage(world);setFeedback('난이도를 고르고 시작하기를 눌러요!');
+ applyTheme();renderWorlds();picture=getImage(world);setFeedback(resumed?'맞추던 퍼즐이 있어요! 시작하기를 누르면 이어서 해요.':'난이도를 고르고 시작하기를 눌러요!');
  if(picture.complete&&picture.naturalWidth)renderTray();
  else{$('tray').replaceChildren();paint();picture.addEventListener('load',()=>{if(serial===generation)renderTray()},{once:true});picture.addEventListener('error',()=>{if(serial===generation)setFeedback('그림을 불러오지 못했어요. 다시 시도해 주세요.')},{once:true});}
  update();
@@ -113,7 +127,7 @@ function start(){
 function beginGame(){
  if(phase!=='ready'||!picture?.naturalWidth)return;
  phase='countdown';let seconds=3,serial=generation;$('countdown').textContent=seconds;setFeedback('그림을 잘 기억해요!');tone('ok');update();
- const tick=()=>{if(generation!==serial||phase!=='countdown')return;seconds--;if(seconds>0){$('countdown').textContent=seconds;phaseTimer=setTimeout(tick,1000)}else{phase='playing';setFeedback(n===6?'조각을 선택하고 방향을 돌려서 맞춰요!':'조각을 끌어서 맞는 자리에 놓아 보세요!');tone('ok');update();}};
+ const tick=()=>{if(generation!==serial||phase!=='countdown')return;seconds--;if(seconds>0){$('countdown').textContent=seconds;phaseTimer=setTimeout(tick,1000)}else{phase='playing';saveGame();setFeedback(n===6?'조각을 선택하고 방향을 돌려서 맞춰요!':'조각을 끌어서 맞는 자리에 놓아 보세요!');tone('ok');update();}};
  phaseTimer=setTimeout(tick,1000)
 }
 $('startGame').addEventListener('click',beginGame);
@@ -121,7 +135,7 @@ function rotateSelected(){
  if(n!==6||phase!=='playing'||selected===null||placed.has(selected))return;
  rotations.set(selected,((rotations.get(selected)||0)+1)%4);
  let b=Array.from($('tray').children).find(el=>Number(el.dataset.id)===selected);
- if(b)b.replaceChildren(pieceCanvas(selected));tone('ok');setFeedback('조각을 오른쪽으로 돌렸어요!');update();
+ if(b)b.replaceChildren(pieceCanvas(selected));saveGame();tone('ok');setFeedback('조각을 오른쪽으로 돌렸어요!');update();
 }
 $('rotate').addEventListener('click',rotateSelected);
 function choose(id){
@@ -137,7 +151,7 @@ function tryPlace(id,cell){
  if(phase!=='playing'||id==null||placed.has(id)||cell<0||peekActive)return false;
  if(cell!==id){tone('wrong');setFeedback('괜찮아요! 다른 자리에 놓아 보세요.');const b=$('board');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');return false}
  if((rotations.get(id)||0)!==0){tone('wrong');selected=id;setFeedback('자리는 맞아요! ↻ 회전 버튼으로 방향을 맞춰 봐요.');update();return false}
- placed.add(id);selected=null;hinted=null;if(hintActive)$('hint').classList.remove('active');hintActive=false;
+ placed.add(id);if(placed.size===n*n)clearGame();else saveGame();selected=null;hinted=null;if(hintActive)$('hint').classList.remove('active');hintActive=false;
  tone('ok');setFeedback(['잘했어요! ✨','멋져요! 딱 맞았어요!','와, 정답이에요!','좋아요! 하나 더!'][placed.size%4]);update();
  if(placed.size===n*n){stars+=n-1;finished.add(WORLDS[world].file);$('starCount').textContent=stars;store();setFeedback('완성! 정말 멋진 그림이에요! 🎉');tone('win');completeTimer=setTimeout(win,450)}return true
 }
@@ -167,11 +181,12 @@ $('hint').addEventListener('click',()=>{if(phase!=='playing'||placed.size===n*n)
 function showModal(mode){modalMode=mode;$('overlay').hidden=false;$('modalImage').src=WORLDS[world].file;$('modalStars').hidden=mode!=='win';$('modalTitle').textContent=mode==='win'?'우와! 퍼즐 완성!':WORLDS[world].name;$('modalText').textContent=mode==='win'?'별 '+(n-1)+'개를 모았어요!':'그림을 잘 기억해 봐요.';$('modalAlt').hidden=mode!=='win';$('modalMain').textContent=mode==='win'?'다음 그림':'퍼즐 맞추기';$('modalMain').focus()}
 function closeModal(){$('overlay').hidden=true;modalMode=null}
 function win(){showModal('win');$('modalStars').textContent='⭐ '.repeat(n-1).trim();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;let emojis=['⭐','🎉','✨','💛','💙','🌸'];for(let i=0;i<32;i++){let x=document.createElement('span');x.className='confetti';x.textContent=emojis[i%emojis.length];x.style.left=Math.random()*100+'vw';x.style.animationDelay=Math.random()*.7+'s';x.style.setProperty('--dx',(Math.random()-.5)*200+'px');document.body.append(x);setTimeout(()=>x.remove(),3400)}}
-$('modalMain').addEventListener('click',()=>{if(modalMode==='win'){world=(world+1)%WORLDS.length;start()}else closeModal()});$('modalAlt').addEventListener('click',start);
+$('modalMain').addEventListener('click',()=>{if(modalMode==='win'){world=(world+1)%WORLDS.length;start()}else closeModal()});$('modalAlt').addEventListener('click',()=>start(true));
 $('peek').addEventListener('click',showPeek);$('preview').addEventListener('click',showPeek);$('refImage').addEventListener('click',showPeek);
 $('overlay').addEventListener('click',e=>{if(e.target===$('overlay')&&modalMode==='preview')closeModal()});
 window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='r')rotateSelected();if(e.key==='Escape'){if(!$('galleryOverlay').hidden)closeGallery();else if(modalMode==='preview')closeModal()}});
-$('reset').addEventListener('click',start);
+$('reset').addEventListener('click',()=>{clearGame();start(true)});
 $('sound').addEventListener('click',()=>{sound=!sound;$('sound').textContent=sound?'🔊':'🔇';$('sound').setAttribute('aria-pressed',sound?'true':'false');store();if(sound)tone()});
 document.querySelectorAll('.level').forEach(b=>b.addEventListener('click',()=>{if(n!==+b.dataset.n){n=+b.dataset.n;start()}}));
+{const saved=loadGame();if(saved){world=saved.world;n=saved.n}}
 start();
