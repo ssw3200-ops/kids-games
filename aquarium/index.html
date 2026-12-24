@@ -225,24 +225,48 @@ $('rewardBtn').onclick=()=>{let n=earned();if(!n){toast(total()?'조금 더 기�
 $('feedBtn').onclick=()=>{if(!total()){toast('물고기를 먼저 데려와 주세요.');return}if(performance.now()<feedUntil){toast('친구들이 먹이를 먹고 있어요!');return}feedUntil=performance.now()+4200;tone();toast('친구들이 먹이를 먹으러 와요!')};
 let chargeAt=0,castPower=.25,castStart=0,castDist=0,hookFish=null,heldReel=false,tension=0,catchCm=0,castBait=0,pointerHeld=false,castClicks=0;
 const fishButton=$('fishBtn');
-function resetFishing(){fishScene.style.height='';phase='ready';phaseAt=performance.now();reel=0;tension=0;heldReel=false;pointerHeld=false;hookFish=null;castPower=.25;castDist=0;$('distance').textContent='0 m';$('meter').hidden=true;$('tension').hidden=true;$('target').hidden=true;fishButton.disabled=false;fishButton.textContent='길게 눌러 던지기';$('fishTitle').textContent='낚싯줄을 던져요';$('fishDesc').textContent='길게 누르면 멀리 던져요. 입질이 오면 빠르게 당겨요.';$('fishstatus').textContent='낚시 준비 완료';fishButton.className='button cast-btn'}
+// Fish alternate between calm spells and sudden runs. Reeling through a run snaps the line.
+const biteWindow=[3200,2700,2200];
+let fishRun=false,runSwitchAt=0,runPull=0;
+function setFishRun(on,ms){
+ fishRun=on;const r=hookFish.r;
+ runSwitchAt=ms+(on?700+r*150+Math.random()*900:1500-r*200+Math.random()*1100);
+ $('fishTitle').textContent=on?'도망친다! 손을 떼요!':'지금이에요! 감아요!';
+ $('fishstatus').textContent=on?'힘껏 달아나요':'물고기가 지쳤어요';
+ if(on){try{navigator.vibrate?.(70)}catch{}}
+}
+function resetFishing(){fishRun=false;runPull=0;fishScene.style.height='';phase='ready';phaseAt=performance.now();reel=0;tension=0;heldReel=false;pointerHeld=false;hookFish=null;castPower=.25;castDist=0;$('distance').textContent='0 m';$('meter').hidden=true;$('tension').hidden=true;$('target').hidden=true;fishButton.disabled=false;fishButton.textContent='길게 눌러 던지기';$('fishTitle').textContent='낚싯줄을 던져요';$('fishDesc').textContent='길게 누르면 멀리 던져요. 입질이 오면 빠르게 당겨요.';$('fishstatus').textContent='낚시 준비 완료';fishButton.className='button cast-btn'}
 function pickFish(){let pool=F.filter(f=>f.spot===spot),weighted=pool.map(f=>({f,w:(f.r===0?60:f.r===1?23+castPower*12:9+castPower*17)*(f.r===0?1:1+castBait*.6)*(state.seen[f.id]?1:1.2)}));let n=Math.random()*weighted.reduce((a,b)=>a+b.w,0);for(let x of weighted){n-=x.w;if(n<=0)return x.f}return pool[0]}
 function beginCharge(){if(phase!=='ready'||modalOpen)return;phase='charge';chargeAt=performance.now();castPower=.1;fishButton.textContent='손을 떼면 던져요';$('meter').hidden=false;$('meterFill').style.width='10%';$('fishTitle').textContent='캐스팅 힘을 모으는 중';$('fishDesc').textContent='먼 바다일수록 특별한 친구를 만날 수 있어요.';$('fishstatus').textContent='캐스팅 준비';tone()}
 function launchCast(){if(phase!=='charge')return;let now=performance.now();castPower=clamp(.15+(now-chargeAt)/1450,.15,1);castDist=Math.round(8+castPower*36*rods[state.rod].power);$('distance').textContent=castDist+' m';castBait=state.baitStock>0?state.bait:0;if(state.baitStock>0){state.baitStock--;if(!state.baitStock)state.bait=0;save();refresh()}phase='cast';castStart=now;phaseAt=now;fishButton.disabled=true;fishButton.textContent='낚싯줄이 날아가는 중';$('meter').hidden=true;$('fishTitle').textContent='캐스팅!';$('fishDesc').textContent=castDist+'m 거리의 물고기를 기다려요.';$('fishstatus').textContent=castDist+'m 캐스팅';tone()}
-function bite(){phase='bite';deadline=performance.now()+7000;hookFish=pickFish();fishButton.disabled=false;fishButton.className='button cast-btn gold';fishButton.textContent='입질! 지금 당기기';$('fishTitle').textContent='물고기가 미끼를 물었어요!';$('fishDesc').textContent='놓치기 전에 낚싯대를 당겨요.';$('fishstatus').textContent='입질이 왔어요!';tone('bite');try{navigator.vibrate?.(50)}catch{}}
+function bite(){phase='bite';hookFish=pickFish();deadline=performance.now()+biteWindow[hookFish.r];fishButton.disabled=false;fishButton.className='button cast-btn gold';fishButton.textContent='입질! 지금 당기기';$('fishTitle').textContent='물고기가 미끼를 물었어요!';$('fishDesc').textContent='놓치기 전에 낚싯대를 당겨요.';$('fishstatus').textContent='입질이 왔어요!';tone('bite');try{navigator.vibrate?.(50)}catch{}}
 const fishScene=document.querySelector('.fishscene');
 function keepFishButtonAt(top){const extra=fishButton.getBoundingClientRect().top-top,scene=fishScene.getBoundingClientRect();if(extra>0&&scene.bottom<=top)fishScene.style.height=Math.max(150,scene.height-extra)+'px'}
-function startReel(){if(phase!=='bite')return;const buttonTop=fishButton.getBoundingClientRect().top;phase='reel';phaseAt=performance.now();deadline=phaseAt+38000;reel=0;tension=.18;heldReel=false;fishButton.className='button cast-btn';fishButton.textContent='눌러 감기';$('meter').hidden=false;$('tension').hidden=false;$('meterFill').style.width='0%';$('fishTitle').textContent='낚싯줄을 감아요!';$('fishDesc').textContent='짧게 여러 번 누르거나 누르고 있어요. 장력이 빨간색이면 잠깐 놓아요.';$('fishstatus').textContent='물고기와 힘겨루기';keepFishButtonAt(buttonTop);tone()}
-function reelTap(){if(phase!=='reel')return;let effort=(.115+rods[state.rod].power*.020)/(1+hookFish.r*.10);if(tension>.86){toast('줄이 팽팽해요. 잠깐 손을 떼세요!');return}reel=clamp(reel+effort,0,1);tension=clamp(tension+.11/rods[state.rod].stability,0,1);tone();if(reel>=1)finishCatch()}
+function startReel(){if(phase!=='bite')return;const buttonTop=fishButton.getBoundingClientRect().top;phase='reel';phaseAt=performance.now();deadline=phaseAt+38000;reel=0;tension=.18;heldReel=false;fishButton.className='button cast-btn';fishButton.textContent='눌러 감기';$('meter').hidden=false;$('tension').hidden=false;$('meterFill').style.width='0%';$('fishTitle').textContent='낚싯줄을 감아요!';$('fishDesc').textContent='물고기가 도망칠 땐 손을 떼고, 지치면 다시 감아요.';$('fishstatus').textContent='물고기와 힘겨루기';setFishRun(false,phaseAt);keepFishButtonAt(buttonTop);tone()}
+function reelTap(){
+ if(phase!=='reel')return;const rod=rods[state.rod];
+ tension=clamp(tension+(fishRun?.23:.06)*(1+hookFish.r*.12)/rod.stability,0,1);
+ if(!fishRun&&tension<.88)reel=clamp(reel+(.022+rod.power*.012)/(1+hookFish.r*.15),0,1);
+ tone();if(reel>=1)finishCatch()
+}
 fishButton.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;e.preventDefault();if(pointerHeld)return;pointerHeld=true;try{fishButton.setPointerCapture(e.pointerId)}catch{};if(phase==='ready')beginCharge();else if(phase==='bite')startReel();else if(phase==='reel'){heldReel=true;reelTap()}});
 fishButton.addEventListener('pointerup',e=>{e.preventDefault();pointerHeld=false;heldReel=false;if(phase==='charge')launchCast()});
+fishButton.addEventListener('contextmenu',e=>e.preventDefault());
 fishButton.addEventListener('pointercancel',()=>{pointerHeld=false;heldReel=false;if(phase==='charge')resetFishing()});
 fishButton.addEventListener('lostpointercapture',()=>{pointerHeld=false;heldReel=false;if(phase==='charge')resetFishing()});
 fishButton.addEventListener('click',e=>{if(e.detail!==0)return;if(phase==='ready'){beginCharge();launchCast()}else if(phase==='bite')startReel();else if(phase==='reel')reelTap()});
 function updateFishing(ms,dt){
  if(phase==='charge'){castPower=clamp(.15+(ms-chargeAt)/1450,.15,1);$('meterFill').style.width=(castPower*100)+'%';$('distance').textContent=Math.round(8+castPower*36*rods[state.rod].power)+' m'}
- if(phase==='cast'&&ms-castStart>900){phase='wait';deadline=ms+1600+Math.random()*3300-(castBait*260);$('fishTitle').textContent='기다리는 중…';$('fishDesc').textContent='찌에 입질이 오면 알려줄게요.';fishButton.textContent='물고기를 기다려요';$('fishstatus').textContent='잔잔한 물결'}
- if(phase==='reel'&&hookFish){if(heldReel){if(tension<.88){reel=clamp(reel+dt*(.30+rods[state.rod].power*.08)/(1+hookFish.r*.17),0,1);tension=clamp(tension+dt*(.19+hookFish.r*.04)/rods[state.rod].stability,0,1)}else tension=clamp(tension+dt*.22,0,1)}else tension=Math.max(.08,tension-dt*.31);$('meterFill').style.width=reel*100+'%';$('tensionFill').style.width=tension*100+'%';$('tensionValue').textContent=Math.round(tension*100)+'%';fishButton.classList.toggle('gold',tension>.78);fishButton.textContent=tension>.78?'놓아서 장력 줄이기':'눌러 감기';if(tension>=1){resetFishing();toast('낚싯줄이 팽팽해서 물고기를 놓쳤어요.');return}if(reel>=1)finishCatch()}
+ if(phase==='cast'&&ms-castStart>900){phase='wait';deadline=ms+1600+Math.random()*3300-(castBait*260);$('fishTitle').textContent='기다리는 중…';$('fishDesc').textContent='찌에 입질이 오면 알려줄게요.';fishButton.textContent='물고기를 기다려요';$('fishstatus').textContent='찌를 지켜보세요'}
+ if(phase==='reel'&&hookFish){
+  if(ms>=runSwitchAt)setFishRun(!fishRun,ms);
+  const rod=rods[state.rod],r=hookFish.r;runPull+=((fishRun?1:0)-runPull)*Math.min(1,dt*7);
+  if(heldReel){
+   if(!fishRun&&tension<.88)reel=clamp(reel+dt*(.15+rod.power*.05)/(1+r*.12),0,1);
+   tension=clamp(tension+dt*(fishRun?.38+r*.05:.17+r*.02)/rod.stability,0,1);
+  }else tension=Math.max(.08,tension-dt*(fishRun?.24:.40));
+  if(fishRun)reel=Math.max(0,reel-dt*(.03+r*.008));
+  $('meterFill').style.width=reel*100+'%';$('tensionFill').style.width=tension*100+'%';$('tensionValue').textContent=Math.round(tension*100)+'%';fishButton.classList.toggle('gold',fishRun||tension>.78);fishButton.textContent=fishRun||tension>.78?'손을 떼세요!':'눌러 감기';if(tension>=1){resetFishing();toast('낚싯줄이 팽팽해서 물고기를 놓쳤어요.');return}if(reel>=1)finishCatch()}
 }
 function finishCatch(){if(phase!=='reel')return;phase='result';heldReel=false;catchFish=hookFish||pickFish();catchCm=Math.max(3,Math.round((catchFish.cm||catchFish.sz)*(.65+Math.random()*.7)*10)/10);let isNew=!state.seen[catchFish.id],isBest=catchCm>(Number(state.records[catchFish.id])||0);state.seen[catchFish.id]=true;state.records[catchFish.id]=Math.max(Number(state.records[catchFish.id])||0,catchCm);state.catches++;if(isNew)window.KidsRank?.activity('aquarium');let bonus=[7,15,32][catchFish.r]+(isNew?14:0);state.coins+=bonus;save();refresh();modalOpen=true;$('modal').hidden=false;$('modalRarity').textContent=(isNew?'새로운 발견 · ':'')+rare[catchFish.r];$('modalRarity').className='rarity '+(catchFish.r===1?'rare':catchFish.r===2?'epic':'');$('modalTitle').textContent=catchFish.name+' · '+catchCm+' cm';$('modalDesc').textContent=catchFish.desc+' / '+(isBest?'최대어 기록! · ':'')+'발견 보상 +'+bonus+' 코인';drawPortrait($('modalFish'),catchFish,false);$('modalAdd').textContent=total()<capacity()?'수족관에 데려가기':'수족관이 가득 찼어요';$('modalAdd').disabled=total()>=capacity();$('modalBag').disabled=state.bag.length>=100;$('modalBag').textContent=state.bag.length>=100?'가방이 가득 찼어요':'가방에 보관 · 판매 +'+valueOf(catchFish,catchCm);$('modalAgain').textContent='바다로 돌려보내기';tone('catch')}
 function closeCatch(action){if(!modalOpen||!catchFish)return;if(action==='tank'&&!addFishToTank(catchFish.id))return;if(action==='bag'){if(state.bag.length>=100)return;state.bag.push({id:catchFish.id,cm:catchCm});save()}modalOpen=false;$('modal').hidden=true;catchFish=null;resetFishing();refresh();if(action==='tank')toast('수족관에 새로운 친구가 도착했어요!');else if(action==='bag')toast('가방에 보관했어요.');else toast('바다로 안전하게 돌려보냈어요.')}
@@ -542,19 +566,58 @@ function drawPerson(c,x,y,s,outfit,t,remote=false){
  if(remote){c.fillStyle='#eef9e9';c.font='700 11px system-ui';c.textAlign='center';c.fillText('친구',0,-126)}
  c.restore();return [x-44*s,y-47*s+(Math.sin(t*1.7)*1.4)*s]
 }
+// How strongly each spot's water moves: harbour, coral garden, open sea, lake, sunset isle, deep sea.
+const waterPower=[1,.8,1.35,.6,1,1.15];
+const flowLayer=document.createElement('canvas');
+// The painted water drifts sideways while swells roll toward the viewer. Two copies half a
+// cycle apart cross-fade, so the drift never visibly jumps back.
+function drawFlowingWater(c,w,h,y,t){
+ const src=landscapeCache.canvas,k=src.height/h,span=h-y,power=waterPower[spot],step=Math.max(4,span/46),cycle=5;
+ const drawLayer=(q,p)=>{
+  for(let at=y+1;at<h;at+=step){
+   const depth=(at-y)/span,height=Math.min(step+1,h-at),reach=span*.27*depth*power,swayMax=depth*7*power;
+   const drift=(.5-p)*2*reach,sway=Math.sin(Math.pow(depth,.6)*11-t*1.5)*swayMax,margin=reach+swayMax;
+   const from=clamp(at+Math.sin(Math.pow(depth,.6)*19-t*2.5)*depth*8*power,y+1,h-height);
+   q.drawImage(src,0,from*k,src.width,height*k,drift+sway-margin,at,w+margin*2,height);
+  }
+ };
+ const p=t/cycle%1,p2=(p+.5)%1;
+ drawLayer(c,p);
+ if(flowLayer.width!==src.width||flowLayer.height!==src.height){flowLayer.width=src.width;flowLayer.height=src.height}
+ const q=flowLayer.getContext('2d');q.setTransform(k,0,0,k,0,0);drawLayer(q,p2);
+ c.save();c.beginPath();c.rect(0,y+1,w,span);c.clip();c.globalAlpha=1-Math.abs(p2*2-1);c.drawImage(flowLayer,0,0,w,h);c.restore();
+}
+// Short foam crests are born near the horizon, grow and roll toward the viewer.
+function drawWaveCrests(c,w,h,y,t,night){
+ const power=waterPower[spot],count=Math.round(30*Math.min(1.2,power+.1)),rgb=night?'178,214,246':'240,255,250';
+ for(let i=0;i<count;i++){
+  const life=(rand(i+301)+t*(.055+rand(i+17)*.03)*power)%1,z=Math.pow(life,1.7),fade=Math.sin(life*Math.PI);
+  const len=(16+z*95)*(.6+rand(i+44)*.8)*Math.max(.8,Math.min(1.5,w/600)),lap=w+len*2;
+  const x=w+len-((rand(i+83)*lap+t*(8+z*20)*power)%lap),yy=y+z*(h-y),lift=(1.5+z*9)*power;
+  c.beginPath();c.moveTo(x-len/2,yy);c.quadraticCurveTo(x-len*.1,yy-lift*1.7,x+len/2,yy);c.quadraticCurveTo(x,yy-lift*.75,x-len/2,yy);
+  c.fillStyle=`rgba(${rgb},${fade*(night?.24:.4)})`;c.fill();
+  c.beginPath();c.moveTo(x-len*.42,yy+lift*.35);c.quadraticCurveTo(x,yy-lift*.3,x+len*.42,yy+lift*.35);
+  c.strokeStyle=`rgba(6,42,66,${fade*.17})`;c.lineWidth=1+z*3.5;c.stroke();
+ }
+}
+// Where the float lands. The dock takes up most of a phone's width, so the spot is measured
+// from the dock's edge: a weak cast still reaches open water, a strong one goes farther out.
+function floatPath(w,h,dock){
+ const power=clamp(castPower,0,1),near=dock?Math.min(w*.51,dock.x+dock.w*.12):w*.51,far=Math.min(w*.22,near*.5);
+ return {x:near+(far-near)*power,y:h*(.67-power*.2),endX:dock?dock.x+dock.w*.26:w*.58,endY:h*.67};
+}
 function drawFishing(t){
  let g=getCanvas($('fishingCanvas'));if(!g)return;let[c,w,h]=g,y=h*(spot===0&&artOk(harborPremium)?.35:.39),night=state.night||spot===5,sunset=spot===4&&!night,key=[w,h,night,spot,window.devicePixelRatio].join(':');
  if(landscapeCache.key!==key){landscapeCache.key=key;let can=landscapeCache.canvas;can.width=Math.ceil(w*1.5);can.height=Math.ceil(h*1.5);let cx=can.getContext('2d');cx.setTransform(1.5,0,0,1.5,0,0);if(!paintLandscapeArt(cx,w,h,night))landscape(cx,w,h,night)}
  c.drawImage(landscapeCache.canvas,0,0,w,h);
  const hasArt=artOk(landscapeImage)||(spot===0&&artOk(harborPremium));
  if(hasArt){
- // Distort the painterly water in moving, overlapping bands; retain the sharp horizon.
- const src=landscapeCache.canvas,syScale=src.height/h,step=Math.max(7,(h-y)/22);
- for(let at=y+2;at<h;at+=step){let depth=(at-y)/(h-y),height=Math.min(step+1,h-at),shift=Math.sin(t*1.35+at*.052)*depth*4.5+Math.sin(t*.77-at*.039)*depth*2;c.drawImage(src,0,at*syScale,src.width,height*syScale,-Math.abs(shift)+shift*.45,at,w+Math.abs(shift)*2,height)}
+ drawFlowingWater(c,w,h,y,t);
  }
  // Perspective-scaled moving wave bands and glitter, avoiding heavy per-pixel shaders.
- for(let i=0;i<(hasArt?12:19);i++){let z=i/(hasArt?11:18),yy=y+Math.pow(z,1.7)*(h-y);let amp=1+z*5;c.beginPath();c.moveTo(0,yy);for(let x=0;x<=w+18;x+=18)c.lineTo(x,yy+Math.sin(x*.014+t*(.75+z*.4)+i*.7)*amp+Math.sin(x*.031-t*.5+i)*amp*.35);c.strokeStyle=night?`rgba(159,209,239,${hasArt?.025:.045+z*.045})`:`rgba(221,255,236,${hasArt?.035:.07+z*.05})`;c.lineWidth=1+z*1.1;c.stroke()}
- for(let i=0;i<(hasArt?74:125);i++){let z=rand(i+61),yy=y+Math.pow(z,1.65)*(h-y),xx=rand(i+22)*w+Math.sin(t*.45+i)*11,sw=(3+z*25)*(1+rand(i+8))*(Math.sin(t*.6+i)*.25+.8);let a=(.09+z*.2)*(.35+Math.sin(t*.8+i)*.25);path(c,q=>{q.moveTo(xx,yy);q.quadraticCurveTo(xx+sw*.5,yy-1.5*z,xx+sw,yy)},null,night?`rgba(183,220,255,${a})`:`rgba(231,255,231,${a})`,.55+z*1.2)}
+ for(let i=0;i<(hasArt?12:19);i++){let z=(i/(hasArt?12:19)+t*.03)%1,yy=y+Math.pow(z,1.7)*(h-y);let amp=1+z*6;c.beginPath();c.moveTo(0,yy);for(let x=0;x<=w+18;x+=18)c.lineTo(x,yy+Math.sin(x*.014+t*1.3+i*.7)*amp+Math.sin(x*.031+t*.9+i)*amp*.35);c.strokeStyle=night?`rgba(159,209,239,${hasArt?.025:.045+z*.045})`:`rgba(221,255,236,${hasArt?.035:.07+z*.05})`;c.lineWidth=1+z*1.1;c.stroke()}
+ for(let i=0;i<(hasArt?74:125);i++){let z=rand(i+61),yy=y+Math.pow(z,1.65)*(h-y),xx=w+60-((rand(i+22)*(w+120)+t*(5+z*22)*waterPower[spot])%(w+120)),sw=(3+z*25)*(1+rand(i+8))*(Math.sin(t*.6+i)*.25+.8);let a=(.09+z*.2)*(.35+Math.sin(t*.8+i)*.25);path(c,q=>{q.moveTo(xx,yy);q.quadraticCurveTo(xx+sw*.5,yy-1.5*z,xx+sw,yy)},null,night?`rgba(183,220,255,${a})`:`rgba(231,255,231,${a})`,.55+z*1.2)}
+ drawWaveCrests(c,w,h,y,t,night);
  let sunx=w*.66;for(let i=0;i<(hasArt?0:33);i++){let z=i/32,yy=y+z*z*(h-y),xx=sunx+(rand(i+40)-.5)*(18+z*w*.40),ww=4+z*34;path(c,q=>{q.moveTo(xx-ww/2,yy);q.lineTo(xx+ww/2,yy)},null,night?`rgba(220,234,255,${.12+Math.sin(t+i)*.04})`:`rgba(255,238,181,${.22+Math.sin(t+i)*.08})`,.8+z*.9)}
  // Tiny birds, foreground platform and original modelled character silhouette.
  for(let i=0;i<(night?0:4);i++){let bx=((t*11+i*67)% (w+70))-30,by=y*.43+rand(i)*y*.32;path(c,q=>{q.moveTo(bx-6,by+2);q.quadraticCurveTo(bx-3,by-3-Math.sin(t*4+i)*2,bx,by);q.quadraticCurveTo(bx+3,by-3-Math.sin(t*4+i)*2,bx+6,by+2)},null,'#4e6c796e',1)}
@@ -588,10 +651,10 @@ function drawFishing(t){
   let rodCol=state.rod===0?'#b2a36c':state.rod===3?'#dec4ff':'#a4d7d1';path(c,q=>{q.moveTo(hx,hy);q.quadraticCurveTo(hx-53*s,hy-55*s,tipx,tipy)},null,'#203e47',5*s);path(c,q=>{q.moveTo(hx,hy);q.quadraticCurveTo(hx-53*s,hy-55*s,tipx,tipy)},null,rodCol,2.5*s);ellipse(c,hx+3*s,hy+1*s,6*s,6*s,'#26464e');ellipse(c,hx+2*s,hy+1*s,3.5*s,3.5*s,'#c5d8ce');
  }
  if(fishing){
- let dist=clamp(castPower,0,1),targetX=w*(.56-dist*.34),targetY=h*(.68-dist*.19),bx=targetX,by=targetY+Math.sin(t*2.3)*2.0;
+ const aim=floatPath(w,h,dock),swell=Math.sin(t*1.9)*4.5+Math.sin(t*3.1)*1.6,targetX=aim.x,targetY=aim.y;let bx=targetX+Math.sin(t*.6)*5,by=targetY+swell*waterPower[spot];
  if(phase==='cast'){let p=clamp((performance.now()-castStart)/900,0,1);bx=tipx+(targetX-tipx)*p;by=tipy+(targetY-tipy)*p-Math.sin(p*Math.PI)*h*.19}
  if(phase==='bite')by+=Math.sin(t*19)*5;
- if(phase==='reel'){bx=targetX+(hx-targetX)*reel*.78;by=targetY+(hy-targetY)*reel*.8+Math.sin(t*12)*4}
+ if(phase==='reel'){bx=targetX+(aim.endX-targetX)*reel+Math.sin(t*2.2)*9-runPull*w*.045+Math.sin(t*15)*runPull*4;by=targetY+(aim.endY-targetY)*reel+Math.sin(t*12)*(2.5+runPull*3)}
  path(c,q=>{q.moveTo(tipx,tipy);q.quadraticCurveTo((tipx+bx)/2,Math.min(tipy,by)-18*s,bx,by)},null,night?'#dce9f5ba':'#fffef1dc',1);
  if(phase!=='cast'){ellipse(c,bx,by+3,10*s,3*s,'#dfede1a0');for(let i=0;i<4;i++){let r=(t*(phase==='bite'?35:14)+i*14)%56+5;c.beginPath();c.ellipse(bx,by+5,r*s,r*s*.22,0,0,TAU);c.strokeStyle=`rgba(229,255,240,${.55*(1-r/65)})`;c.lineWidth=1.2;c.stroke()}}
  if(state.float===2&&night){let glow=c.createRadialGradient(bx,by,0,bx,by,20*s);glow.addColorStop(0,'#ffe19caa');glow.addColorStop(1,'#ffe19c00');c.fillStyle=glow;c.fillRect(bx-20*s,by-20*s,40*s,40*s)}
