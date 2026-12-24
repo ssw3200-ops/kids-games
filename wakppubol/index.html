@@ -347,7 +347,7 @@ function growAll(k){origins.forEach(o=>o.w=Math.min(3.4,o.w+k));syncOrigins();up
 
 function shatter(){
   phase='core';shake=.35;SFX.crunch();HAP.impact();setHint();U.uDent.value.w=0;pressing=false;mode=null;
-  stats.total++;stats.n++;if(!stats.played.includes(theme.id))stats.played.push(theme.id);store.set('wb3.stats',stats);showStats();renderCar();
+  stats.total++;stats.n++;window.KidsRank?.activity('wax');if(!stats.played.includes(theme.id))stats.played.push(theme.id);store.set('wb3.stats',stats);showStats();renderCar();
   spin.updateMatrixWorld(true);
   shardGroup=new T.Group();shell.matrixWorld.decompose(shardGroup.position,shardGroup.quaternion,shardGroup.scale);scene.add(shardGroup);
   const idx=shellGeo.index.array,A=shellGeo.attributes,P=A.position.array,N=A.normal.array,S=A.sdir.array,O=A.opos.array,seeds=U.uSeeds.value,bk=seeds.map(()=>[]),th=1-theme.wax.thick;

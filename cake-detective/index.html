@@ -135,6 +135,23 @@ function chime(){
 }
 function message(s,style=''){const e=$('message');e.className='message '+style;e.textContent=s}
 function celebrate(){const e=document.createElement('div');e.className='confetti';e.setAttribute('aria-hidden','true');for(let i=0;i<24;i++){const p=document.createElement('i');p.className='sprinkle';p.style.cssText='left:'+(6+Math.random()*88)+'%;background:'+['#c877a1','#f2bd68','#82b89a','#a181cd'][i%4]+';--dx:'+(Math.random()*100-50)+'px;animation-delay:'+(Math.random()*.26)+'s';e.append(p)}document.querySelector('.cover').append(e);setTimeout(()=>e.remove(),1400)}
+const SAVE_KEY='seailab.cakeDetective.v1';
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({d,m,number,solved,cur,revealed,selected,when,out:[...out],done,attempts}))}catch{}}
+function resume(){
+ let s=null;try{s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch{}
+ if(!s||!cfg[s.d])return start();
+ const count=v=>Number.isSafeInteger(v)&&v>0?v:0;
+ d=s.d;m=s.m===2?2:1;number=count(s.number);solved=count(s.solved);
+ document.querySelectorAll('[data-d]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.d===d)));
+ document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.m===m)));
+ // A solved case is not reopened; the next one starts instead.
+ if(s.done||!s.revealed)return start();
+ try{
+  cur=s.cur;if(!fits(cur,cur.target,cur.t))throw Error('bad save');
+  revealed=Math.min(count(s.revealed),cur.clues.length);selected=cur.people[s.selected]?s.selected:-1;when=cur.events[s.when]?s.when:-1;out=new Set(s.out);attempts=count(s.attempts);
+  message('조사하던 사건이야. 이어서 추리해 봐.');render();
+ }catch{start()}
+}
 function start(){
  if(sound&&'speechSynthesis'in window)speechSynthesis.cancel();
  const last=cur&&JSON.stringify(cur);let tries=0;
@@ -144,6 +161,7 @@ function start(){
  message('첫 번째 봉투를 열어 사건 기록을 읽어 봐.');render();
 }
 function render(focusType='',focusIndex=0){
+ save();
  $('caseNo').textContent='사건 '+String(number).padStart(2,'0')+' · '+cfg[d].label;
  $('turn').textContent=done?(win?'사건 해결!':'사건 해설'):m===1?'혼자 탐정':revealed===cur.clues.length?'함께 추리하기':'탐정 '+(revealed%2+1)+' 차례';
  $('score').textContent='해결한 사건 '+solved+'개';
@@ -205,5 +223,5 @@ $('verdict').addEventListener('cancel',()=>requestAnimationFrame(()=>$('next').f
 $('sound').onclick=()=>{sound=!sound;$('sound').setAttribute('aria-pressed',String(sound));$('sound').textContent=sound?'♪ 소리 켜짐':'♪ 소리 꺼짐';if(sound)speak('탐정단 출동! 사건 기록을 열어 봐.');else if('speechSynthesis'in window)speechSynthesis.cancel()};
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;if(d===i)return;d=i;document.querySelectorAll('[data-d]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));start()});
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{m=+b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()});
-start();
+resume();
 </script></body></html>

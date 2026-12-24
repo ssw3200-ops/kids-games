@@ -157,8 +157,8 @@ function hint(){
 }
 function finish(won){
  if(!active())return;phase=won?'won':'lost';clearInterval(timerId);cancelDrag();
- if(won){remaining=Math.max(0,(deadline-performance.now())/1000);let reward=hints?1:remaining>=25?3:2;gems+=reward;window.KidsRank?.activity('gem',reward);try{localStorage.setItem('seailab.gemJungle.gems',String(gems))}catch{}
- $('modalIcon').textContent='🏆';$('modalTitle').textContent='퍼즐 완성!';$('modalText').textContent='유적을 완성했어요! 남은 시간 '+Math.ceil(remaining)+'초 · 보석 '+reward+'개 획득'+(hints?' (힌트 사용)':'');$('award').textContent='💎'.repeat(reward);sound('win');
+ if(won){remaining=Math.max(0,(deadline-performance.now())/1000);const replay=puzzle.rewarded;let reward=replay?0:hints?1:remaining>=25?3:2;puzzle.rewarded=true;gems+=reward;if(reward)window.KidsRank?.activity('gem',reward);try{localStorage.setItem('seailab.gemJungle.gems',String(gems))}catch{}
+ $('modalIcon').textContent='🏆';$('modalTitle').textContent='퍼즐 완성!';$('modalText').textContent='유적을 완성했어요! 남은 시간 '+Math.ceil(remaining)+'초 · '+(replay?'이 유적의 보석은 이미 받았어요. 다음 문제에서 새 보석을 찾아요!':'보석 '+reward+'개 획득'+(hints?' (힌트 사용)':''));$('award').textContent=reward?'💎'.repeat(reward):'🌿';sound('win');
  }else{$('modalIcon').textContent='⌛';$('modalTitle').textContent='시간이 다 됐어요!';$('modalText').textContent='괜찮아요. 다시 도전해서 보석을 찾아 봐요!';$('award').textContent='🌿';sound('time')}
  render();updateTimer();$('modal').hidden=false;$('modalNext').focus();if(won)celebrate()
 }
