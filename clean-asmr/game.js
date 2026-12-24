@@ -4,8 +4,6 @@ const stage=$('.stage'),c=$('#scene'),g=c.getContext('2d'),skinCanvas=$('#skin')
 const configs={skin:{title:'피지 뽑기',tools:[['◎','압출 링','피지'],['⟋⟍','정밀 핀셋','블랙헤드']]},ear:{title:'귀지 뽑기',tools:[['◜','스푼','부드러운 귀지'],['⟋⟍','정밀 핀셋','단단한 귀지']]}};
 // Scenes use photo pixels. view: the part that must fit on screen; zones: ellipses [x,y,rx,ry] where targets may sit.
 const PHOTO=[1277,1591],CANAL=[541,797];
-const fossa=[766,332,105,62],cymba=[728,549,82,56],cavum=[728,762,92,92],slope=[884,600,50,160],bowl=[525,935,95,36];
-const mirror=z=>z.map(([x,...r])=>[PHOTO[0]-x,...r]);
 const scenes={
  skin:[
   {name:'NOSE · MACRO',src:'nose',view:[60,60,1157,1471],zones:[[230,480,150,270],[385,1010,70,130],[850,960,330,430],[760,500,260,220]]},
@@ -13,24 +11,25 @@ const scenes={
   {name:'CHIN · MACRO',src:'chin',view:[40,130,1160,1200],zones:[[540,715,420,350]]},
   {name:'FOREHEAD · MACRO',src:'forehead',view:[60,160,1157,1400],zones:[[640,900,500,540]]}],
  ear:[
-  {name:'OUTER EAR · MACRO',src:'ear',view:[130,30,1060,1500],zones:[fossa,cymba,cavum,slope,bowl],canal:CANAL},
-  {name:'EAR FOLD · MACRO',src:'ear',view:[470,170,680,800],zones:[fossa,cymba,slope,[728,730,80,60]]},
-  {name:'CONCHA · MACRO',src:'ear',view:[330,430,690,720],zones:[cymba,cavum,slope,bowl],canal:CANAL},
-  {name:'EAR RIDGE · MACRO',src:'ear',flip:true,view:[87,30,1060,1500],zones:mirror([fossa,cymba,cavum,slope,bowl]),canal:mirror([CANAL])[0]}]
+  {name:'LEFT EAR',src:'ear',view:[130,30,1060,1500],hole:CANAL},
+  {name:'RIGHT EAR',src:'ear',flip:true,view:[87,30,1060,1500],hole:[PHOTO[0]-CANAL[0],CANAL[1]]}]
 };
 let mode=new URLSearchParams(location.search).get('mode')==='ear'?'ear':'skin',level=1,scene=scenes.skin[0],targets=[],total=0,selected=0,muted=false,lastHint='',doneAt=0,best=0;
 let W=360,H=480,dpr=1,cam={x:0,y:0,s:.3},camTo=null,dirty=true,last=0,idleFrom=0;
+// photo: pulling on the skin photo; outer: looking at the ear; dive: going in; canal: inside with the lamp
+let phase='photo',explore=null,lamp={x:0,y:0},rest={angle:null},diveAge=0,blocked=0,quality=1,slow=0;
 let grab=null,held=null,flying=[],bits=[],labels=[],pad=[],recoil=null;
 const photos={};
 function photo(src){return photos[src]??=new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=e=>{delete photos[src];no(e)};im.src='art/'+src+'.webp'})}
 
 // ---- layout and camera ----
-function home(){const [x,y,w,h]=scene.view;return{x:x+w/2,y:y+h/2,s:Math.min(W/w,H/h)}}
+function home(){if(phase==='canal')return{x:W/2,y:H/2,s:1};const [x,y,w,h]=scene.view;return{x:x+w/2,y:y+h/2,s:Math.min(W/w,H/h)}}
 const toScreen=(x,y)=>({x:(x-cam.x)*cam.s+W/2,y:(y-cam.y)*cam.s+H/2});
+function fitSkin(){const k=phase==='canal'?Math.min(dpr,1.3)*quality:dpr;skinCanvas.width=Math.round(W*k);skinCanvas.height=Math.round(H*k);dirty=true}
 function resize(){
  const r=stage.getBoundingClientRect();if(r.width<10||r.height<10)return;
  W=stage.clientWidth;H=stage.clientHeight;dpr=Math.min(window.devicePixelRatio||1,2.5);
- for(const v of [c,skinCanvas]){v.width=Math.round(W*dpr);v.height=Math.round(H*dpr)}
+ c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);fitSkin();
  if(!grab){cam=home();camTo=null}placePad();dirty=true;
 }
 new ResizeObserver(resize).observe(stage);
@@ -44,25 +43,25 @@ function resume(){
  if(ok&&Array.isArray(saved.done)&&saved.done.length<total){saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.doneAt=-1e9;addToPad(t)}});update()}
 }
 function reset(newLevel=1){
- level=newLevel;grab=held=recoil=null;flying=[];bits=[];labels=[];pad=[];doneAt=0;best=0;selected=0;idleFrom=performance.now();
+ level=newLevel;grab=held=recoil=explore=null;c.removeEventListener('pointermove',follow);flying=[];bits=[];labels=[];pad=[];doneAt=0;best=0;selected=0;idleFrom=performance.now();
  const ear=mode==='ear',rand=rng(8903+level*953+(ear?420:0)),n=Math.min(8+level*2,24);
- scene=scenes[mode][(level-1)%4];targets=[];
- const unit=scene.view[2]/360,shrink=ear?Math.sqrt(10/n):1,area=scene.zones.map(z=>z[2]*z[3]),sum=area.reduce((a,b)=>a+b);
+ scene=scenes[mode][(level-1)%scenes[mode].length];targets=[];phase=ear?'outer':'photo';fitSkin();
+ const unit=scene.view[2]/360,zones=scene.zones||[],area=zones.map(z=>z[2]*z[3]),sum=area.reduce((a,b)=>a+b,0);
  const add=(x,y,r,type,extra)=>targets.push({x,y,r,type,seed:Math.floor(rand()*1e8),angle:rand()*TAU,length:0,p:0,dir:Math.PI/2,done:false,doneAt:0,...extra});
- if(scene.canal)add(scene.canal[0],scene.canal[1],34,1,{canal:true,length:135+rand()*45});
+ if(ear)Canal.build(rand,level,n).forEach((q,i)=>{const long=i===n-1||i%6===4;add(0,0,1,long||rand()>.53?1:0,long?{...q,canal:true,length:120+rand()*55}:{...q,length:62+rand()*34})});
  for(let tries=0;targets.length<n&&tries<6000;tries++){
   let k=0,pick=rand()*sum;while(pick>area[k]&&k<area.length-1)pick-=area[k++];
-  const z=scene.zones[k],a=rand()*TAU,d=Math.sqrt(rand()),x=z[0]+Math.cos(a)*d*z[2],y=z[1]+Math.sin(a)*d*z[3];
-  const type=rand()<.53?0:1,r=(ear?(9+rand()*7)*shrink:type?4+rand()*2.8:5+rand()*3.6)*unit,gap=(ear?3:15)*unit;
+  const z=zones[k],a=rand()*TAU,d=Math.sqrt(rand()),x=z[0]+Math.cos(a)*d*z[2],y=z[1]+Math.sin(a)*d*z[3];
+  const type=rand()<.53?0:1,r=(type?4+rand()*2.8:5+rand()*3.6)*unit,gap=15*unit;
   if(targets.some(t=>Math.hypot(t.x-x,t.y-y)<t.r+r+(tries>4000?0:gap)))continue;
-  add(x,y,r,type,{length:ear?62+rand()*34:type?70+rand()*55:105+rand()*85});
+  add(x,y,r,type,{length:type?70+rand()*55:105+rand()*85});
  }
  total=targets.length;
  $('#title').textContent=configs[mode].title;$('#area').textContent=scene.name;$('#level').textContent=String(level).padStart(2,'0');$('#modal').hidden=true;document.title=configs[mode].title+' · 세아이랩';
  document.querySelectorAll('[data-mode]').forEach(v=>v.classList.toggle('active',v.dataset.mode===mode));
  $('#tools').innerHTML=configs[mode].tools.map((t,i)=>'<button class="tool '+(i===0?'active':'')+'" data-tool="'+i+'"><b>'+t[0]+'</b><span>'+t[1]+'<small>'+t[2]+'</small></span></button>').join('');
- document.querySelectorAll('[data-tool]').forEach(v=>v.onclick=()=>{if(grab)return;selected=Number(v.dataset.tool);document.querySelectorAll('[data-tool]').forEach(w=>w.classList.toggle('active',w===v));hint('대상을 누른 채로 천천히 당겨보세요')});
- cam=home();camTo=null;dirty=true;placePad();update();hint('대상을 누른 채로 천천히 당겨보세요');
+ document.querySelectorAll('[data-tool]').forEach(v=>v.onclick=()=>{if(grab)return;selected=Number(v.dataset.tool);document.querySelectorAll('[data-tool]').forEach(w=>w.classList.toggle('active',w===v));hint(phase==='outer'?'귓구멍을 눌러 안으로 들어가세요':'대상을 누른 채로 천천히 당겨보세요')});
+ cam=home();camTo=null;dirty=true;placePad();update();hint(ear?'귓구멍을 눌러 안으로 들어가세요':'대상을 누른 채로 천천히 당겨보세요');
  const want=scene;photo(scene.src).then(im=>{if(scene===want){skin.photo(im);dirty=true}}).catch(()=>{if(scene===want)hint('그림을 불러오지 못했어요. 새로고침해 주세요')});
 }
 function hint(s){if(lastHint!==s){$('#hint').textContent=s;lastHint=s}}
@@ -90,6 +89,7 @@ function sound(kind,power=1){
  if(kind==='tick'){burst(.045,900+Math.random()*900,.5*power,'bandpass');tone(190+Math.random()*60,110,.05,.1*power)}
  if(kind==='pop'){tone(150,560,.085,.4);tone(330,80,.16,.22,.07);burst(.16,1500,.7);burst(.09,3200,.25,'bandpass',.05)}
  if(kind==='slip'){burst(.07,2200,.35,'bandpass');tone(500,200,.09,.08)}
+ if(kind==='found'){tone(880,1320,.16,.05);tone(1320,1760,.22,.035,.08)}
  if(kind==='drop')burst(.05,500,.35);
 }
 const buzz=x=>{try{navigator.vibrate?.(x)}catch{}};
@@ -116,23 +116,27 @@ function drawStrand(ctx,t,pts,r,shown,lift=1,rooted=false){
 
 // ---- pulling ----
 const point=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-function nearest(p){let hit=null,far=1e9;for(const t of targets)if(!t.done){const q=toScreen(t.x,t.y),d=Math.hypot(p.x-q.x,p.y-q.y)-t.r*cam.s;if(d<far){far=d;hit=t}}return far<24?hit:null}
+function nearest(p){let hit=null,far=1e9;for(const t of targets)if(!t.done&&(phase!=='canal'||t.seen>.4&&t.z>Canal.z+.5&&t.z<Canal.z+3.4)){const q=toScreen(t.x,t.y),d=Math.hypot(p.x-q.x,p.y-q.y)-t.r*cam.s;if(d<far){far=d;hit=t}}return far<24?hit:null}
 function start(e){
  if(grab||!$('#modal').hidden)return;e.preventDefault();wake();idleFrom=performance.now();
  if(held)drop();
- const p=point(e),t=nearest(p);if(!t){hint('눈에 보이는 대상을 선택하세요');return}
+ const p=point(e);if(phase==='dive')return;if(phase==='outer'){dive();return}
+ const t=nearest(p);if(!t&&phase==='canal'){explore={id:e.pointerId,at:p,age:0};blocked=0;try{c.setPointerCapture(e.pointerId)}catch{}return}
+ if(!t){hint('눈에 보이는 대상을 선택하세요');return}
  if(t.type!==selected){hint(configs[mode].tools[t.type][1]+'으로 바꿔보세요');const b=document.querySelector('[data-tool="'+t.type+'"]');b?.animate?.([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260,iterations:2});return}
  // Move the close-up so the target sits clear of the fingertip, which ends up on the tool's handle.
- const base=home(),s=clamp((mode==='ear'?31:25)/t.r,base.s*1.7,1.15);
+ const base=home(),s=mode==='ear'?clamp(31/t.r,1.15,3.2):clamp(25/t.r,base.s*1.7,1.15);
  const spot=p.y>190?{x:clamp(mix(p.x,W/2,.3),80,W-80),y:Math.min(p.y-120,H*.55)}:{x:p.x<W/2?p.x+130:p.x-130,y:Math.max(p.y,95)};
  camTo={s,x:t.x-(spot.x-W/2)/s,y:t.y-(spot.y-H/2)/s};
  grab={t,id:e.pointerId,from:p,at:p,age:0,d:0,dx:0,dy:0,vx:0,vy:0,slack:0,slip:false,loose:0,turn:0,tent:0,knot:1,angle:null,reach:60/s,strain:0};
  try{c.setPointerCapture(e.pointerId)}catch{}
  sound('grip');buzz(6);hint(t.p>.05?'이어서 당겨보세요':'잡았어요! 천천히 당겨보세요');
 }
-function move(e){if(grab&&e.pointerId===grab.id)grab.at=point(e)}
+function move(e){if(explore&&e.pointerId===explore.id)explore.at=point(e);if(grab&&e.pointerId===grab.id)grab.at=point(e)}
 function letGo(e){
  if(e&&grab&&e.pointerId!==grab.id)return;
+ if(explore&&(!e||e.pointerId===explore.id)){explore=null;strain(0);idleFrom=performance.now();return}
+ if(phase==='outer'||phase==='dive')return;
  if(held)drop();
  if(grab){const {t}=grab;recoil={x:t.x,y:t.y,dx:Math.cos(t.dir)*grab.tent,dy:Math.sin(t.dir)*grab.tent,reach:grab.reach,age:0,press:0};if(t.p>.05&&!t.done)hint('조금 나왔어요. 다시 잡고 당겨보세요');else if(!t.done)hint('누른 채로 당겨야 뽑혀요');grab=null}
  camTo=home();strain(0);idleFrom=performance.now();
@@ -191,6 +195,7 @@ function drop(){
 let padSpot={x:0,y:0,r:32};
 const padAt=()=>padSpot;
 function placePad(){ // the first corner where the pad covers no target, or else the emptiest one
+ if(mode==='ear'){padSpot={x:W-44,y:H-88,r:32};return}
  const v=home(),room=(x,y)=>Math.min(...targets.map(t=>Math.hypot((t.x-v.x)*v.s+W/2-x,(t.y-v.y)*v.s+H/2-y)-t.r*v.s));
  const spots=[[W-44,H-88],[44,H-88],[W-44,82],[44,82]].map(([x,y])=>({x,y,r:32,room:room(x,y)}));padSpot=spots.find(s=>s.room>38)||spots.sort((a,b)=>b.room-a.room)[0];
 }
@@ -226,8 +231,51 @@ function drawWax(t){ // earwax that peels off with sticky threads
  const lift=5+p*12;g.fillStyle='rgba(50,18,8,.10)';for(const k of [1,.85,.65]){g.beginPath();g.ellipse(out.x+lift*.7,out.y+lift,size*.42*k,size*.34*k,t.angle,0,TAU);g.fill()}
  sprite(g,capOf(t),out.x,out.y,size*(1+.22*p),t.angle+(on?Math.sin(p*8)*.12+grab.loose*.1:0));
 }
+function dive(){phase='dive';diveAge=0;sound('grip');wake();hint('라이트를 켜고 들어갑니다…')}
+function enter(){
+ phase='canal';diveAge=0;fitSkin();const next=targets.filter(t=>!t.done).reduce((m,t)=>Math.min(m,t.z),1e9);Canal.z=clamp(next-Canal.NEAR-1.1,0,Canal.end);
+ cam=home();camTo=null;lamp={x:W/2,y:H/2};rest.angle=null;blocked=0;idleFrom=performance.now();sound('tick',.6);hint('화면을 꾹 누르면 비추면서 들어가요');
+ photo('nose').then(im=>{if(phase==='canal')skin.photo(im)}).catch(()=>{});
+}
+function travel(dt,now){ // move along the canal and place every piece of wax on screen
+ if(explore){
+  explore.age+=dt;const next=targets.filter(t=>!t.done).reduce((m,t)=>Math.min(m,t.z),1e9),stop=Math.min(next,Canal.end+.6)-Canal.NEAR,room=stop-Canal.z;
+  if(explore.age>.18&&room>0){Canal.z+=Math.min(room,dt*1.15*clamp((explore.age-.18)*2.5,0,1)*clamp(room*2.2,.18,1));strain(.1);blocked=0;hint('귓속으로 들어가는 중…')}
+  else if(room<=.02){strain(0);blocked+=dt;const t=targets.find(t=>!t.done&&t.z===next);hint(t&&t.found?'찾았어요! 귀지를 누른 채로 당겨보세요':'근처에 귀지가 있어요. 라이트로 비춰보세요')}
+ }
+ Canal.view(W,H,grab||held?0:dt);
+ const aim=grab?{x:grab.t.x,y:grab.t.y}:held?{x:held.t.x,y:held.t.y}:explore?{x:explore.at.x,y:explore.at.y-(explore.at.y>150?84:0)}:{x:W/2+Math.sin(now/1700)*W*.13,y:H*.5+Math.sin(now/1300)*H*.07},k=1-Math.exp(-dt*(explore||grab?11:3));
+ lamp.x+=(aim.x-lamp.x)*k;lamp.y+=(aim.y-lamp.y)*k;
+ for(const t of targets){
+  if(t===held?.t)continue;const q=Canal.project(t.pos);t.near=q.k;if(q.k<.3){t.seen=0;continue}
+  if(grab?.t!==t){t.x=q.x;t.y=q.y;t.r=Canal.uniforms().focal*t.size/q.k}
+  t.seen=Canal.seen(t.pos);const l=Canal.lit(t.pos,lamp);t.light=grab?.t===t?1:l.light;
+  if(!t.done&&!t.found&&t.seen>.6&&l.spot>.55&&q.k<3.6){t.found=true;t.glint=now;sound('found')}
+ }
+}
+function shaded(t,x,y,size,angle){ // the same sprite, darkened by how little lamp light reaches it
+ let s=t.dark;if(!s){s=t.dark=Art.make(132,132);const k=s.getContext('2d');k.drawImage(capOf(t),0,0);k.globalCompositeOperation='source-in';k.fillStyle='#1c0705';k.fillRect(0,0,132,132)}
+ const f=g.createRadialGradient(x+size*.06,y+size*.1,size*.15,x+size*.06,y+size*.1,size*.62);f.addColorStop(0,'rgba(20,4,2,.55)');f.addColorStop(1,'rgba(20,4,2,0)');g.fillStyle=f;g.beginPath();g.arc(x+size*.06,y+size*.1,size*.62,0,TAU);g.fill();
+ const show=t.seen*(.62+.38*clamp(t.light*4,0,1));g.globalAlpha=show;sprite(g,capOf(t),x,y,size,angle);g.globalAlpha=show*clamp(1-t.light,0,.95);sprite(g,s,x,y,size,angle);g.globalAlpha=1;
+}
+function drawLamp(tip,angle,on){ // the light clipped to the tool, with its beam
+ const back=96,x=tip.x-Math.sin(angle)*back,y=tip.y+Math.cos(angle)*back;
+ g.save();g.translate(x,y);g.rotate(angle);g.globalCompositeOperation='lighter';
+ let f=g.createLinearGradient(0,-14,0,-back-30);f.addColorStop(0,'rgba(255,236,196,'+.26*on+')');f.addColorStop(1,'rgba(255,236,196,0)');g.fillStyle=f;g.beginPath();g.moveTo(-6,-14);g.lineTo(-52,-back-30);g.lineTo(52,-back-30);g.lineTo(6,-14);g.fill();
+ g.globalCompositeOperation='source-over';
+ f=g.createLinearGradient(-13,0,13,0);[[0,'#15191a'],[.3,'#6c7678'],[.42,'#aeb8b9'],[.6,'#3b4345'],[1,'#0d1011']].forEach(s=>f.addColorStop(...s));
+ g.fillStyle=f;g.beginPath();g.roundRect?g.roundRect(-11,-8,22,34,5):g.rect(-11,-8,22,34);g.fill();g.fillStyle='#0b0e0f';g.fillRect(-13,6,26,4);g.fillRect(-13,15,26,4);
+ g.fillStyle='#fffdf2';g.beginPath();g.ellipse(0,-8,9,4,0,0,TAU);g.fill();
+ g.globalCompositeOperation='lighter';f=g.createRadialGradient(0,-10,1,0,-10,38);f.addColorStop(0,'rgba(255,246,220,'+.95*on+')');f.addColorStop(.25,'rgba(255,232,186,'+.38*on+')');f.addColorStop(1,'rgba(255,220,160,0)');g.fillStyle=f;g.beginPath();g.arc(0,-10,38,0,TAU);g.fill();g.restore();
+}
 function drawTarget(t){
  if(t.done||grab?.t===t)return;
+ if(phase==='canal'){
+  if(t.near<.3||t.near>7||t.seen<=0)return;const q=toScreen(t.x,t.y),r=t.r*cam.s;
+  if(t.p>.05&&!isStrand(t))drawWax(t);else shaded(t,q.x,q.y,r*(t.canal?2.3:2.55),t.angle);
+  const a=(performance.now()-t.glint)/700;if(a<1){g.strokeStyle='rgba(255,244,205,'+(1-a)+')';g.lineWidth=2;g.beginPath();g.arc(q.x,q.y,r*(1+a*.9),0,TAU);g.stroke()}
+  if(t.p<=.12||!isStrand(t))return;
+ }
  if(!isStrand(t))return drawWax(t);
  const q=toScreen(t.x,t.y),r=t.r*cam.s;
  if(t.p>.12){const L=t.p*t.length*(cam.s*t.r/26),pts=[];let a=t.dir+Math.PI,x=q.x+Math.cos(t.dir)*L*.8,y=q.y+Math.sin(t.dir)*L*.8;for(let i=0;i<=8;i++)pts.push({x:mix(x,q.x,i/8)+Math.sin(i/8*Math.PI)*L*.16*Math.sin(a),y:mix(y,q.y,i/8)-Math.sin(i/8*Math.PI)*L*.16*Math.cos(a)});drawStrand(g,t,pts,r,t.p,.4,true);return}
@@ -236,7 +284,7 @@ function drawTarget(t){
 const toolName=()=>selected?'tweezers':mode==='ear'?'spoon':'loop';
 function drawTool(tip,hand,o,grip,dt){
  let want=Math.atan2(hand.y-tip.y,hand.x-tip.x)-Math.PI/2;if(o.angle===null)o.angle=want;else o.angle+=Math.atan2(Math.sin(want-o.angle),Math.cos(want-o.angle))*(1-Math.exp(-dt*12));
- Art.tool(g,toolName(),tip.x,tip.y,o.angle,toolName()==='tweezers'?1.05:1.3,grip);
+ Art.tool(g,toolName(),tip.x,tip.y,o.angle,toolName()==='tweezers'?1.05:1.3,grip);if(phase==='canal')drawLamp(tip,o.angle,1);
 }
 function drawGrab(dt){
  const k=grab,t=k.t,tip=tipAt(),root=rootAt(),r=t.r*cam.s,close=clamp(k.age/.16,0,1);
@@ -263,25 +311,40 @@ function drawHeld(dt){
 function heal(t,now){return clamp(1-(now-t.doneAt)/6000,0,1)}
 function draw(now){
  const dt=Math.min((now-last)/1000||.016,.04);last=now;
- if(camTo){const k=1-Math.exp(-dt*13);cam.x+=(camTo.x-cam.x)*k;cam.y+=(camTo.y-cam.y)*k;cam.s*=Math.pow(camTo.s/cam.s,k);if(Math.abs(cam.s/camTo.s-1)<.002&&Math.hypot(cam.x-camTo.x,cam.y-camTo.y)*cam.s<.4){cam={...camTo};camTo=null}dirty=true;$('#zoom').textContent='MACRO ×'+Math.round(4*cam.s/home().s)}
+ if(camTo){const k=1-Math.exp(-dt*13);cam.x+=(camTo.x-cam.x)*k;cam.y+=(camTo.y-cam.y)*k;cam.s*=Math.pow(camTo.s/cam.s,k);if(Math.abs(cam.s/camTo.s-1)<.002&&Math.hypot(cam.x-camTo.x,cam.y-camTo.y)*cam.s<.4){cam={...camTo};camTo=null}dirty=true;if(phase==='photo')$('#zoom').textContent='MACRO ×'+Math.round(4*cam.s/home().s)}
+ if(phase==='canal')travel(dt,now);
+ if(phase==='dive'){diveAge+=dt;const u=clamp(diveAge/1.15,0,1),v=home(),e=u*u*u,s=v.s*Math.pow(16,e),k=1-Math.pow(1-u,3);cam={s,x:mix(v.x,scene.hole[0],k),y:mix(v.y,scene.hole[1],k)};dirty=true;if(u>=1)enter()}
  if(grab)pull(dt);
  let bend={at:{x:0,y:0},pull:{x:0,y:0},reach:60,press:0};
  if(grab){const {t,tent}=grab;bend={at:t,pull:{x:Math.cos(t.dir)*tent,y:Math.sin(t.dir)*tent},reach:Math.max(t.r*2.1,58/cam.s),press:mode==='skin'?clamp(grab.age*5,0,1)*(1-t.p*.6)*.9:.25};dirty=true}
  else if(recoil){recoil.age+=dt;const w=Math.exp(-recoil.age*8)*Math.cos(recoil.age*42);bend={at:recoil,pull:{x:recoil.dx*w,y:recoil.dy*w},reach:Math.max(recoil.reach,50/cam.s),press:0};if(recoil.age>.8)recoil=null;dirty=true}
  if(!dirty&&targets.some(t=>t.done&&now-t.doneAt<6100))dirty=true;
+ if(phase==='canal'){
+  $('#zoom').textContent='깊이 '+(clamp((Canal.z+Canal.NEAR)/Canal.end,0,1)*25).toFixed(1)+'mm';
+  skin.cave({w:W,h:H,dpr:skinCanvas.width/W,cam,scale:cam.s,lamp,...bend,...Canal.uniforms()});dirty=false;
+  // Draw the canal more coarsely if this phone can't keep up.
+  slow=clamp(slow+(dt>.03?1:-1),0,45);if(slow>=45&&quality>.5){quality*=.78;slow=0;fitSkin()}
+ }
  if(dirty){
-  const ear=mode==='ear';skin.draw({w:W,h:H,dpr,cam,scale:cam.s,size:PHOTO,flip:scene.flip,ear,...bend,pores:targets.map(t=>[t.x,t.y,t.canal?0:t.r,t.done?3+heal(t,now):ear?2:t.type])});dirty=false;
+  const ear=mode==='ear';skin.draw({w:W,h:H,dpr,cam,scale:cam.s,size:PHOTO,flip:scene.flip,ear,...bend,pores:ear?[]:targets.map(t=>[t.x,t.y,t.canal?0:t.r,t.done?3+heal(t,now):ear?2:t.type])});dirty=false;
  }
  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
- for(const t of targets)drawTarget(t);
- if(!grab&&!held&&$('#modal').hidden&&now-idleFrom>3500){const t=targets.find(t=>!t.done&&t.type===selected);if(t){const q=toScreen(t.x,t.y),u=(now-idleFrom)%1800/1800;g.strokeStyle='rgba(235,255,240,'+(.85*(1-u))+')';g.lineWidth=2;g.beginPath();g.arc(q.x,q.y,t.r*cam.s+4+u*15,0,TAU);g.stroke()}}
- drawPad(grab||held?.35:1);
+ if(phase==='canal'){Canal.drawHairs(g,lamp,toScreen);for(let i=targets.length;i--;)drawTarget(targets[i])}
+ else if(phase==='photo')for(const t of targets)drawTarget(t);
+ else if(phase==='outer'){const q=toScreen(...scene.hole),u=now%1500/1500;for(const k of [u,(u+.5)%1]){g.strokeStyle='rgba(255,246,214,'+.95*(1-k)+')';g.lineWidth=2.5;g.beginPath();g.arc(q.x,q.y,15+k*24,0,TAU);g.stroke()}}
+ if(!grab&&!held&&!explore&&phase!=='outer'&&phase!=='dive'&&$('#modal').hidden&&now-idleFrom>3500){const t=targets.find(t=>!t.done&&(phase==='canal'?t.found&&t.seen>.6&&t.near<3.4:t.type===selected));if(t){const q=toScreen(t.x,t.y),u=(now-idleFrom)%1800/1800;g.strokeStyle='rgba(235,255,240,'+(.85*(1-u))+')';g.lineWidth=2;g.beginPath();g.arc(q.x,q.y,t.r*cam.s+4+u*15,0,TAU);g.stroke()}}
+ if(phase!=='outer'&&phase!=='dive'){const p=padAt(),covers=phase==='canal'&&targets.some(t=>!t.done&&t.near>.3&&t.near<3.4&&Math.hypot(t.x-p.x,t.y-p.y)<p.r+t.r);drawPad(covers?.18:grab||held||explore?.35:1)}
+ if(phase==='canal'){
+  Canal.drawDust(g,toScreen(lamp.x,lamp.y),W*.36,dt,!!explore);
+  if(!grab&&!held){const q=toScreen(lamp.x,lamp.y),tip={x:q.x+(explore?0:26),y:q.y+(explore?0:60)};drawTool(tip,explore?{x:explore.at.x+10,y:explore.at.y+30}:{x:W*.72,y:H+150},rest,.35,dt)}
+ }
  if(grab)drawGrab(dt);if(held)drawHeld(dt);
+ const veil=phase==='dive'?clamp((diveAge-.6)/.5,0,1):phase==='canal'?1-clamp((diveAge+=dt)/.7,0,1):0;if(veil>0){g.fillStyle='rgba(8,3,2,'+veil+')';g.fillRect(0,0,W,H)}
  const p=padAt();
  flying=flying.filter(f=>{f.age+=dt;const u=clamp(f.age/.42,0,1),e=u*u*(3-2*u),x=mix(f.x,p.x,e),y=mix(f.y,p.y,e)-Math.sin(u*Math.PI)*46;f.img??=mini(f.t);sprite(g,f.img,x,y,mix(96,25,e),f.angle+u*4);if(u<1)return true;addToPad(f.t);sound('drop');return false});
  bits=bits.filter(b=>{b.age+=dt;if(b.age>b.life)return false;b.vy+=520*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;g.globalAlpha=1-b.age/b.life;g.fillStyle='rgb('+b.color+')';g.beginPath();g.arc(b.x,b.y,b.r,0,TAU);g.fill();g.globalAlpha=1;return true});
  labels=labels.filter(l=>{l.age+=dt;if(l.age>1.1)return false;const w=80;g.save();g.globalAlpha=clamp((1.1-l.age)*3,0,1);g.font='800 21px system-ui';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#2b1510aa';g.fillStyle='#fffbe6';const x=clamp(l.x,w,W-w),y=clamp(l.y-46-l.age*30,58,H-20);g.strokeText(l.text,x,y);g.fillText(l.text,x,y);g.restore();return true});
- if(doneAt&&now>=doneAt&&!grab&&!held&&!flying.length){doneAt=0;$('#result').textContent=total+'개를 깨끗하게 뽑았어요.'+(best?' 가장 큰 건 '+best.toFixed(1)+'mm였어요.':'');$('#modal').hidden=false}
+ if(doneAt&&now>=doneAt&&!grab&&!held&&!flying.length){doneAt=0;$('#result').textContent=(mode==='ear'?'고막 앞까지 귀지 ':'')+total+'개를 깨끗하게 뽑았어요.'+(best?' 가장 큰 건 '+best.toFixed(1)+'mm였어요.':'');$('#modal').hidden=false}
  requestAnimationFrame(draw);
 }
 document.querySelectorAll('[data-mode]').forEach(v=>v.onclick=()=>{mode=v.dataset.mode;try{history.replaceState(null,'','?mode='+mode)}catch{}resume()});
