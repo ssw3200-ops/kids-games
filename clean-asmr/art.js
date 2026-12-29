@@ -29,6 +29,68 @@ const Art=(()=>{
   }
   x.putImageData(original,0,0);toonCache.set(im,c);return c;
  }
+ // Original cel-animated character artwork. Coordinates match the existing game board,
+ // allowing the same stage seeds, camera, progress and tool physics in both art modes.
+ const characterCache=new Map();
+ function toonCharacter(name){
+  const key=name||'NOSE · MACRO';if(characterCache.has(key))return characterCache.get(key);
+  const c=make(1277,1591),x=c.getContext('2d');x.scale(1277/1000,1591/1246);
+  const ink='#673d4b',shade='#ee9a88',light='#ffe7ca',hair='#47304e',hairHi='#77516f';
+  const skin=x.createLinearGradient(90,0,960,1230);skin.addColorStop(0,'#ffe0c1');skin.addColorStop(.48,'#ffceb0');skin.addColorStop(1,'#f6b39f');
+  x.lineCap='round';x.lineJoin='round';
+  function path(fn,fill,stroke=null,w=5){x.beginPath();fn(x);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=w;x.stroke()}}
+  function oval(a,b,rx,ry,fill,stroke=null,w=5,rot=0){path(p=>p.ellipse(a,b,rx,ry,rot,0,Math.PI*2),fill,stroke,w)}
+  function blush(a,b,rx,ry){oval(a,b,rx,ry,'#f8aa9b');oval(a-12,b-8,rx*.76,ry*.6,'#ffb6a4');for(let i=0;i<3;i++)path(p=>{p.moveTo(a-29+i*19,b+5);p.lineTo(a-19+i*19,b-10)},null,'#e68d91',3)}
+  function eye(a,b,scale=1){x.save();x.translate(a,b);x.scale(scale,scale);path(p=>{p.moveTo(-68,5);p.quadraticCurveTo(-8,-62,68,4);p.quadraticCurveTo(5,50,-68,5);p.closePath()},'#fff7ec',ink,6);oval(1,0,31,34,'#63465d',ink,4);oval(3,10,24,22,'#ba8d9e');oval(1,-4,17,23,'#36263d');oval(-11,-13,10,13,'#fff');oval(12,12,5,6,'#fff4dd');path(p=>{p.moveTo(-68,5);p.quadraticCurveTo(-7,-65,68,4);p.moveTo(-62,0);p.lineTo(-77,-11);p.moveTo(60,-3);p.lineTo(72,-16)},null,ink,7);path(p=>{p.moveTo(-78,-40);p.quadraticCurveTo(-7,-82,67,-42)},null,ink,11);x.restore()}
+  function mouth(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-94,0);p.quadraticCurveTo(-45,-25,0,-11);p.quadraticCurveTo(46,-25,94,0);p.quadraticCurveTo(0,78,-94,0);p.closePath()},'#e08c91',ink,5);path(p=>{p.moveTo(-85,0);p.quadraticCurveTo(0,20,85,0)},null,'#a95066',5);path(p=>{p.moveTo(-32,35);p.quadraticCurveTo(0,43,30,34)},null,'#ffd2bc',6);x.restore()}
+  function nose(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-18,-142);p.bezierCurveTo(-18,-81,-103,-21,-85,20);p.quadraticCurveTo(-58,54,0,43);p.quadraticCurveTo(60,56,85,20);p.bezierCurveTo(100,-12,28,-84,24,-143);p.quadraticCurveTo(4,-176,-18,-142)},'#f3a18d');path(p=>{p.moveTo(-5,-155);p.bezierCurveTo(-20,-75,-65,-17,-53,10);p.quadraticCurveTo(-11,43,50,9);p.quadraticCurveTo(53,-22,20,-70);p.quadraticCurveTo(7,-105,-5,-155);p.closePath()},'#ffd9b9');path(p=>{p.moveTo(-78,18);p.quadraticCurveTo(-62,1,-42,22);p.moveTo(40,22);p.quadraticCurveTo(62,1,79,18)},null,ink,7);oval(-11,-17,25,10,light,null,0,-.1);x.restore()}
+  x.fillStyle='#f3c2b6';x.fillRect(0,0,1000,1246);
+  if(key.startsWith('FOREHEAD')){
+   // Close-up of a pulled-back fringe, broad forehead and two eyes at the lower edge.
+   x.fillStyle=hair;x.fillRect(0,0,1000,1246);
+   path(p=>{p.moveTo(22,1246);p.lineTo(25,470);p.bezierCurveTo(30,135,225,106,510,103);p.bezierCurveTo(820,98,970,215,978,490);p.lineTo(987,1246);p.closePath()},skin,ink,7);
+   path(p=>{p.moveTo(25,500);p.bezierCurveTo(70,240,260,185,510,187);p.bezierCurveTo(780,184,915,265,978,490);p.lineTo(978,300);p.bezierCurveTo(870,84,650,47,486,49);p.bezierCurveTo(240,42,51,115,25,300);p.closePath()},'#9a9dd9',ink,8);
+   path(p=>{p.moveTo(54,350);p.bezierCurveTo(274,132,707,130,952,350)},null,'#c8c8f0',19);
+   path(p=>{p.moveTo(65,490);p.bezierCurveTo(55,680,61,990,120,1246);p.lineTo(55,1246);p.bezierCurveTo(14,940,25,700,25,490);p.closePath()},shade);
+   path(p=>{p.moveTo(824,1246);p.bezierCurveTo(894,1020,919,790,908,625);p.quadraticCurveTo(969,850,978,1246);p.closePath()},shade);
+   oval(434,425,230,74,'#ffdcc0',null,0,-.15);eye(244,1212,1.25);eye(750,1212,1.25);
+  }else if(key.startsWith('CHIN')){
+   x.fillStyle=skin;x.fillRect(0,0,1000,1246);
+   path(p=>{p.moveTo(0,0);p.lineTo(0,970);p.bezierCurveTo(128,1180,266,1246,500,1246);p.bezierCurveTo(740,1246,880,1160,1000,970);p.lineTo(1000,0);p.closePath()},skin,ink,8);
+   path(p=>{p.moveTo(0,520);p.bezierCurveTo(70,935,208,1100,490,1118);p.bezierCurveTo(806,1136,940,890,1000,510);p.lineTo(1000,970);p.bezierCurveTo(860,1160,730,1246,500,1246);p.bezierCurveTo(258,1246,128,1180,0,970);p.closePath()},shade);
+   nose(500,-28,1.4);mouth(500,132,1.75);blush(145,215,100,45);blush(850,220,100,45);
+   oval(485,425,180,42,light,null,0,-.04);
+   path(p=>{p.moveTo(325,246);p.quadraticCurveTo(498,284,675,246)},null,'#e99a89',8);
+  }else{
+   // Main face. The full-sized character extends behind the camera close-ups.
+   x.fillStyle=hair;x.fillRect(0,0,1000,1246);
+   path(p=>{p.moveTo(0,230);p.bezierCurveTo(60,15,380,-30,554,10);p.bezierCurveTo(835,-30,1000,105,1000,340);p.lineTo(1000,1246);p.lineTo(0,1246);p.closePath()},hairHi);
+   path(p=>{p.moveTo(7,1246);p.lineTo(12,340);p.bezierCurveTo(12,113,225,50,500,64);p.bezierCurveTo(774,50,987,117,989,340);p.lineTo(993,1246);p.closePath()},skin,ink,8);
+   path(p=>{p.moveTo(16,325);p.bezierCurveTo(70,170,166,169,300,170);p.bezierCurveTo(450,170,570,113,642,59);p.bezierCurveTo(694,180,794,218,984,265);p.bezierCurveTo(967,105,820,1,625,0);p.lineTo(300,0);p.bezierCurveTo(130,6,20,59,16,325);p.closePath()},hair,ink,8);
+   path(p=>{p.moveTo(96,117);p.quadraticCurveTo(300,1,510,47);p.moveTo(694,62);p.quadraticCurveTo(775,136,900,146)},null,hairHi,22);
+   path(p=>{p.moveTo(14,385);p.bezierCurveTo(36,710,58,1000,150,1246);p.lineTo(13,1246);p.closePath()},shade);
+   path(p=>{p.moveTo(987,400);p.bezierCurveTo(936,780,921,1100,844,1246);p.lineTo(993,1246);p.closePath()},shade);
+   if(key.startsWith('CHEEK')){ // The existing scene flips the texture horizontally.
+    eye(735,262,1.38);eye(246,262,1.05);nose(325,540,1.4);mouth(340,1124,1.1);blush(760,733,145,65);oval(740,495,146,53,light,null,0,-.18);
+   }else{eye(188,235,1.2);eye(790,235,1.2);nose(477,628,1.8);mouth(500,1121,1.4);blush(175,710,125,56);blush(817,710,126,58);oval(330,416,77,27,light,null,0,-.25)}
+  }
+  characterCache.set(key,c);return c;
+ }
+
+
+ function toonReaction(ctx,x,y,age,success){
+  const k=success?1+.09*Math.sin(age*19)*Math.exp(-age*4):1+.035*Math.sin(age*11);
+  ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.lineJoin='round';ctx.lineCap='round';
+  const oval=(a,b,rx,ry,fill,stroke=null,w=2)=>{ctx.beginPath();ctx.ellipse(a,b,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}};
+  oval(0,0,31,31,'#fff0d9','#865064',2);oval(0,-3,23,25,'#53374f','#704354',1.7);oval(0,3,20,21,'#ffceb1','#875263',1.5);
+  ctx.beginPath();ctx.moveTo(-20,-2);ctx.quadraticCurveTo(-21,-26,8,-23);ctx.quadraticCurveTo(26,-20,21,2);ctx.quadraticCurveTo(7,-1,5,-13);ctx.quadraticCurveTo(-6,0,-20,-2);ctx.closePath();ctx.fillStyle='#53374f';ctx.fill();
+  oval(-13,10,5,2.7,'#f9a5a1');oval(13,10,5,2.7,'#f9a5a1');ctx.strokeStyle='#663748';ctx.lineWidth=2.3;
+  for(const i of [-1,1]){ctx.beginPath();ctx.moveTo(i*8-4,2);ctx.quadraticCurveTo(i*8,success?-5:7,i*8+4,2);ctx.stroke();}
+  if(success){oval(0,12,5,5,'#9b4a58');oval(0,14,3,1.6,'#f7ac9f');}
+  else{ctx.beginPath();ctx.arc(0,13,3,Math.PI,Math.PI*2);ctx.stroke();}
+  ctx.restore();
+ }
+
  function toonBlob(seed,kind,stretch=1){
   const c=make(132,132),x=c.getContext('2d'),r=rng(seed),col=kind==='black'?['#5e3934','#2d2229']:kind==='sebum'?['#ffe2a2','#b7874c']:kind==='hard'?['#daa055','#874d32']:['#f5c25f','#a56835'];
   x.save();x.translate(66,66);x.scale(1,clamp(stretch,.62,1.35));x.beginPath();
@@ -200,8 +262,8 @@ void main(){
  }
  c=mix(c,c*vec3(1.09,1.03,.98)+.03,clamp(amt*g*1.1,0.,.55)); // stretched skin blanches
  c*=1.+lift;c+=pow(max(0.,lift),2.)*vec3(.5,.47,.43);
- vec2 z=s/view-.5;c*=1.-dot(z,z)*mix(.35,.9,close);
- if(toon>.5)c=mix(c, floor(c*20.+.5)/20.,.55);
+ vec2 z=s/view-.5;c*=1.-dot(z,z)*mix(.35,.9,close)*(1.-toon*.85);
+ if(toon>.5)c=mix(c, floor(c*32.+.5)/32.,.10);
  gl_FragColor=vec4(mix(c,vec3(.065,.09,.09),edge),1.);
 }`;
  function skin(canvas){
@@ -250,6 +312,6 @@ void main(){
    }
   }
  }
- return{clamp,rng,blob,strand,tool,skin,paint,make,toonPhoto,toonBlob,toonStrand};
+ return{clamp,rng,blob,strand,tool,skin,paint,make,toonPhoto,toonCharacter,toonReaction,toonBlob,toonStrand};
 })();
 

@@ -32,7 +32,7 @@ document.documentElement.classList.toggle('toon-mode',toon());
 let W=360,H=480,dpr=1,cam={x:0,y:0,s:.3},camTo=null,dirty=true,last=0,idleFrom=0;
 // photo: pulling on the skin photo; outer: looking at the ear; dive: going in; canal: inside with the lamp
 let phase='photo',explore=null,lamp={x:0,y:0},rest={angle:null},diveAge=0,blocked=0,quality=1,slow=0;
-let grab=null,held=null,recoil=null,rupture=null,rollAnim=null,hairGrab=null;
+let grab=null,held=null,recoil=null,rupture=null,rollAnim=null,hairGrab=null,comicPop=null;
 const photos={};
 function photo(src){return photos[src]??=new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=e=>{delete photos[src];no(e)};im.src='art/'+src+'.webp'})}
 
@@ -77,7 +77,7 @@ function resume(){
 function growth(stage){return clamp((Math.max(1,stage)-1)/15,0,1)}
 function stageLength(base,mode,type,stage,seed){const v=growth(stage),scale=mode==='skin'?type?mix(.36,1,v):mix(.29,1,v):mode==='ear'?mix(.48,1,v):mix(.28,.92,v);return Math.round(clamp(base*scale*(1+.09*v*(seed%4)),12,235))}
 function reset(newLevel=1,countOverride=null){
- level=newLevel;grab=held=recoil=explore=rupture=rollAnim=hairGrab=null;c.removeEventListener('pointermove',follow);doneAt=0;best=0;selected=mode==='beard'?1:0;idleFrom=performance.now();
+ level=newLevel;grab=held=recoil=explore=rupture=rollAnim=hairGrab=comicPop=null;c.removeEventListener('pointermove',follow);doneAt=0;best=0;selected=mode==='beard'?1:0;idleFrom=performance.now();
  const ear=mode==='ear',rand=rng(8903+level*953+(ear?420:0));
  scene=scenes[mode][(level-1)%scenes[mode].length];const n=mode==='beard'?clamp(countOverride??Math.round(Math.min(8+level*2,24)*scene.density),5,34):Math.min(8+level*2,24);targets=[];phase=ear?'outer':'photo';fitSkin();
  const unit=scene.view[2]/360,zones=scene.zones||[],area=zones.map(z=>z[2]*z[3]),sum=area.reduce((a,b)=>a+b,0);
@@ -90,13 +90,17 @@ function reset(newLevel=1,countOverride=null){
   if(targets.some(t=>Math.hypot(t.x-x,t.y-y)<t.r+r+(tries>4000?0:gap)))continue;
   add(x,y,r,type,{length:mode==='beard'?65+rand()*52:type?70+rand()*55:105+rand()*85});
  }
+ // Keep the cartoon's eye/hair ink separate from the interactive skin spots.
+ if(toon()&&mode==='skin'&&scene.name.startsWith('NOSE')){
+  for(const t of targets)if(t.y<340){for(let yy=380;yy<620;yy+=45){if(!targets.some(v=>v!==t&&Math.hypot(v.x-t.x,v.y-yy)<v.r+t.r+30)){t.y=yy;break}}}
+ }
  for(const t of targets){t.length=stageLength(t.length,mode,t.type,level,t.seed);t.broken=0;t.rolls=0;t.form=mode==='ear'?(t.type?t.seed%3===0?'flake':'chunk':'soft'):mode==='skin'?(t.type?'plug':t.seed%4===0?'curl':'filament'):'hair';}if(ear)Canal.setLight(lightTier());
  total=targets.length;
  $('#title').textContent=configs[mode].title;$('#level').textContent=String(level).padStart(2,'0');$('#modal').hidden=true;document.title=configs[mode].title+' · 세아이랩';
  document.querySelectorAll('[data-mode]').forEach(v=>v.classList.toggle('active',v.dataset.mode===mode));
  renderTools();
  cam=home();camTo=null;dirty=true;update();hint(ear?'귓구멍을 눌러 안으로 들어가세요':mode==='skin'?'피지를 꾹 눌러 압출하세요':'대상을 누른 채로 천천히 당겨보세요');
- const want=scene;photo(scene.src).then(im=>{if(scene===want){skin.photo(toon()?Art.toonPhoto(im):im);dirty=true}}).catch(()=>{if(scene===want)hint('그림을 불러오지 못했어요. 새로고침해 주세요')});
+ const want=scene;if(toon()&&mode==='skin'){skin.photo(Art.toonCharacter(scene.name));dirty=true;}else photo(scene.src).then(im=>{if(scene===want){skin.photo(toon()?Art.toonPhoto(im):im);dirty=true}}).catch(()=>{if(scene===want)hint('그림을 불러오지 못했어요. 새로고침해 주세요')});
 }
 function hint(s){if(lastHint!==s){$('#hint').textContent=s;lastHint=s}}
 function update(){const count=targets.filter(t=>t.done).length;$('#counter').textContent=count+' / '+total;$('#progress').style.width=(count/total*100)+'%';if(count===total&&total)doneAt=performance.now()+1500}
@@ -148,7 +152,16 @@ function sprite(ctx,img,x,y,size,angle){ctx.save();ctx.translate(x,y);ctx.rotate
 function along(pts,step){const out=[];let left=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b.x-a.x,b.y-a.y),an=Math.atan2(b.y-a.y,b.x-a.x);let q=left;for(;q<d;q+=step)out.push({x:a.x+(b.x-a.x)*q/d,y:a.y+(b.y-a.y)*q/d,a:an});left=q-d}return out}
 // pts run from the head to the lowest visible part; shown is how much of the strand that covers.
 function drawStrand(ctx,t,pts,r,shown,lift=1,rooted=false,tension=0,startU=0){
- const tex=strandOf(t),list=along(pts,1.4),n=list.length;if(n<2)return;
+ const list=along(pts,1.4),n=list.length;if(n<2)return;
+ if(toon()&&mode==='skin'){
+  // Continuous inked silhouette, not stacked slices: a flexible, cel-shaded elastic ribbon.
+  const sides=[[],[]];for(let i=0;i<n;i++){const q=list[i],u=startU+i/(n-1)*shown,w=Math.max(1.1,girth(t,u)*r*(1-tension*.24*Math.sin(i/(n-1)*Math.PI))*.6);for(let j=0;j<2;j++){const dir=j?1:-1;sides[j].push({x:q.x-Math.sin(q.a)*w*dir,y:q.y+Math.cos(q.a)*w*dir})}}
+  const trace=points=>{ctx.beginPath();points.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y))};
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.translate(3*lift,4*lift);trace(list);ctx.strokeStyle='#9b5b5860';ctx.lineWidth=r*.9;ctx.stroke();ctx.translate(-3*lift,-4*lift);
+  trace(sides[0].concat(sides[1].slice().reverse()));ctx.closePath();ctx.fillStyle='#ffdc8c';ctx.fill();ctx.strokeStyle='#a16240';ctx.lineWidth=clamp(r*.12,1.4,3);ctx.stroke();
+  const highlights=list.map((q,i)=>({x:mix(q.x,sides[0][i].x,.5),y:mix(q.y,sides[0][i].y,.5)}));trace(highlights);ctx.strokeStyle='#fff2c7';ctx.lineWidth=clamp(r*.2,1.4,4);ctx.stroke();ctx.restore();return;
+ }
+ const tex=strandOf(t);
  for(const [w,al] of [[1.25,.10],[.9,.14],[.55,.16]]){ctx.strokeStyle='rgba(60,20,10,'+al+')';ctx.lineWidth=r*w*1.3;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();list.forEach((q,i)=>{const h=lift*(1-i/n*.8);ctx.lineTo(q.x+7*h+1,q.y+9*h+2)});ctx.stroke()}
  for(let i=n-1;i>=0;i--){const q=list[i],u=startU+i/n*shown,w=girth(t,u)*r*(1-tension*(t.type?.12:.30)*Math.sin(Math.PI*i/n));ctx.save();if(rooted)ctx.globalAlpha=clamp((n-i)*1.4/(r*.7),0,1);ctx.translate(q.x,q.y);ctx.rotate(q.a);if(Math.cos(q.a)-Math.sin(q.a)*.8<0)ctx.scale(1,-1);ctx.drawImage(tex,clamp(u*250,0,252),0,3,48,-1.2,-w/2*1.1,3.2,w*1.1);ctx.restore()}
 }
@@ -292,7 +305,7 @@ function pop(){
  recoil={x:t.x,y:t.y,dx:Math.cos(t.dir)*k.tent*1.5,dy:Math.sin(t.dir)*k.tent*1.5,reach:k.reach,age:0,press:0};
  held={t,s:cam.s,tip,root:rootAt(),ring:pressing(),pts,seg:t.length/14,id:k.id,from:k.at,at:k.at,angle:k.angle??0,age:0,swing:.5,spin:0,strip:mode==='beard'&&(selected===0||selected===2),sugar:mode==='beard'&&selected===2,batch:k.batch||[]};grab=null;
  c.addEventListener('pointermove',follow);
- const mm=specimenMM(t,t.length);best=Math.max(best,mm);let reward=pointsFor(t,mm),count=1;for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();const m=specimenMM(v,v.length);best=Math.max(best,m);reward+=pointsFor(v,m);count++}earn(reward);
+ const mm=specimenMM(t,t.length);best=Math.max(best,mm);let reward=pointsFor(t,mm),count=1;for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();const m=specimenMM(v,v.length);best=Math.max(best,m);reward+=pointsFor(v,m);count++}earn(reward);if(toon()&&mode==='skin')comicPop={x:t.x,y:t.y,at:performance.now(),reward,seed:t.seed};
  strain(0);sound(mode==='ear'?(t.form==='flake'?'crack':'waxpop'):mode==='beard'?(held.strip?'waxpop':'tick'):'pop');buzz(mode==='beard'&&!held.strip?[13,13,8]:[28,18,12]);update();saveStage();hint((count>1?count+'가닥 제거':mm.toFixed(1)+'mm 제거')+' · +'+reward+'P');
 }
 function follow(e){if(held&&e.pointerId===held.id)held.at=point(e)}
@@ -415,10 +428,10 @@ document.querySelectorAll('[data-visual]').forEach(v=>v.onclick=()=>{preferences
 syncPreferences();
 if(!isPlaying){
  const thumb=$('.toon-thumb');
- photo('nose').then(im=>{thumb.style.backgroundImage='url("'+Art.toonPhoto(im).toDataURL('image/webp',.85)+'")'}).catch(()=>{});
+ thumb.style.backgroundImage='url("'+Art.toonCharacter('NOSE · MACRO').toDataURL('image/webp',.85)+'")';
  document.querySelectorAll('.mode-card img').forEach(img=>{
   const src=img.getAttribute('src'),name=src.split('/').pop().replace('.webp','');
-  function preview(){if(!toon()){img.src=src;return}photo(name).then(im=>{if(toon())img.src=Art.toonPhoto(im).toDataURL('image/webp',.85)}).catch(()=>{})}
+  function preview(){if(!toon()){img.src=src;return}if(name==='nose'){img.src=Art.toonCharacter('NOSE · MACRO').toDataURL('image/webp',.85);return}photo(name).then(im=>{if(toon())img.src=Art.toonPhoto(im).toDataURL('image/webp',.85)}).catch(()=>{})}
   document.querySelectorAll('[data-visual]').forEach(v=>v.addEventListener('click',preview));preview();
  });
 }
@@ -538,6 +551,9 @@ function drawTarget(t){
  if(!isStrand(t))return drawWax(t);
  const q=toScreen(t.x,t.y),r=t.r*cam.s;
  if(t.p>.06){const L=Math.max(2,t.p*t.length*(cam.s*t.r/26)),pts=[];let a=t.dir+Math.PI,x=q.x+Math.cos(t.dir)*L*.8,y=q.y+Math.sin(t.dir)*L*.8;for(let i=0;i<=8;i++)pts.push({x:mix(x,q.x,i/8)+Math.sin(i/8*Math.PI)*L*.16*Math.sin(a),y:mix(y,q.y,i/8)-Math.sin(i/8*Math.PI)*L*.16*Math.cos(a)});drawStrand(g,t,pts,r,t.p,.4,true);return}
+ if(toon()&&mode==='skin'){
+  const z=Math.max(5,r);g.save();g.translate(q.x,q.y);g.rotate(t.angle);g.fillStyle='#e89b91';g.beginPath();g.ellipse(0,1,z*1.13,z*.81,0,0,TAU);g.fill();g.strokeStyle='#b66f72';g.lineWidth=Math.max(1,z*.12);g.stroke();g.restore();
+ }
  sprite(g,capOf(t),q.x,q.y,r*(t.canal?1.9:t.type?1.9:1.5),t.angle);
 }
 const toolName=()=>selected?'tweezers':mode==='ear'?'spoon':'loop';
@@ -548,6 +564,13 @@ function drawTool(tip,hand,o,grip,dt){
 function drawGrab(dt){
  const k=grab,t=k.t,tip=tipAt(),root=rootAt(),r=t.r*cam.s,close=clamp(k.age/.16,0,1);
  if(mode==='beard'){if(selected===0||selected===2){const peel={x:root.x+k.dx*.84,y:root.y+k.dy*.84};if(selected===2)drawSugar(root,peel,k.batch,t.p);else drawStrip(root,peel,k.batch,t.p);return}drawHairLine(g,linePoints(),clamp(r*.16,1.4,3.5),false);drawTool(tip,k.at,k,close,dt);return}
+ if(toon()&&mode==='skin'){
+  const f=clamp(k.age*6,0,1),w=Math.sin(k.age*12)*.12;
+  g.save();g.translate(root.x,root.y);g.rotate(t.dir+Math.PI/2);g.strokeStyle='#b86d6c';g.lineWidth=2;g.globalAlpha=f*.8;
+  for(const sign of [-1,1]){g.beginPath();g.ellipse(sign*r*.2,0,r*(1.2+w),r*.84,0,sign===1?-.72:Math.PI-.72,sign===1?.72:Math.PI+.72);g.stroke()}
+  if(t.p>.1&&t.p<.95){g.strokeStyle='#fff6d8';g.lineWidth=3;for(const sign of [-1,1]){g.beginPath();g.moveTo(sign*r*1.46,-r*.6);g.lineTo(sign*r*(1.85+w),-r*.92);g.stroke()}}
+  g.restore();
+ }
  const anchor=pressing()?root:tip;const tool=()=>drawTool({x:mix(anchor.x+18,anchor.x,close),y:mix(anchor.y+26,anchor.y,close)},k.at,k,close,dt),spoon=toolName()==='spoon';
  if(spoon)tool(); // the scoop slides under the wax
  if(!isStrand(t))drawWax(t);
@@ -561,8 +584,8 @@ function drawHeld(dt){
  const h=held,t=h.t;h.age+=dt;if(h.released)h.releaseAge+=dt;const x=h.tip.x+(h.at.x-h.from.x),y=h.tip.y+(h.at.y-h.from.y),r=t.r*h.s,spoon=toolName()==='spoon';h.shift={x:x-h.tip.x,y:y-h.tip.y};if(spoon)drawTool({x,y},h.at,h,1,dt);
  if(h.ring){
   const u=clamp(h.age/.64,0,1),q=h.root,p=h.pts;g.save();
-  g.globalAlpha=1-clamp((u-.78)/.22,0,1);const scale=1-.12*Math.sin(u*Math.PI),lift=Math.min(t.length*.65,32),shift=u*8;
-  const pts=p.map((v,i)=>({x:q.x+(v.x-q.x)*scale+Math.sin(i/14*Math.PI)*u*lift*.23+shift,y:q.y+(v.y-q.y)*(1-u*.65)+u*lift*.22}));
+  g.globalAlpha=1-clamp((u-.78)/.22,0,1);const scale=toon()?1+.32*Math.sin(u*Math.PI):1-.12*Math.sin(u*Math.PI),lift=Math.min(t.length*.65,32),shift=u*8;
+  const pts=p.map((v,i)=>({x:q.x+(v.x-q.x)*scale+Math.sin(i/14*Math.PI)*u*lift*.23+shift,y:q.y+(v.y-q.y)*(toon()?1+.22*Math.sin(u*Math.PI)-u*.55:1-u*.65)+(toon()?-Math.sin(u*Math.PI)*lift:u*lift*.22)}));
   drawStrand(g,t,pts,r,1,.55);sprite(g,capOf(t),pts[0].x,pts[0].y,r*1.15,t.angle+u*.75);
   g.restore();drawTool({x:q.x+u*36,y:q.y+u*45},h.at,h,1-u*.5,dt);if(u>=1)drop();return
  }
@@ -575,6 +598,16 @@ function drawHeld(dt){
   if(mode==='beard')drawHairLine(g,p,clamp(r*.15,1.4,3.8),true);else{drawStrand(g,t,p,r,1,1.6);sprite(g,capOf(t),x,y,r*(t.canal?1.9:t.type?1.65:1.28),t.angle);}
  }else{h.spin+=(-h.swing*90-h.spin*5)*dt;h.swing+=h.spin*dt;sprite(g,capOf(t),x,y,r*2.55*1.22,t.angle+h.swing*.5)}
  if(!spoon)drawTool({x,y},h.at,h,1,dt);if(h.age>1.3||h.releaseAge>.45)drop();
+}
+function drawComicPop(now){
+ if(!comicPop)return;const a=(now-comicPop.at)/850;if(a>=1){comicPop=null;return}
+ const q=toScreen(comicPop.x,comicPop.y),e=1-Math.pow(1-clamp(a,0,1),3),fade=1-clamp((a-.55)/.45,0,1);
+ g.save();g.globalAlpha=fade;g.lineCap='round';g.lineJoin='round';
+ // Burst rays with an elastic expanding ring, then small four-point sparkles.
+ if(a<.46){g.strokeStyle='#fff4bc';g.lineWidth=3*(1-a);g.beginPath();g.arc(q.x,q.y,10+e*35,0,TAU);g.stroke()}
+ for(let i=0;i<8;i++){const ang=i*TAU/8+comicPop.seed%11*.11,dist=14+e*(39+(i%3)*8),x=q.x+Math.cos(ang)*dist,y=q.y+Math.sin(ang)*dist+13*a*a,r=(i%2?3.5:6)*(1-a*.5);g.beginPath();for(let j=0;j<8;j++){const z=j*Math.PI/4,R=j%2?r*.28:r;g.lineTo(x+Math.cos(z)*R,y+Math.sin(z)*R)}g.closePath();g.fillStyle=i%2?'#ffb9a0':'#fff5bf';g.fill();g.strokeStyle='#af7650';g.lineWidth=1.3;g.stroke()}
+ const tx=clamp(q.x,47,W-47),ty=clamp(q.y-25-e*41,35,H-28),bounce=1+.18*Math.sin(Math.min(a*4,1)*Math.PI);
+ g.translate(tx,ty);g.scale(bounce,bounce);g.font='900 25px system-ui, sans-serif';g.textAlign='center';g.lineWidth=5;g.strokeStyle='#85505d';g.strokeText('쏙!',0,0);g.fillStyle='#fff4bc';g.fillText('쏙!',0,0);g.font='800 13px system-ui, sans-serif';g.lineWidth=3;g.strokeText('+'+comicPop.reward+'P',0,17);g.fillStyle='#fff';g.fillText('+'+comicPop.reward+'P',0,17);g.restore();
 }
 function heal(t,now){return clamp(1-(now-t.doneAt)/6000,0,1)}
 function draw(now){
@@ -603,7 +636,8 @@ function draw(now){
   Canal.drawDust(g,toScreen(lamp.x,lamp.y),W*.36,dt,!!explore);
   if(!grab&&!held&&!hairGrab&&!rollAnim){const q=toScreen(lamp.x,lamp.y),tip={x:q.x+(explore?0:26),y:q.y+(explore?0:60)};drawTool(tip,explore?{x:explore.at.x+10,y:explore.at.y+30}:{x:W*.72,y:H+150},rest,.35,dt)}
  }
- if(grab)drawGrab(dt);if(held)drawHeld(dt);if(rupture)drawRupture(dt);if(rollAnim)drawRoll(dt);if(hairGrab)drawHairGrab(dt);
+ if(grab)drawGrab(dt);if(held)drawHeld(dt);if(rupture)drawRupture(dt);if(rollAnim)drawRoll(dt);if(hairGrab)drawHairGrab(dt);if(comicPop)drawComicPop(now);
+ if(toon()&&mode==='skin'&&(grab||comicPop)){const focus=grab?rootAt():toScreen(comicPop.x,comicPop.y),side=focus.x<W/2?W-38:38;Art.toonReaction(g,side,38,grab?grab.age:(now-comicPop.at)/1000,!!comicPop&&!grab);}
  const veil=phase==='dive'?clamp((diveAge-.42)/.40,0,1):phase==='canal'?1-clamp((diveAge+=dt)/.7,0,1):0;if(veil>0){g.fillStyle='rgba(8,3,2,'+veil+')';g.fillRect(0,0,W,H)}
  if(doneAt&&now>=doneAt&&!grab&&!held&&!rollAnim&&!rupture&&!hairGrab){doneAt=0;$('#result').textContent=(mode==='ear'?'고막 앞까지 귀지 ':'')+total+'개를 깨끗하게 뽑았어요.'+(best?' 가장 큰 건 '+best.toFixed(1)+'mm였어요.':'');$('#modal').hidden=false}
  requestAnimationFrame(draw);
