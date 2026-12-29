@@ -155,11 +155,12 @@ function letGo(e){
 c.addEventListener('pointerdown',start);c.addEventListener('pointermove',move);c.addEventListener('pointerup',letGo);c.addEventListener('pointercancel',letGo);c.addEventListener('lostpointercapture',letGo);c.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('blur',()=>letGo());document.addEventListener('visibilitychange',()=>{if(document.hidden)letGo()});
 
+let frameTime=0; // real time since the last frame, so slow phones don't misread a gentle pull as a yank
 function pull(dt){
  const k=grab,t=k.t;k.age+=dt;
  const ease=1-Math.exp(-dt*22),fx=k.at.x-k.from.x,fy=k.at.y-k.from.y,ox=k.dx,oy=k.dy;
  k.dx+=(fx-k.dx)*ease;k.dy+=(fy-k.dy)*ease;
- const far=Math.hypot(k.dx,k.dy),speed=Math.hypot(k.dx-ox,k.dy-oy)/Math.max(dt,.001);
+ const far=Math.hypot(k.dx,k.dy),speed=Math.hypot(k.dx-ox,k.dy-oy)/Math.max(dt,frameTime,.001);
  if(far>10){ // rocking side to side loosens the root
   const want=Math.atan2(k.dy,k.dx);let turn=Math.atan2(Math.sin(want-t.dir),Math.cos(want-t.dir));
   if(k.aimed)k.loose=clamp(k.loose+Math.abs(turn)*Math.min(dt*14,1)*.16,0,1);k.aimed=true;
@@ -451,7 +452,7 @@ function drawHeld(dt){
 }
 function heal(t,now){return clamp(1-(now-t.doneAt)/6000,0,1)}
 function draw(now){
- const dt=Math.min((now-last)/1000||.016,.04);last=now;
+ frameTime=(now-last)/1000||.016;const dt=Math.min(frameTime,.04);last=now;
  if(camTo){const k=1-Math.exp(-dt*13);cam.x+=(camTo.x-cam.x)*k;cam.y+=(camTo.y-cam.y)*k;cam.s*=Math.pow(camTo.s/cam.s,k);if(Math.abs(cam.s/camTo.s-1)<.002&&Math.hypot(cam.x-camTo.x,cam.y-camTo.y)*cam.s<.4){cam={...camTo};camTo=null}dirty=true;}
  if(phase==='canal')travel(dt,now);
  if(phase==='dive'){diveAge+=dt;const u=clamp(diveAge/.85,0,1),v=home(),e=u*u*u,s=v.s*Math.pow(6.5,e),k=1-Math.pow(1-u,3);cam={s,x:mix(v.x,scene.hole[0],k),y:mix(v.y,scene.hole[1],k)};dirty=true;if(u>=1)enter()}

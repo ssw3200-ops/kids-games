@@ -35,7 +35,7 @@ try{
  sh('settings put global window_animation_scale 0');sh('svc power stayon true');sh('input keyevent KEYCODE_WAKEUP');sh('wm dismiss-keyguard');
  // ---- previous release
  adb('install',OLD);await launch();const px=await calibrate();ok('1.0.0 installs and starts',ours(),'WebView '+(await js('navigator.userAgent')).match(/Chrome\/([\d.]+)/)?.[1]+' dpr '+px[2]);
- await tap('.mode-card');await until(()=>js('isPlaying'));await ready();await wait(800);for(let i=0;i<9;i++){await pull(i);if(i>3&&await js(`targets.filter(t=>t.done).length>2`))break}
+ await tap('.mode-card.beard');await until(()=>js('isPlaying'));await ready();await wait(800);for(let i=0;i<9;i++){await pull(i);if(i>3&&await js(`targets.filter(t=>t.done).length>2`))break}
  const played=JSON.parse(await state());ok('real touches pull targets out in 1.0.0',played.done>0,JSON.stringify(played));shot('01-v100-play');
  await js(`earn(300);applyGear('skin_loop');applyGear('ear_lamp1');applyGear('ear_hair')`);const data=await save(),st=await state();await wait(1500);
  ok('vibration reached the system',new RegExp(PKG.replaceAll('.','\\.')).test(sh('dumpsys vibrator_manager 2>/dev/null || dumpsys vibrator')));
@@ -43,13 +43,14 @@ try{
  // ---- update
  adb('install','-r',NEW);const info=sh('dumpsys package '+PKG);ok('update installed over the old version',/versionCode=2\b/.test(info)&&/versionName=1\.0\.1/.test(info));ok('no internet permission',!info.includes('android.permission.INTERNET'));
  await launch();ok('update keeps saved data byte for byte',await save()===data,data.length+' chars');ok('app name on the menu',(await js(`document.querySelector('.menu-brand h1').textContent`))==='쏙싹 ASMR');shot('02-v101-menu');
- await calibrate();await tap('.mode-card');await until(()=>js('isPlaying'));await ready();await wait(500);ok('update keeps stage, points and collection',await state()===st,st);
+ await calibrate();await tap('.mode-card.beard');await until(()=>js('isPlaying'));await ready();await wait(500);ok('update keeps stage, points and collection',await state()===st,st);
  // ---- force stop soon after a removal
  for(let i=9;i>5;i--)await pull(i);const now=await save();await wait(3000);sh('am force-stop '+PKG);await launch();ok('force stop 3s after play keeps data',await save()===now);
  // ---- back button
- await calibrate();await tap('#menuShop');await until(()=>js(`!document.querySelector('#shopView').hidden`));shot('03-shop');await back();ok('back closes the shop, app stays',ours()&&await js(`document.querySelector('#shopView').hidden`));
+ await calibrate();await tap('.mode-card');await until(()=>js(`isPlaying&&mode==='skin'`));await ready();await wait(800);for(let i=0;i<10;i++){await pull(i);if(await js('targets.some(t=>t.done)'))break}
+ ok('gentle pull removes sebum even at a low frame rate',await js('targets.some(t=>t.done)'),await state()+' '+await js(`'~'+Math.round(1/Math.max(frameTime,.001))+' fps'`));shot('02b-skin');await back();await ready();await tap('#menuShop');await until(()=>js(`!document.querySelector('#shopView').hidden`));shot('03-shop');await back();ok('back closes the shop, app stays',ours()&&await js(`document.querySelector('#shopView').hidden`));
  await tap('.mode-card.ear');await until(()=>js(`isPlaying&&mode==='ear'`));await ready();await wait(800);await tap('#collection');await until(()=>js(`!document.querySelector('#collectionView').hidden`));await back();ok('back closes the collection, stays in play',ours()&&await js(`isPlaying&&document.querySelector('#collectionView').hidden`));
- await tap('#scene');await wait(6000);ok('ear canal opens',await js(`phase==='canal'`));shot('04-ear');await back();await ready();ok('back from play returns to the menu',ours()&&await js(`!document.querySelector('#menu').hidden`));
+ await tap('#scene');ok('ear canal opens',!!await until(()=>js(`phase==='canal'`),45000));await wait(2000);shot('04-ear');await back();await ready();ok('back from play returns to the menu',ours()&&await js(`!document.querySelector('#menu').hidden`));
  // ---- policy page, support link
  await tap('.menu-foot a');await until(()=>js(`location.pathname.endsWith('privacy.html')`));await wait(500);ok('policy opens inside the app',(await js(`document.querySelector('h1').textContent`)).includes('개인정보처리방침'));shot('05-privacy');
  await tap('a[href*="issues/new"]');const left=await until(()=>!ours(),8000);shot('05b-support');const browser=!/No activity found/.test(sh("cmd package resolve-activity -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://github.com/'"));ok('support link leaves the app, never loads inside it',await js(`location.host`)==='appassets.androidplatform.net'&&(!!left||!browser),left?'opened '+front().trim().slice(0,110):'no browser took it');
