@@ -268,12 +268,68 @@ function applyGear(id){
  if(item.tool!==undefined){const key=item.mode+'_'+item.tool;wallet.equipped[key]=wallet.equipped[key]===id?null:id}
  walletSave();if(mode==='ear'&&isPlaying)Canal.setLight(lightTier());if(isPlaying)renderTools();return true;
 }
-function renderShop(){
- walletSave();const list=$('#shopList');list.replaceChildren();for(const item of GEAR){const row=document.createElement('div');row.className='shop-card';const icon=document.createElement('span');icon.className='shop-icon';icon.textContent=item.icon;const info=document.createElement('div'),name=document.createElement('strong'),desc=document.createElement('small');name.textContent=item.name;desc.textContent=item.desc;info.append(name,desc);
- const btn=document.createElement('button'),have=owned(item.id),equipped=have&&item.tool!==undefined&&wallet.equipped[item.mode+'_'+item.tool]===item.id;btn.textContent=have?(item.tool===undefined?'해금 완료':equipped?'장착 해제':'장착'):(item.requires&&!owned(item.requires)?'선행 해금':item.price+'P');btn.disabled=have&&item.tool===undefined||(!have&&(wallet.points<item.price||item.requires&&!owned(item.requires)));btn.classList.toggle('owned',have);btn.onclick=()=>{if(applyGear(item.id)){$('#shopMessage').textContent=have?'장비 설정을 변경했어요.':item.name+' 해금 완료!';renderShop()}};row.append(icon,info,btn);list.append(row)}
+// ---- premium equipment storefront ----
+const SHOP_CATEGORIES={all:'모든 장비',skin:'피지 장비',ear:'귀지 장비',beard:'수염 장비',owned:'내 장비'};
+const SHOP_TYPES={skin:'피지',ear:'귀지',beard:'수염'};
+let shopFilter='all';
+const shopText=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
+function shopArt(item){const i=GEAR.indexOf(item),a=shopText('div','gear-art');a.style.setProperty('--gear-pos',(i%3*50)+'% '+(Math.floor(i/3)*50)+'%');a.setAttribute('role','img');a.setAttribute('aria-label',item.name+' 장비 일러스트');return a}
+function gearStatus(item){
+ const have=owned(item.id),equip=have&&item.tool!==undefined&&wallet.equipped[item.mode+'_'+item.tool]===item.id;
+ const blocked=!!item.requires&&!owned(item.requires),missing=Math.max(0,item.price-wallet.points);
+ return {have,equip,blocked,missing,available:!have&&!blocked&&missing===0};
 }
-function openShop(){if(isPlaying)letGo();$('#shopMessage').textContent='';renderShop();$('#shopView').hidden=false;$('#closeShop').focus()}
-$('#menuShop').onclick=openShop;$('#gameShop').onclick=openShop;$('#closeShop').onclick=()=>{$('#shopView').hidden=true;$(isPlaying?'#gameShop':'#menuShop').focus()};
+function shopAction(item,s,featured=false){
+ const btn=shopText('button','shop-action'+(s.have?' is-owned':''));
+ btn.type='button';btn.dataset.gearId=item.id;
+ btn.textContent=s.have?(item.tool===undefined?'해금 완료':s.equip?'장착 해제':'장착'):s.blocked?'선행 장비 필요':s.missing>0?(featured?'포인트 모으기':'포인트 부족'):'구매하기';
+ btn.disabled=s.have?item.tool===undefined:s.blocked||s.missing>0;
+ btn.setAttribute('aria-label',item.name+' '+btn.textContent);
+ btn.onclick=()=>{if(applyGear(item.id)){const msg=$('#shopMessage');msg.textContent=s.have?'장비 설정을 변경했어요.':item.name+' 획득 완료!';renderShop();window.clearTimeout(shopMessageTimer);shopMessageTimer=window.setTimeout(()=>{msg.textContent=''},3200)}};
+ return btn;
+}
+let shopMessageTimer=0;
+function renderShopFeature(items){
+ const box=$('#shopFeature');box.replaceChildren();
+ // Recommend the next attainable upgrade in the visible category, keeping dependencies honest.
+ const item=items.filter(g=>!owned(g.id)&&(!g.requires||owned(g.requires))).sort((a,b)=>a.price-b.price)[0];
+ if(!item||shopFilter==='owned'){box.hidden=true;return}
+ box.hidden=false;const s=gearStatus(item),copy=shopText('div','shop-feature-copy');
+ copy.append(shopText('span','shop-feature-label','다음 추천 장비'),shopText('h3','',item.name),shopText('p','',item.desc));
+ const price=shopText('div','shop-feature-price',String(item.price));price.append(shopText('small','','P'));
+ copy.append(price);
+ if(s.missing>0){const prog=shopText('div','shop-feature-progress'),bar=shopText('i');bar.style.width=Math.min(100,Math.round(wallet.points/item.price*100))+'%';prog.append(bar);copy.append(prog,shopText('span','shop-feature-meta',s.missing+'P 더 모으면 획득'))}
+ else copy.append(shopAction(item,s,true));
+ box.append(copy,shopArt(item));
+}
+function renderShop(){
+ walletSave();
+ const list=$('#shopList'),items=GEAR.filter(item=>shopFilter==='all'||(shopFilter==='owned'?owned(item.id):item.mode===shopFilter));
+ $('#shopOwnedCount').textContent=GEAR.filter(g=>owned(g.id)).length+' / '+GEAR.length;
+ $('#shopCategory').textContent=SHOP_CATEGORIES[shopFilter];$('#shopCount').textContent=items.length+'종';
+ document.querySelectorAll('[data-shop-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.shopFilter===shopFilter)));
+ renderShopFeature(items);
+ list.replaceChildren();
+ if(!items.length){list.append(shopText('div','shop-empty','아직 보유한 장비가 없어요. 플레이하면서 포인트를 모아 첫 장비를 획득해 보세요!'));return}
+ for(const item of items){
+  const s=gearStatus(item),card=shopText('article','shop-card'+(s.have?' has-item':''));
+  card.dataset.gear=item.id;const art=shopArt(item);art.append(shopText('span','gear-tag'+(s.have?' owned':''),s.equip?'장착 중':s.have?'보유 중':SHOP_TYPES[item.mode]+(item.requires?' · 업그레이드':'')));
+  const info=shopText('div','shop-info'),name=shopText('strong','',item.name),desc=shopText('small','',item.desc);
+  const priceLine=shopText('div','shop-price-line');const price=shopText('span','shop-price',s.have?'보유':String(item.price));if(!s.have)price.append(shopText('span','',' P'));
+  const req=GEAR.find(g=>g.id===item.requires);
+  const state=shopText('span','shop-state'+(s.available?' ready':''),s.equip?'장착 중':s.have?'구매 완료':s.blocked?(req?req.name+' 필요':'선행 장비 필요'):s.missing>0?s.missing+'P 부족':'구매 가능');
+  priceLine.append(price,state);info.append(name,desc,priceLine,shopAction(item,s));
+  card.append(art,info);list.append(card);
+ }
+}
+function openShop(){
+ if(isPlaying)letGo();
+ shopFilter=isPlaying?mode:'all';$('#shopMessage').textContent='';renderShop();
+ $('#shopView').hidden=false;$('#shopView').scrollTop=0;$('#closeShop').focus({preventScroll:true});
+}
+document.querySelectorAll('[data-shop-filter]').forEach(btn=>btn.onclick=()=>{shopFilter=btn.dataset.shopFilter;renderShop()});
+$('#menuShop').onclick=openShop;$('#gameShop').onclick=openShop;
+$('#closeShop').onclick=()=>{$('#shopView').hidden=true;window.clearTimeout(shopMessageTimer);$(isPlaying?'#gameShop':'#menuShop').focus()};
 walletSave();
 
 // ---- collection: local device only ----
