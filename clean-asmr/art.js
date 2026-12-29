@@ -38,7 +38,7 @@ const Art=(()=>{
 
  // dark: shaded side, mid: body, glow: light passing through thin edges
  const paint={
-  sebum:{dark:[196,158,108],mid:[243,224,180],glow:[255,246,220],rough:.32,gloss:.42},
+  sebum:{dark:[196,158,108],mid:[241,226,196],glow:[255,251,232],rough:.32,gloss:.42},
   black:{dark:[22,15,12],mid:[74,52,38],glow:[132,94,64],rough:.9,gloss:.35},
   soft:{dark:[122,66,26],mid:[194,126,54],glow:[236,184,104],rough:.42,gloss:.34},
   hard:{dark:[92,56,30],mid:[168,118,68],glow:[220,180,124],rough:.72,gloss:.1}
@@ -59,13 +59,13 @@ const Art=(()=>{
  }
  const tone=(p,lit,thin)=>{const m=clamp(lit*1.25,0,1);return [0,1,2].map(i=>{const v=p.dark[i]+(p.mid[i]-p.dark[i])*m;return v+(p.glow[i]-v)*clamp(thin+(lit-.72)*1.1,0,1)})};
  function blob(seed,kind,stretch=1){
-  const S=132,c=S/2,p=paint[kind],n=noise(seed),flaky=kind==='hard',rough=kind==='sebum'||kind==='black'?.16:.62;
+  const S=132,c=S/2,p=paint[kind],n=noise(seed),flaky=kind==='hard',rough=kind==='sebum'||kind==='black'?.16:flaky?.84:.35;
   const edge=(i,j)=>{const dx=(i-c)/(c*.8),dy=(j-c)/(c*.8*stretch),a=Math.atan2(dy,dx);
-   return Math.hypot(dx,dy)/(1-rough*.5+rough*n(3+Math.cos(a)*1.7,3+Math.sin(a)*1.7,3))};
+   return Math.hypot(dx,dy)/(1-rough*.5+rough*n(3+Math.cos(a)*1.7,3+Math.sin(a)*1.7,3)+(flaky?.08*Math.cos(a*5+seed):0))};
   const lump=(i,j)=>{let v=n(i*.055,j*.055,5);if(flaky)v=Math.floor(v*8)/8*.72+v*.28;return v};
-  return shade(S,S,(i,j)=>{const e=edge(i,j);return Math.sqrt(Math.max(0,1-e*e))*c*.62+lump(i,j)*(kind==='sebum'?5:kind==='black'?13:26)},
+  return shade(S,S,(i,j)=>{const e=edge(i,j);return Math.sqrt(Math.max(0,1-e*e))*c*(flaky?.36:.62)+lump(i,j)*(kind==='sebum'?4:kind==='black'?9:flaky?30:13)},
    (i,j)=>(1-edge(i,j))*(kind==='sebum'?2.6:kind==='black'?6:7),
-   (i,j,lit)=>{const e=edge(i,j),v=n(i*.09+40,j*.09,3);return tone(p,lit*(.72+v*.55),Math.pow(clamp(e,0,1),4)*.42)},p.rough*.55,p.gloss);
+   (i,j,lit)=>{const e=edge(i,j),v=n(i*.09+40,j*.09,3);return tone(p,lit*(flaky?.60+v*.75:.82+v*.32),Math.pow(clamp(e,0,1),4)*(flaky?.65:.42))},p.rough*.55,p.gloss);
  }
  // A strand texture: x runs from the gripped head to the root, y goes across it.
  function strand(seed,kind,tail){

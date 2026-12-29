@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),{clamp,rng}=Art,mix=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
 const stage=$('.stage'),c=$('#scene'),g=c.getContext('2d'),skinCanvas=$('#skin'),skin=Art.skin(skinCanvas);
-const configs={skin:{title:'피지 뽑기',tools:[['◎','압출 링','꾹 눌러 압출'],['⟋⟍','정밀 핀셋','블랙헤드']]},ear:{title:'귀지 뽑기',tools:[['◜','스푼','부드러운 귀지'],['⟋⟍','정밀 핀셋','단단한 귀지']]},beard:{title:'수염 제모',tools:[['▰','왁스 스트립','여러 가닥'],['⟋⟍','핀셋','한 가닥']]}};
+const configs={skin:{title:'피지 뽑기',tools:[['◎','압출 링','꾹 눌러 압출'],['⟋⟍','정밀 핀셋','블랙헤드']]},ear:{title:'귀지 뽑기',tools:[['◜','스푼','부드러운 귀지'],['⟋⟍','정밀 핀셋','단단한 귀지']]},beard:{title:'수염 제모',tools:[['▰','왁스 스트립','붙이고 떼기'],['⟋⟍','핀셋','한 가닥']]}};
 // Scenes use photo pixels. view: the part that must fit on screen; zones: ellipses [x,y,rx,ry] where targets may sit.
 const PHOTO=[1277,1591],CANAL=[541,797];
 const scenes={
@@ -71,8 +71,11 @@ function saveStage(){try{const done=targets.flatMap((t,i)=>t.done?[i]:[]),partia
 function resume(){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(saveKey())||'null')}catch{}
  const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok?saved.level:1,ok&&mode==='beard'&&(saved.done?.length||saved.partial?.length)?(Number.isSafeInteger(saved.count)?saved.count:Math.min(8+saved.level*2,24)):null);
- if(ok&&Array.isArray(saved.done)&&saved.done.length<total){saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.doneAt=-1e9}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=targets[a[0]];if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],20,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(saved.hairs);update()}
+ if(ok&&Array.isArray(saved.done)&&saved.done.length<total){saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.doneAt=-1e9}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=targets[a[0]];if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],12,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(saved.hairs);update()}
 }
+// Lengths are visual simulation pixels, not clinical measurements.
+function growth(stage){return clamp((Math.max(1,stage)-1)/15,0,1)}
+function stageLength(base,mode,type,stage,seed){const v=growth(stage),scale=mode==='skin'?type?mix(.36,1,v):mix(.29,1,v):mode==='ear'?mix(.48,1,v):mix(.28,.92,v);return Math.round(clamp(base*scale*(1+.09*v*(seed%4)),12,235))}
 function reset(newLevel=1,countOverride=null){
  level=newLevel;grab=held=recoil=explore=rupture=rollAnim=hairGrab=null;c.removeEventListener('pointermove',follow);doneAt=0;best=0;selected=mode==='beard'?1:0;idleFrom=performance.now();
  const ear=mode==='ear',rand=rng(8903+level*953+(ear?420:0));
@@ -87,7 +90,7 @@ function reset(newLevel=1,countOverride=null){
   if(targets.some(t=>Math.hypot(t.x-x,t.y-y)<t.r+r+(tries>4000?0:gap)))continue;
   add(x,y,r,type,{length:mode==='beard'?65+rand()*52:type?70+rand()*55:105+rand()*85});
  }
- for(const t of targets){t.length=Math.min(235,t.length*(1+Math.min(level-1,12)*.018));t.broken=0;t.rolls=0;}if(ear)Canal.setLight(lightTier());
+ for(const t of targets){t.length=stageLength(t.length,mode,t.type,level,t.seed);t.broken=0;t.rolls=0;t.form=mode==='ear'?(t.type?t.seed%3===0?'flake':'chunk':'soft'):mode==='skin'?(t.type?'plug':t.seed%4===0?'curl':'filament'):'hair';}if(ear)Canal.setLight(lightTier());
  total=targets.length;
  $('#title').textContent=configs[mode].title;$('#level').textContent=String(level).padStart(2,'0');$('#modal').hidden=true;document.title=configs[mode].title+' · 세아이랩';
  document.querySelectorAll('[data-mode]').forEach(v=>v.classList.toggle('active',v.dataset.mode===mode));
@@ -132,14 +135,14 @@ function stopBuzz(){try{if(window.NativeHaptics?.cancel)window.NativeHaptics.can
 
 // ---- sprites ----
 const kindOf=t=>mode==='ear'?(t.type?'hard':'soft'):(t.type?'black':'sebum');
-const capOf=t=>t.cap??=(toon()?Art.toonBlob:Art.blob)(t.seed,t.broken&&mode==='skin'?'sebum':kindOf(t),mode==='ear'?(t.canal?1.28:.70+(t.seed%30)/100):t.broken?.46:.78);
+const capOf=t=>t.cap??=(toon()?Art.toonBlob:Art.blob)(t.seed,t.broken&&mode==='skin'?'sebum':kindOf(t),mode==='ear'?(t.form==='flake'?.53:t.form==='chunk'?.92:.86):t.broken?.46:t.type?.72:.78);
 const strandOf=t=>t.tex??=(toon()?Art.toonStrand(mode==='ear'?'hard':t.type&&!t.broken?'black':'sebum',mode==='ear'?'soft':'sebum'):mode==='ear'?Art.strand(t.seed,'hard','soft'):t.type&&!t.broken?Art.strand(t.seed,'black','sebum'):Art.strand(t.seed,'sebum'));
 const isStrand=t=>mode!=='ear';
 function girth(t,u){ // width of a strand from gripped head (0) to root (1), as a share of its radius
  const slim=t.seed%5!==0&&t.seed%3===0?.68:1;const wob=(1+.09*Math.sin(u*17+t.seed)+.06*Math.sin(u*41+t.seed*.3))*slim;
  if(t.canal)return(1.25+.35*Math.sin(u*Math.PI))*wob*Math.min(1,(1-u)*7+.25)*Math.min(1,u*9+.55);
- if(t.type)return(1.12-.6*Math.pow(u,.8))*wob*Math.min(1,(1-u)*6+.2)*Math.min(1,u*14+.6);
- return(.88-.18*u)*wob*Math.min(1,(1-u)*9+.3)*Math.min(1,u*16+.65);
+ if(t.type)return(1.04-.60*Math.pow(u,.8))*wob*Math.min(1,(1-u)*6+.2)*Math.min(1,u*14+.6);
+ return((t.form==='curl'?.97:.72)-.18*u)*wob*Math.min(1,(1-u)*9+.3)*Math.min(1,u*16+.65);
 }
 function sprite(ctx,img,x,y,size,angle){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.drawImage(img,-size/2,-size/2,size,size);ctx.restore()}
 function along(pts,step){const out=[];let left=0;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=Math.hypot(b.x-a.x,b.y-a.y),an=Math.atan2(b.y-a.y,b.x-a.x);let q=left;for(;q<d;q+=step)out.push({x:a.x+(b.x-a.x)*q/d,y:a.y+(b.y-a.y)*q/d,a:an});left=q-d}return out}
@@ -196,9 +199,11 @@ function pull(dt){
   t.dir+=turn*(1-Math.exp(-dt*16));
  }
  if(mode==='ear'){pullWax(dt,k,t,far,speed);return}
+ if(mode==='beard'&&(selected===0||selected===2)){peelBeard(dt,k,t,far,speed);return}
+ if(mode==='beard'){pullBeard(dt,k,t,far);return}
  const L=t.length,out=t.p*L,stretch=far*1.35-out;k.stretch=stretch;
  // Held by friction until the tension passes a limit, then it slides and catches again.
- const difficulty=Math.min(1.65,1+(level-1)*.065),limit=(30+10*Math.sin(t.p*9+t.seed)+(t.p<.12?9:0)-(t.p>.8?10:0))*difficulty*(1-.38*k.loose)*(mode==='skin'&&t.type?1.12:1)*(mode==='beard'&&selected===2?.68:gearActive()?.84:1);
+ const difficulty=Math.min(1.65,.74+(level-1)*.065),limit=(23+8*Math.sin(t.p*9+t.seed)+(t.p<.12?7:0)-(t.p>.8?8:0))*difficulty*(1-.38*k.loose)*(mode==='skin'&&t.type?1.12:1)*(mode==='beard'&&selected===2?.68:gearActive()?.84:1);
  if(!k.slip&&stretch>limit){k.slip=true;sound('tick',clamp(.45+stretch/140,0,1));buzz(8)}
  if(k.slip){const rate=clamp((stretch-limit*.3)*(t.type?4.2:5.3),16,195)/Math.sqrt(difficulty);t.p+=rate*dt/L;if(stretch<limit*.45)k.slip=false}
  
@@ -211,7 +216,7 @@ function pull(dt){
  const rushing=speed>threshold&&far>24&&stretch>Math.max(20,limit*.72);
  k.fast=rushing?k.fast+dt:Math.max(0,k.fast-dt*2);
  if(mode!=='beard'&&!t.done&&t.p<1&&k.fast>=.028){
-  if(t.p>=.13&&t.length>32){snap(t,k);return}
+  if(t.p>=.18&&t.length>34){snap(t,k);return}
   releaseGrip(t,k,'너무 빨랐어요. 천천히 당겨보세요');return;
  }
 
@@ -220,15 +225,32 @@ function pull(dt){
 }
 // Ring compression extrudes the sebum without requiring a drag.
 function pressSebum(dt,k,t){
- const force=clamp(k.age/.38,0,1),difficulty=1+Math.min(14,level-1)*.045;
- const duration=clamp((.9+t.length/155)*difficulty*(gearActive()?.72:1),.95,3.2);
- const prev=t.p;t.p=Math.min(1,t.p+dt*force/duration*(.83+.17*Math.sin(t.p*15+t.seed)**2));
+ const force=clamp(k.age/.24,0,1),difficulty=.92+Math.min(14,level-1)*.045;
+ const duration=clamp((.63+t.length/152)*difficulty*(gearActive()?.72:1),.72,3.1);
+ const prev=t.p;t.p=Math.min(1,t.p+dt*force/duration*(.67+.33*Math.sin(t.p*12+t.seed)**2)*(t.p>.82?1.45:1));
  k.stretch=0;k.strain=force*.25;k.tent=0;
- t.dir=-Math.PI/2+(t.seed%5-2)*.10;
+ t.dir=-Math.PI/2+(t.seed%5-2)*.13;
  strain(force*.45*(1-t.p*.55));
- if(Math.floor(t.p*5)>Math.floor(prev*5)){sound('tick',.42+force*.3);buzz(10)}
+ if(Math.floor(t.p*3)>Math.floor(prev*3)){sound('tick',.42+force*.3);buzz(10)}
  if(t.p>=1){pop();return}
  hint(t.p>.8?'거의 다 나왔어요!':t.p>.12?'쭈욱… 피지가 나오고 있어요':'압출 링을 꾹 누르고 있어요');
+}
+// A hair's visible shaft stays nearly inextensible; the root releases sharply.
+function pullBeard(dt,k,t,far){
+ const resistance=(13+t.length*.29)*(1+growth(level)*.72)*(gearActive()?.76:1);
+ k.stretch=Math.max(0,far-resistance*.45);k.strain=clamp(far/resistance,0,1);
+ k.tent+=(Math.min(4,far*.09)/cam.s-k.tent)*(1-Math.exp(-dt*22));
+ if(far>resistance*.55){t.p=Math.min(1,t.p+dt*(far>resistance?4.8:1.6));strain(k.strain*.24)}
+ if(t.p>=1){pop();return}if(k.age>.7)hint('털의 뿌리가 빠질 때까지 당겨보세요');
+}
+function peelBeard(dt,k,t,far,speed){
+ const adhesive=selected===2?.14:.21,threshold=(selected===2?22:30)*(1+growth(level)*.5)*(gearActive()?.85:1);
+ k.stretch=0;k.strain=clamp(far/threshold,0,1);
+ if(k.age<adhesive){hint('붙이는 중…');return}
+ const progress=clamp((far-threshold*.42)/(threshold*1.4),0,1);
+ t.p=Math.max(t.p,progress);if(speed>threshold*3.8&&far>threshold*.65)t.p=Math.min(1,t.p+dt*8);
+ if(t.p>=.98){t.p=1;pop();return}
+ hint(t.p>.3?'떼어내는 중…':'붙었어요! 당겨서 떼어내세요');strain(t.p*.3);
 }
 function releaseGrip(t,k,message,snapped=false){
  sound(snapped?'snap':'slip');buzz(snapped?[25,30,18]:[12,24,12]);hint(message);
@@ -240,18 +262,18 @@ function snap(t,k){
  if(removed>0){
   const pts=linePoints(),split=clamp(Math.round(14*removed/Math.max(exposed,1)),2,12),old={...t},head=pts.slice(0,split+1),tail=pts.slice(split);
   rupture={t,old,head,tail,r:t.r*cam.s,dir:t.dir,from:{...k.at},angle:k.angle??0,age:0,shown:t.p,cut:split/14*t.p};
-  t.length-=removed;t.broken=(t.broken||0)+1;t.p=0;t.cap=null;t.tex=null;dirty=true;
+  t.length=Math.max(12,t.length-removed);t.broken=(t.broken||0)+1;t.p=0;t.cap=null;t.tex=null;dirty=true;
  }
  releaseGrip(t,k,'뚝! 피지가 끊어졌어요. 다시 잡아보세요',true);if(rupture)camTo=null;
 }
 function pullWax(dt,k,t,far,speed){
- const difficulty=Math.min(1.5,1+(level-1)*.045),stuck=t.type?1.28:1,bonus=gearActive()?.78:1;
+ const difficulty=Math.min(1.5,.72+(level-1)*.05),stuck=t.form==='flake'?1.06:t.type?1.28:1,bonus=gearActive()?.78:1;
  const limit=(t.rolls?15:22+14*Math.sin(t.seed*.0001+t.p*7)**2)*difficulty*stuck*bonus*(1-.4*k.loose),stretch=far*.94-t.p*18;
  k.stretch=stretch;const tight=clamp(stretch/72,0,1);k.strain=tight;k.tent+=(Math.min(15,Math.max(0,stretch)*.22)/cam.s-k.tent)*(1-Math.exp(-dt*20));strain(tight*(t.type?.23:.46));
  if(k.age>.14&&stretch>limit){k.slip=true;t.p=Math.min(1,t.p+dt*clamp((stretch-limit)/42+.36,.3,1.3)/difficulty);if(!k.tick||k.age-k.tick>.28){k.tick=k.age;sound(t.type?'crack':'tick',.55);buzz(8)}}
- const multi=!t.rolls&&(t.type||t.seed%4===0),cap=k.startP<.3?.38:k.startP<.62?.76:1;
+ const multi=level>=3&&!t.rolls&&(t.type||t.seed%4===0),cap=k.startP<.3?.44:k.startP<.62?.78:1;
  if(multi&&cap<1&&t.p>=cap){t.p=cap;releaseGrip(t,k,'조금 들렸어요. 다시 잡아보세요');sound('crack');return}
- if(t.p>=1){if(!t.rolls&&(t.type?t.seed%4!==0:t.seed%5===0)){rollWax(t,k);return}pop();return}
+ if(t.p>=1){if(level>=4&&!t.rolls&&(t.type?t.seed%4!==0:t.seed%5===0)){rollWax(t,k);return}pop();return}
  if(k.age>1.2&&stretch<limit)hint('단단히 붙어 있어요. 천천히 움직여 보세요');else if(k.slip)hint(t.type?'조금씩 들리는 중…':'부드럽게 떼어내는 중…');
 }
 function rollWax(t,k){
@@ -259,19 +281,19 @@ function rollWax(t,k){
  releaseGrip(t,k,'도르르! 귀지가 떨어졌어요. 다시 잡아보세요');camTo=null;sound('roll');buzz(16);
 }
 function rootAt(){const {t,tent}=grab,q=toScreen(t.x+Math.cos(t.dir)*tent,t.y+Math.sin(t.dir)*tent);return{x:clamp(q.x,8,W-8),y:clamp(q.y,8,H-8)}}
-function tipAt(){const t=grab.t,q=rootAt(),give=Math.max(0,grab.stretch||0)*.1,slack=Math.min(0,grab.stretch||0)*.8,d=mode==='ear'?Math.max(0,t.p*Math.min(68,t.r*cam.s*2.2)+Math.max(0,grab.stretch||0)*.07):Math.max(0,t.p*t.length+give*(t.type?.62:1.8)+slack);const dx=Math.cos(t.dir),dy=Math.sin(t.dir),bx=dx>0?(W-8-q.x)/dx:dx<0?(8-q.x)/dx:Infinity,by=dy>0?(H-8-q.y)/dy:dy<0?(8-q.y)/dy:Infinity,visible=Math.max(0,Math.min(d,bx,by));return{x:q.x+dx*visible,y:q.y+dy*visible,d:visible}}
+function tipAt(){const t=grab.t,q=rootAt(),give=Math.max(0,grab.stretch||0)*.1,slack=Math.min(0,grab.stretch||0)*.8,d=mode==='ear'?Math.max(0,t.p*Math.min(68,t.r*cam.s*mix(1.1,2.2,growth(level)),t.length*.7)+Math.max(0,grab.stretch||0)*.07):Math.max(0,t.p*t.length+give*(t.type?.62:1.8)+slack);const dx=Math.cos(t.dir),dy=Math.sin(t.dir),bx=dx>0?(W-8-q.x)/dx:dx<0?(8-q.x)/dx:Infinity,by=dy>0?(H-8-q.y)/dy:dy<0?(8-q.y)/dy:Infinity,visible=Math.max(0,Math.min(d,bx,by));return{x:q.x+dx*visible,y:q.y+dy*visible,d:visible}}
 function linePoints(){ // the part already out, from the tool back to the pore
- const t=grab.t,a=tipAt(),b=rootAt(),n=14,full=t.p*t.length,slack=Math.sqrt(Math.max(0,full*full-a.d*a.d))*.5,side=t.seed%2?1:-1,sway=side*(slack+Math.sin(t.p*7+t.seed)*Math.min(7,full*.07)*(1-grab.strain)+(t.seed%5===0?Math.min(15,full*.12):0));
+ const t=grab.t,a=tipAt(),b=rootAt(),n=14,full=t.p*t.length,slack=mode==='beard'?0:Math.sqrt(Math.max(0,full*full-a.d*a.d))*.27,side=t.seed%2?1:-1,sway=side*(slack+Math.sin(t.p*7+t.seed)*Math.min(7,full*.07)*(1-grab.strain)+(t.form==='curl'?Math.min(26,full*.24):0));
  return Array.from({length:n+1},(_,i)=>{const u=i/n,o=Math.sin(u*Math.PI)*sway;return{x:mix(a.x,b.x,u)-Math.sin(t.dir)*o,y:mix(a.y,b.y,u)+Math.cos(t.dir)*o}});
 }
 function pop(){
  const k=grab,t=k.t,tip=tipAt(),pts=linePoints().map(q=>({...q,ox:q.x-Math.cos(t.dir)*3,oy:q.y-Math.sin(t.dir)*3}));
  t.p=1;t.done=true;t.doneAt=performance.now();
  recoil={x:t.x,y:t.y,dx:Math.cos(t.dir)*k.tent*1.5,dy:Math.sin(t.dir)*k.tent*1.5,reach:k.reach,age:0,press:0};
- held={t,s:cam.s,tip,pts,seg:t.length/14,id:k.id,from:k.at,at:k.at,angle:k.angle??0,age:0,swing:.5,spin:0,strip:mode==='beard'&&(selected===0||selected===2),sugar:mode==='beard'&&selected===2,batch:k.batch||[]};grab=null;
+ held={t,s:cam.s,tip,root:rootAt(),ring:pressing(),pts,seg:t.length/14,id:k.id,from:k.at,at:k.at,angle:k.angle??0,age:0,swing:.5,spin:0,strip:mode==='beard'&&(selected===0||selected===2),sugar:mode==='beard'&&selected===2,batch:k.batch||[]};grab=null;
  c.addEventListener('pointermove',follow);
  const mm=specimenMM(t,t.length);best=Math.max(best,mm);let reward=pointsFor(t,mm),count=1;for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();const m=specimenMM(v,v.length);best=Math.max(best,m);reward+=pointsFor(v,m);count++}earn(reward);
- strain(0);sound(mode==='ear'?'waxpop':'pop');buzz([28,18,12]);update();saveStage();hint((count>1?count+'가닥 제거':mm.toFixed(1)+'mm 제거')+' · +'+reward+'P');
+ strain(0);sound(mode==='ear'?(t.form==='flake'?'crack':'waxpop'):mode==='beard'?(held.strip?'waxpop':'tick'):'pop');buzz(mode==='beard'&&!held.strip?[13,13,8]:[28,18,12]);update();saveStage();hint((count>1?count+'가닥 제거':mm.toFixed(1)+'mm 제거')+' · +'+reward+'P');
 }
 function follow(e){if(held&&e.pointerId===held.id)held.at=point(e)}
 function drop(){
@@ -416,8 +438,9 @@ function drawWax(t){ // earwax that peels off with sticky threads
   g.strokeStyle=t.type?'#6d3d18cc':'#a8631ccc';g.lineWidth=w+1;g.beginPath();g.moveTo(bx,by);g.quadraticCurveTo(mx,my,tx,ty);g.stroke();
   g.strokeStyle=t.type?'#b57b3ecc':'#f0b04acc';g.lineWidth=w*.5;g.beginPath();g.moveTo(bx-w*.15,by-w*.15);g.quadraticCurveTo(mx-w*.15,my-w*.15,tx-w*.15,ty-w*.15);g.stroke();
  }
+ if(t.form==='flake'&&p>.18){g.save();for(let i=0;i<4;i++){const v=clamp((p-.18-i*.13)*2.2,0,1);if(!v)continue;const a=rand()*TAU,d=(r*.25+r*.7*v);g.globalAlpha=(1-v)*.85;sprite(g,capOf(t),root.x+Math.cos(a)*d,root.y+Math.sin(a)*d+v*v*13,Math.max(3,r*.56*(1-v*.3)),a+v*2)}g.restore()}
  const lift=3+p*7;g.fillStyle='rgba(50,18,8,.10)';for(const k of [1,.85,.65]){g.beginPath();g.ellipse(out.x+lift*.7,out.y+lift,size*.42*k,size*.34*k,t.angle,0,TAU);g.fill()}
- sprite(g,capOf(t),out.x,out.y,size*(1+.06*p),t.angle+(on?Math.sin(p*8)*.12+grab.loose*.1:0));
+ sprite(g,capOf(t),out.x,out.y,size*(1+.04*p),t.angle+(on?Math.sin(p*4)*.32+grab.loose*.3:0));
 }
 function dive(){phase='dive';diveAge=0;sound('grip');wake();hint('라이트를 켜고 들어갑니다…')}
 function enter(){
@@ -436,7 +459,7 @@ function travel(dt,now){ // move along the canal and place every piece of wax on
  lamp.x+=(aim.x-lamp.x)*k;lamp.y+=(aim.y-lamp.y)*k;
  for(const t of targets){
   if(t===held?.t)continue;const q=Canal.project(t.pos);t.near=q.k;if(q.k<.3){t.seen=0;continue}
-  if(grab?.t!==t){t.r=Canal.uniforms().focal*t.size/q.k;const d=t.rolls?clamp(t.r*.85,8,35):0;t.x=q.x+(t.seed%2?1:-1)*d*.65;t.y=q.y+d}
+  if(grab?.t!==t){t.r=Canal.uniforms().focal*t.size*mix(.76,1,growth(level))/q.k;const d=t.rolls?clamp(t.r*.85,8,35):0;t.x=q.x+(t.seed%2?1:-1)*d*.65;t.y=q.y+d}
   t.seen=Canal.seen(t.pos);const l=Canal.lit(t.pos,lamp);t.light=grab?.t===t?1:l.light;
   if(!t.done&&!t.found&&t.seen>.6&&l.spot>.55&&q.k<3.6){t.found=true;t.glint=now;sound('found')}
  }
@@ -459,10 +482,10 @@ function drawLamp(tip,angle,on){ // the light clipped to the tool, with its beam
 // Narrow flexible strands for the beard and unlocked virtual ear hairs.
 function drawHairLine(ctx,pts,width,bulb=false){
  if(!pts||pts.length<2)return;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';const paint=(ox,oy,w,color)=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x+ox,p.y+oy):ctx.moveTo(p.x+ox,p.y+oy));ctx.lineWidth=w;ctx.strokeStyle=color;ctx.stroke()};
- paint(1.2,1.5,width+1,'#24180f55');paint(0,0,width,'#28201e');paint(-width*.14,-width*.18,width*.34,'#7a6a60');if(bulb){const q=pts.at(-1);ctx.fillStyle='#d5bfa2';ctx.beginPath();ctx.ellipse(q.x,q.y,width*.85,width*1.55,0,0,TAU);ctx.fill()}ctx.restore();
+ paint(1.2,1.5,width+1,'#24180f55');paint(0,0,width,'#28201e');paint(-width*.14,-width*.18,width*.34,'#7a6a60');if(bulb){const q=pts.at(-1);const prev=pts.at(-2),a=Math.atan2(q.y-prev.y,q.x-prev.x);ctx.fillStyle='#b5a28e';ctx.beginPath();ctx.ellipse(q.x,q.y,width*1.5,width*.62,a,0,TAU);ctx.fill();ctx.fillStyle='#31261f';ctx.beginPath();ctx.ellipse(q.x,q.y,width*.65,width*.43,a,0,TAU);ctx.fill()}ctx.restore();
 }
 function drawBeardTarget(t){
- const q=toScreen(t.x,t.y),r=t.r*cam.s,angle=t.angle+.4,L=clamp(r*3.1,7,48);
+ const q=toScreen(t.x,t.y),r=t.r*cam.s,angle=t.angle+.4,L=clamp(t.length*.32*cam.s,6,32);
  const pts=Array.from({length:9},(_,i)=>{const u=i/8;return{x:q.x+Math.cos(angle)*L*(1-u)+Math.sin(u*Math.PI)*r*.45,y:q.y+Math.sin(angle)*L*(1-u)}});
  g.fillStyle='#3a1f1b6b';g.beginPath();g.ellipse(q.x,q.y,r*.48,r*.33,angle,0,TAU);g.fill();drawHairLine(g,pts,clamp(r*.20,.8,2.6));
 }
@@ -470,6 +493,7 @@ function drawStrip(root,tip,batch,progress,removed=false){
  const x=mix(root.x,tip.x,progress*.76),y=mix(root.y,tip.y,progress*.76),w=gearActive()?112:90,h=52,rot=-.08;
  g.save();g.translate(x,y);g.rotate(rot);g.shadowColor='#38271f55';g.shadowBlur=9;g.shadowOffsetY=4;const f=g.createLinearGradient(0,-h/2,0,h/2);f.addColorStop(0,'#fff5db');f.addColorStop(1,'#c9a881');g.fillStyle=f;g.beginPath();g.roundRect?g.roundRect(-w/2,-h/2,w,h,5):g.rect(-w/2,-h/2,w,h);g.fill();g.shadowBlur=0;g.shadowOffsetY=0;
  const rng0=rng((batch?.length||0)*91+1);for(let i=0;i<18;i++){const a=-w/2+3+rng0()*(w-6),b=-h/2+3+rng0()*(h-6);g.strokeStyle='#b996633c';g.lineWidth=.6;g.beginPath();g.moveTo(a,b);g.lineTo(a+3,b+.3);g.stroke()}
+ if(!removed&&progress>.05){const fold=w*progress*.65;g.fillStyle='#f5e6cb';g.beginPath();g.moveTo(w/2,-h/2);g.quadraticCurveTo(w/2-fold*.68,-h/2-12,w/2-fold,-h/2+4);g.lineTo(w/2-fold,h/2-4);g.quadraticCurveTo(w/2-fold*.68,h/2+8,w/2,h/2);g.fill();g.strokeStyle='#a88b685c';g.lineWidth=1;g.beginPath();g.moveTo(w/2-fold,-h/2+4);g.lineTo(w/2-fold,h/2-4);g.stroke()}
  if(removed)for(let i=0;i<1+(batch?.length||0);i++){const a=(rng0()-.5)*(w-20),b=(rng0()-.5)*(h-18);drawHairLine(g,[{x:a-8,y:b-7},{x:a-2,y:b-2},{x:a+6,y:b+7}],1.5,true)}g.restore();
 }
 function drawSugar(root,tip,batch,progress,removed=false){
@@ -513,7 +537,7 @@ function drawTarget(t){
  }
  if(!isStrand(t))return drawWax(t);
  const q=toScreen(t.x,t.y),r=t.r*cam.s;
- if(t.p>.12){const L=t.p*t.length*(cam.s*t.r/26),pts=[];let a=t.dir+Math.PI,x=q.x+Math.cos(t.dir)*L*.8,y=q.y+Math.sin(t.dir)*L*.8;for(let i=0;i<=8;i++)pts.push({x:mix(x,q.x,i/8)+Math.sin(i/8*Math.PI)*L*.16*Math.sin(a),y:mix(y,q.y,i/8)-Math.sin(i/8*Math.PI)*L*.16*Math.cos(a)});drawStrand(g,t,pts,r,t.p,.4,true);return}
+ if(t.p>.06){const L=Math.max(2,t.p*t.length*(cam.s*t.r/26)),pts=[];let a=t.dir+Math.PI,x=q.x+Math.cos(t.dir)*L*.8,y=q.y+Math.sin(t.dir)*L*.8;for(let i=0;i<=8;i++)pts.push({x:mix(x,q.x,i/8)+Math.sin(i/8*Math.PI)*L*.16*Math.sin(a),y:mix(y,q.y,i/8)-Math.sin(i/8*Math.PI)*L*.16*Math.cos(a)});drawStrand(g,t,pts,r,t.p,.4,true);return}
  sprite(g,capOf(t),q.x,q.y,r*(t.canal?1.9:t.type?1.9:1.5),t.angle);
 }
 const toolName=()=>selected?'tweezers':mode==='ear'?'spoon':'loop';
@@ -523,7 +547,7 @@ function drawTool(tip,hand,o,grip,dt){
 }
 function drawGrab(dt){
  const k=grab,t=k.t,tip=tipAt(),root=rootAt(),r=t.r*cam.s,close=clamp(k.age/.16,0,1);
- if(mode==='beard'){if(selected===0||selected===2){if(selected===2)drawSugar(root,tip,k.batch,close);else drawStrip(root,tip,k.batch,close);return}drawHairLine(g,linePoints(),clamp(r*.16,1.4,3.5),false);drawTool(tip,k.at,k,close,dt);return}
+ if(mode==='beard'){if(selected===0||selected===2){const peel={x:root.x+k.dx*.84,y:root.y+k.dy*.84};if(selected===2)drawSugar(root,peel,k.batch,t.p);else drawStrip(root,peel,k.batch,t.p);return}drawHairLine(g,linePoints(),clamp(r*.16,1.4,3.5),false);drawTool(tip,k.at,k,close,dt);return}
  const anchor=pressing()?root:tip;const tool=()=>drawTool({x:mix(anchor.x+18,anchor.x,close),y:mix(anchor.y+26,anchor.y,close)},k.at,k,close,dt),spoon=toolName()==='spoon';
  if(spoon)tool(); // the scoop slides under the wax
  if(!isStrand(t))drawWax(t);
@@ -535,6 +559,13 @@ function drawGrab(dt){
 }
 function drawHeld(dt){
  const h=held,t=h.t;h.age+=dt;if(h.released)h.releaseAge+=dt;const x=h.tip.x+(h.at.x-h.from.x),y=h.tip.y+(h.at.y-h.from.y),r=t.r*h.s,spoon=toolName()==='spoon';h.shift={x:x-h.tip.x,y:y-h.tip.y};if(spoon)drawTool({x,y},h.at,h,1,dt);
+ if(h.ring){
+  const u=clamp(h.age/.64,0,1),q=h.root,p=h.pts;g.save();
+  g.globalAlpha=1-clamp((u-.78)/.22,0,1);const scale=1-.12*Math.sin(u*Math.PI),lift=Math.min(t.length*.65,32),shift=u*8;
+  const pts=p.map((v,i)=>({x:q.x+(v.x-q.x)*scale+Math.sin(i/14*Math.PI)*u*lift*.23+shift,y:q.y+(v.y-q.y)*(1-u*.65)+u*lift*.22}));
+  drawStrand(g,t,pts,r,1,.55);sprite(g,capOf(t),pts[0].x,pts[0].y,r*1.15,t.angle+u*.75);
+  g.restore();drawTool({x:q.x+u*36,y:q.y+u*45},h.at,h,1-u*.5,dt);if(u>=1)drop();return
+ }
  if(h.strip){const u=clamp(h.age/.42,0,1),travel=40+70*u;g.save();g.globalAlpha=1-u;(h.sugar?drawSugar:drawStrip)({x:x+travel*.3,y:y-travel},{x:x+travel*.3,y:y-travel-12},h.batch,1,true);g.restore();if(u>=1)drop();return}
  if(isStrand(t)){
   const p=h.pts,st=Math.min(dt,.03);p[0].x=x;p[0].y=y;for(let i=1;i<p.length;i++){const q=p[i],vx=(q.x-q.ox)*.955,vy=(q.y-q.oy)*.955;q.ox=q.x;q.oy=q.y;q.x+=vx;q.y+=vy+1150*st*st}
