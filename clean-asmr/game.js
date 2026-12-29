@@ -44,7 +44,7 @@ function saveStage(){try{const done=targets.flatMap((t,i)=>t.done?[i]:[]),partia
 function resume(){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(saveKey())||'null')}catch{}
  const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok?saved.level:1);
- if(ok&&Array.isArray(saved.done)&&saved.done.length<total){saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.doneAt=-1e9}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=targets[a[0]];if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],20,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(saved.hairs);update()}
+ if(ok&&Array.isArray(saved.done)&&saved.done.length<total){saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.doneAt=-1e9}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=Array.isArray(a)?targets[a[0]]:null;if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],20,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(Array.isArray(saved.hairs)?saved.hairs:[]);update()}
 }
 function reset(newLevel=1){
  level=newLevel;grab=held=recoil=explore=rupture=rollAnim=hairGrab=null;c.removeEventListener('pointermove',follow);doneAt=0;best=0;selected=mode==='beard'?1:0;idleFrom=performance.now();
@@ -313,8 +313,10 @@ $('#collection').onclick=openCollection;$('#menuCollection').onclick=openCollect
 $('#closeCollection').onclick=()=>{$('#collectionView').hidden=true;$(isPlaying?'#collection':'#menuCollection').focus()};
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filterMode=b.dataset.filter;recordLimit=30;document.querySelectorAll('[data-filter]').forEach(w=>w.classList.toggle('active',w===b));showCollection()});
 $('#moreRecords').onclick=()=>{recordLimit+=30;showCollection()};
-$('#shareBest').onclick=async()=>{const r=todayLongest();if(!r)return;const text='쏙쏙 ASMR 오늘의 최장 피지: '+r.mm.toFixed(1)+'mm! ('+r.shape+')';const url='https://ssw3200-ops.github.io/kids-games/clean-asmr/';try{if(window.NativeShare?.share){window.NativeShare.share(text+' '+url);return}if(navigator.share){await navigator.share({title:'오늘의 최장 피지',text,url});return}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text+' '+url);$('#todayInfo').textContent='공유할 기록과 링크를 복사했어요.';return}}catch(e){if(e?.name==='AbortError')return}window.prompt('기록과 링크 복사',text+' '+url)};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#shopView').hidden)$('#closeShop').onclick();else if(!$('#collectionView').hidden)$('#closeCollection').onclick()}});
+$('#shareBest').onclick=async()=>{const r=todayLongest();if(!r)return;const text='쏙싹 ASMR 오늘의 최장 피지: '+r.mm.toFixed(1)+'mm! ('+r.shape+')';const url='https://ssw3200-ops.github.io/kids-games/clean-asmr/';try{if(window.NativeShare?.share){window.NativeShare.share(text+' '+url);return}if(navigator.share){await navigator.share({title:'오늘의 최장 피지',text,url});return}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text+' '+url);$('#todayInfo').textContent='공유할 기록과 링크를 복사했어요.';return}}catch(e){if(e?.name==='AbortError')return}window.prompt('기록과 링크 복사',text+' '+url)};
+function closeTop(){if(!$('#shopView').hidden)$('#closeShop').onclick();else if(!$('#collectionView').hidden)$('#closeCollection').onclick();else return false;return true}
+window.seaBack=closeTop; // Android back button: true when an open panel was closed
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTop()});
 
 // ---- frame ----
 function drawWax(t){ // earwax that peels off with sticky threads

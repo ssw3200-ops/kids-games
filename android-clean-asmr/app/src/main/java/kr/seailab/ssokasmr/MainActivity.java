@@ -1,6 +1,7 @@
 package kr.seailab.ssokasmr;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.os.Build;
 import android.os.Bundle;
 import android.content.Intent;
@@ -9,6 +10,7 @@ import android.net.Uri;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -25,6 +27,8 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/assets/index.html";
+    // Links on the bundled pages that may leave the app, always in the user's own browser.
+    private static final String SUPPORT = "https://github.com/ssw3200-ops/kids-games/";
     private WebView web;
     private boolean local(Uri uri) {
         return uri != null && "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) && uri.getPath() != null && uri.getPath().startsWith("/assets/");
@@ -58,7 +62,18 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){
-                return !local(request.getUrl());
+                if(local(request.getUrl())) return false;
+                if(request.isForMainFrame()&&request.hasGesture()&&request.getUrl().toString().startsWith(SUPPORT)){
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}
+                }
+                return true;
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail){
+                // The system reclaimed the page's process: start the screen again instead of crashing. Progress is already saved.
+                if(view!=web) return true;
+                web=null;root.removeView(view);view.destroy();
+                if(!isFinishing()) recreate();
+                return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
@@ -81,11 +96,19 @@ public class MainActivity extends Activity {
         return new WebResourceResponse("text/plain","UTF-8",code,message,Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
     private void goBack(){
-        String u=web==null?null:web.getUrl();
-        if(u!=null&&getMode(u)!=null){web.loadUrl(START);return;}
-        finish();
+        if(web==null){finish();return;}
+        // An open shop or collection panel closes first, then play and policy screens return to the menu, then the app closes.
+        web.evaluateJavascript("!!(window.seaBack&&window.seaBack())",closed->{
+            if("true".equals(closed)||web==null)return;
+            if(atMenu(web.getUrl())) finish(); else web.loadUrl(START);
+        });
     }
-    private String getMode(String url){try{return Uri.parse(url).getQueryParameter("mode");}catch(Exception e){return null;}}
+    private static boolean atMenu(String url){
+        if(url==null) return true;
+        Uri uri=Uri.parse(url);
+        String path=uri.getPath();
+        return uri.getQueryParameter("mode")==null&&("/assets/".equals(path)||"/assets/index.html".equals(path));
+    }
     @Override public void onBackPressed(){goBack();}
     @Override protected void onPause(){super.onPause();if(web!=null)web.onPause();}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
