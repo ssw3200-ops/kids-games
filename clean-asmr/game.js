@@ -13,8 +13,8 @@ const scenes={
  beard:[
   {name:'가벼운 턱수염',src:'beard-sparse',size:[1277,1277],view:[90,320,1097,780],density:.66,zones:[[640,858,260,100],[375,435,120,58],[900,435,118,58]]},
   {name:'볼·턱수염',src:'beard-cheek',size:[1277,1277],view:[55,200,1170,950],density:1,zones:[[355,603,240,190],[850,845,235,105],[925,405,125,55]]},
-  {name:'풍성한 수염',src:'beard-dense',size:[1277,1277],view:[50,230,1177,910],density:1.42,zones:[[213,635,145,240],[1060,635,145,235],[630,865,345,170],[640,347,200,78]]},
-  {name:'가는 볼수염',src:'beard-mature',size:[1277,1277],view:[45,200,1187,950],density:.85,zones:[[365,615,220,165],[865,850,195,100],[960,435,115,65]]}
+  {name:'풍성한 수염',src:'beard-dense',size:[1277,1277],view:[50,230,1177,910],density:1.42,zones:[[355,635,95,205],[918,635,85,205],[630,865,275,145],[640,347,180,65]]},
+  {name:'가는 볼수염',src:'beard-mature',size:[1277,1277],view:[45,200,1187,950],density:.85,zones:[[422,615,148,165],[825,850,135,100],[940,435,78,65]]}
  ],
  ear:[
   {name:'LEFT EAR',src:'ear',view:[130,30,1060,1500],hole:CANAL},
@@ -40,7 +40,7 @@ function boundedCamera(v){
 function home(){
  if(phase==='canal')return{x:W/2,y:H/2,s:1};
  const [x,y,w,h]=scene.view,[pw,ph]=photoSize(),active=targets.filter(t=>!t.done);
- const margin=24;let left=x,right=x+w,top=y,bottom=y+h;
+ const margin=mode==='beard'?14:24;let left=x,right=x+w,top=y,bottom=y+h;
  if(phase==='photo'&&active.length){left=Math.min(...active.map(t=>t.x-t.r*2));right=Math.max(...active.map(t=>t.x+t.r*2));top=Math.min(...active.map(t=>t.y-t.r*2));bottom=Math.max(...active.map(t=>t.y+t.r*2));}
  const fit=Math.min((W-margin*2)/Math.max(1,right-left),(H-margin*2)/Math.max(1,bottom-top));
  const scale=Math.max(.05,Math.min(Math.max(W/pw,H/ph),fit));
