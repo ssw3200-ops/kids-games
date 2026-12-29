@@ -22,10 +22,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Set up Android SDK tooling
-        uses: android-actions/setup-android@v3
       - name: Install Android 36 SDK
-        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$MANAGER"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          set +o pipefail
+          yes | "$MANAGER" --licenses > /dev/null
+          set -o pipefail
+          "$MANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build release Android App Bundle
         run: gradle -p android-clean-asmr :app:bundleRelease --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
