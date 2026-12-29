@@ -88,7 +88,7 @@ const Art=(()=>{
  const MAX=24;
  // Inside of the ear canal: a bending tube of wet skin, seen from within and lit only by the lamp on the tool.
  const caveFs=`precision highp float;
-uniform sampler2D img;uniform vec2 cam,view,at,pull,lamp;uniform float scale,dpr,reach,focal,end,cone,time;uniform vec3 eye,fwd,rt,dn;uniform vec4 bendA,bendB;
+uniform sampler2D img;uniform vec2 cam,view,at,pull,lamp;uniform float scale,dpr,reach,focal,end,cone,power,time;uniform vec3 eye,fwd,rt,dn;uniform vec4 bendA,bendB;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -121,7 +121,7 @@ void main(){
  }
  vec3 L0=eye+rt*.22+dn*.30,aim=eye+ray(lamp)*3.2,ld=normalize(aim-L0),to=p-L0;float dist=length(to);to/=dist;
  float ang=acos(clamp(dot(to,ld),-1.,1.)),spot=smoothstep(cone,cone*.42,ang),halo=exp(-ang*ang/(cone*cone*2.2));
- float fall=2.35/(1.+.13*dist*dist),dif=clamp(dot(n,-to)*1.15+.12,0.,1.);
+ float fall=power*2.35/(1.+.13*dist*dist),dif=clamp(dot(n,-to)*1.15+.12,0.,1.);
  float sp=pow(max(0.,dot(reflect(to,n),-d)),34.)*wet*2.2;
  vec3 o=c*vec3(1.,.95,.86)*dif*spot*fall+vec3(1.,.96,.88)*sp*(spot+.1*halo)*fall;
  o+=vec3(.40,.13,.075)*c*halo*fall*.62; // light bleeding through the skin around the beam
@@ -176,7 +176,7 @@ void main(){
    gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);for(const n of names)at[n]=gl.getUniformLocation(pr,n);return[pr,at];
   }
   function setup(){
-   [main,U]=build(fs,['size','cam','view','at','pull','scale','dpr','flip','reach','press','ear','pore']);[cave,V]=build(caveFs,['cam','view','at','pull','lamp','scale','dpr','reach','focal','end','cone','time','eye','fwd','rt','dn','bendA','bendB']);
+   [main,U]=build(fs,['size','cam','view','at','pull','scale','dpr','flip','reach','press','ear','pore']);[cave,V]=build(caveFs,['cam','view','at','pull','lamp','scale','dpr','reach','focal','end','cone','power','time','eye','fwd','rt','dn','bendA','bendB']);
    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
    tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const [k,v] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);
@@ -208,7 +208,7 @@ void main(){
     if(!photo||gl.isContextLost())return;
     gl.useProgram(cave);gl.viewport(0,0,canvas.width,canvas.height);
     for(const k of ['cam','at','pull','lamp'])gl.uniform2f(V[k],v[k].x,v[k].y);gl.uniform2f(V.view,v.w,v.h);
-    for(const k of ['scale','dpr','reach','focal','end','cone','time'])gl.uniform1f(V[k],v[k]);
+    for(const k of ['scale','dpr','reach','focal','end','cone','power','time'])gl.uniform1f(V[k],v[k]);
     for(const k of ['eye','fwd','rt','dn'])gl.uniform3f(V[k],...v[k]);gl.uniform4f(V.bendA,...v.bendA);gl.uniform4f(V.bendB,...v.bendB);
     gl.drawArrays(gl.TRIANGLES,0,3);
    }
@@ -216,3 +216,4 @@ void main(){
  }
  return{clamp,rng,blob,strand,tool,skin,paint,make};
 })();
+
