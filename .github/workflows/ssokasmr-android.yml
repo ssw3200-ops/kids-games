@@ -36,6 +36,21 @@ jobs:
           "$MANAGER" --install 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build release Android App Bundle
         run: gradle -p android-clean-asmr :app:bundleRelease --no-daemon --stacktrace
+      - name: Check the bundle
+        run: |
+          AAB=android-clean-asmr/app/build/outputs/bundle/release/app-release.aab
+          curl -fsSL -o /tmp/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar /tmp/bundletool.jar validate --bundle="$AAB" > /dev/null
+          java -jar /tmp/bundletool.jar dump manifest --bundle="$AAB" | tee /tmp/manifest.xml
+          grep -q 'package="kr.seailab.ssokasmr"' /tmp/manifest.xml
+          grep -q 'android:targetSdkVersion="36"' /tmp/manifest.xml
+          ! grep -q 'android.permission.INTERNET' /tmp/manifest.xml
+          java -jar /tmp/bundletool.jar dump resources --bundle="$AAB" --resource=string/app_name --values
+          unzip -tq "$AAB"
+          unzip -q "$AAB" -d /tmp/aab
+          test -f /tmp/aab/base/dex/classes.dex
+          diff -r /tmp/aab/base/assets clean-asmr && echo 'game files in the bundle match the source'
+          sha256sum "$AAB"
       - uses: actions/upload-artifact@v4
         with:
           name: ssokasmr-unsigned-bundle
@@ -91,9 +106,16 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n t -k 'system-images;android-${{ matrix.api }};google_apis;x86_64' -d pixel_5
           nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > /tmp/emulator.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          for n in $(seq 200); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            pgrep -f 'avd t' > /dev/null || { cat /tmp/emulator.log; exit 1; }
+            sleep 3
+          done
+          tail -5 /tmp/emulator.log
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]
           sleep 20
       - name: Install, play, update and check
         run: node android-clean-asmr/test/device-test.mjs /tmp/old.apk /tmp/new.apk /tmp/result
