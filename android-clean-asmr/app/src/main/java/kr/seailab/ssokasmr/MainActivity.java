@@ -1,0 +1,99 @@
+package kr.seailab.ssokasmr;
+
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
+import java.io.InputStream;
+import java.io.ByteArrayInputStream;
+import java.util.Collections;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String START = "https://" + HOST + "/assets/index.html";
+    private WebView web;
+    private boolean local(Uri uri) {
+        return uri != null && "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) && uri.getPath() != null && uri.getPath().startsWith("/assets/");
+    }
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(23,35,34));
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(23,35,34));
+        root.addView(web, new FrameLayout.LayoutParams(-1,-1));
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v,insets)->{
+                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                return insets;
+            });
+        }
+        setContentView(root);
+        root.requestApplyInsets();
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setUserAgentString(settings.getUserAgentString()+" SeaAiLabAndroid");
+        web.addJavascriptInterface(new ShareBridge(),"NativeShare");
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){
+                return !local(request.getUrl());
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri=request.getUrl();
+                if (!local(uri)) return response(403,"Forbidden");
+                String path=uri.getPath().substring("/assets/".length());
+                if(path.isEmpty()||path.endsWith("/")) path+="index.html";
+                if(path.contains("..")||path.contains("\\")) return response(403,"Forbidden");
+                try {
+                    InputStream stream=getAssets().open(path);
+                    String low=path.toLowerCase(Locale.ROOT);
+                    String mime=low.endsWith(".html")?"text/html":low.endsWith(".js")?"application/javascript":low.endsWith(".css")?"text/css":low.endsWith(".webp")?"image/webp":low.endsWith(".png")?"image/png":low.endsWith(".svg")?"image/svg+xml":"application/octet-stream";
+                    return new WebResourceResponse(mime,mime.startsWith("text/")||mime.equals("application/javascript")?"UTF-8":null,200,"OK",Collections.singletonMap("Cache-Control","no-cache"),stream);
+                } catch(Exception e){return response(404,"Not Found");}
+            }
+        });
+        if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::goBack);
+        web.loadUrl(START);
+    }
+    private WebResourceResponse response(int code,String message){
+        return new WebResourceResponse("text/plain","UTF-8",code,message,Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+    }
+    private void goBack(){
+        String u=web==null?null:web.getUrl();
+        if(u!=null&&getMode(u)!=null){web.loadUrl(START);return;}
+        finish();
+    }
+    private String getMode(String url){try{return Uri.parse(url).getQueryParameter("mode");}catch(Exception e){return null;}}
+    @Override public void onBackPressed(){goBack();}
+    @Override protected void onPause(){super.onPause();if(web!=null)web.onPause();}
+    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
+    @Override protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("NativeShare");web.destroy();web=null;}super.onDestroy();}
+    private class ShareBridge {
+        @JavascriptInterface public void share(String text) {
+            if(text==null||text.length()>1200)return;
+            runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"기록 공유"));});
+        }
+    }
+}

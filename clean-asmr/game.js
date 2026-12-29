@@ -15,6 +15,7 @@ const scenes={
   {name:'LEFT EAR',src:'ear',view:[130,30,1060,1500],hole:CANAL},
   {name:'RIGHT EAR',src:'ear',flip:true,view:[87,30,1060,1500],hole:[PHOTO[0]-CANAL[0],CANAL[1]]}]
 };
+if(navigator.userAgent?.includes('SeaAiLabAndroid'))document.documentElement.classList.add('native-app');
 const requestedMode=new URLSearchParams(location.search).get('mode'),isPlaying=['skin','ear','beard'].includes(requestedMode);
 $('#menu').hidden=isPlaying;$('#gameView').hidden=!isPlaying;
 let mode=isPlaying?requestedMode:'skin',level=1,scene=scenes.skin[0],targets=[],total=0,selected=0,muted=false,lastHint='',doneAt=0,best=0;
@@ -312,7 +313,7 @@ $('#collection').onclick=openCollection;$('#menuCollection').onclick=openCollect
 $('#closeCollection').onclick=()=>{$('#collectionView').hidden=true;$(isPlaying?'#collection':'#menuCollection').focus()};
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filterMode=b.dataset.filter;recordLimit=30;document.querySelectorAll('[data-filter]').forEach(w=>w.classList.toggle('active',w===b));showCollection()});
 $('#moreRecords').onclick=()=>{recordLimit+=30;showCollection()};
-$('#shareBest').onclick=async()=>{const r=todayLongest();if(!r)return;const text='쏙쏙 ASMR 오늘의 최장 피지: '+r.mm.toFixed(1)+'mm! ('+r.shape+')';const url='https://ssw3200-ops.github.io/kids-games/clean-asmr/';try{if(navigator.share){await navigator.share({title:'오늘의 최장 피지',text,url});return}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text+' '+url);$('#todayInfo').textContent='공유할 기록과 링크를 복사했어요.';return}}catch(e){if(e?.name==='AbortError')return}window.prompt('기록과 링크 복사',text+' '+url)};
+$('#shareBest').onclick=async()=>{const r=todayLongest();if(!r)return;const text='쏙쏙 ASMR 오늘의 최장 피지: '+r.mm.toFixed(1)+'mm! ('+r.shape+')';const url='https://ssw3200-ops.github.io/kids-games/clean-asmr/';try{if(window.NativeShare?.share){window.NativeShare.share(text+' '+url);return}if(navigator.share){await navigator.share({title:'오늘의 최장 피지',text,url});return}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text+' '+url);$('#todayInfo').textContent='공유할 기록과 링크를 복사했어요.';return}}catch(e){if(e?.name==='AbortError')return}window.prompt('기록과 링크 복사',text+' '+url)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#shopView').hidden)$('#closeShop').onclick();else if(!$('#collectionView').hidden)$('#closeCollection').onclick()}});
 
 // ---- frame ----
