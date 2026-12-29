@@ -15,7 +15,6 @@ const scenes={
   {name:'LEFT EAR',src:'ear',view:[130,30,1060,1500],hole:CANAL},
   {name:'RIGHT EAR',src:'ear',flip:true,view:[87,30,1060,1500],hole:[PHOTO[0]-CANAL[0],CANAL[1]]}]
 };
-if(navigator.userAgent?.includes('SeaAiLabAndroid'))document.documentElement.classList.add('native-app');
 const requestedMode=new URLSearchParams(location.search).get('mode'),isPlaying=['skin','ear','beard'].includes(requestedMode);
 $('#menu').hidden=isPlaying;$('#gameView').hidden=!isPlaying;
 let mode=isPlaying?requestedMode:'skin',level=1,scene=scenes.skin[0],targets=[],total=0,selected=0,muted=false,lastHint='',doneAt=0,best=0;
@@ -259,8 +258,9 @@ function pointsFor(t){return mode==='beard'?5:10+Math.floor(Math.max(0,t.length)
 function renderTools(){
  const ts=[...configs[mode].tools];if(mode==='ear'&&owned('ear_hair'))ts.push(['⟋⟍','귓털 핀셋','가상 잔털']);
  const root=$('#tools');root.classList.toggle('three',ts.length===3);
- root.innerHTML=ts.map((t,i)=>{const item=GEAR.find(v=>v.mode===mode&&v.tool===i&&owned(v.id)&&wallet.equipped[mode+'_'+i]===v.id);return '<button class="tool '+(i===selected?'active':'')+'" data-tool="'+i+'"><b>'+t[0]+'</b><span>'+(item?item.name:t[1])+'<small>'+t[2]+'</small></span></button>'}).join('');
- document.querySelectorAll('[data-tool]').forEach(v=>v.onclick=()=>{if(grab||rupture||rollAnim||hairGrab||held)return;selected=Number(v.dataset.tool);document.querySelectorAll('[data-tool]').forEach(w=>w.classList.toggle('active',w===v));hint(phase==='outer'?'화면을 눌러 귀를 살펴보세요':selected===2?'가상 귓털을 선택하세요':'대상을 누른 채로 천천히 움직여 보세요')});
+ const baseArt={skin:[0,1],ear:[2,3,6],beard:[8,7]};
+ root.innerHTML=ts.map((t,i)=>{const item=GEAR.find(v=>v.mode===mode&&v.tool===i&&owned(v.id)&&wallet.equipped[mode+'_'+i]===v.id);const index=item?GEAR.indexOf(item):baseArt[mode][i],upgraded=!!item||(mode==='ear'&&i===2);return '<button class="tool '+(i===selected?'active':'')+(upgraded?' upgraded':'')+'" data-tool="'+i+'" aria-pressed="'+(i===selected)+'"><span class="tool-art" aria-hidden="true" style="--gear-pos:'+(index%3*50)+'% '+(Math.floor(index/3)*50)+'%"></span><span class="tool-copy">'+(item?item.name:t[1])+'<small>'+t[2]+'</small></span></button>'}).join('');
+ document.querySelectorAll('[data-tool]').forEach(v=>v.onclick=()=>{if(grab||rupture||rollAnim||hairGrab||held)return;selected=Number(v.dataset.tool);document.querySelectorAll('[data-tool]').forEach(w=>{w.classList.toggle('active',w===v);w.setAttribute('aria-pressed',String(w===v))});hint(phase==='outer'?'화면을 눌러 귀를 살펴보세요':selected===2?'가상 귓털을 선택하세요':'대상을 누른 채로 천천히 움직여 보세요')});
 }
 function applyGear(id){
  const item=GEAR.find(i=>i.id===id);if(!item)return false;
@@ -268,12 +268,68 @@ function applyGear(id){
  if(item.tool!==undefined){const key=item.mode+'_'+item.tool;wallet.equipped[key]=wallet.equipped[key]===id?null:id}
  walletSave();if(mode==='ear'&&isPlaying)Canal.setLight(lightTier());if(isPlaying)renderTools();return true;
 }
-function renderShop(){
- walletSave();const list=$('#shopList');list.replaceChildren();for(const item of GEAR){const row=document.createElement('div');row.className='shop-card';const icon=document.createElement('span');icon.className='shop-icon';icon.textContent=item.icon;const info=document.createElement('div'),name=document.createElement('strong'),desc=document.createElement('small');name.textContent=item.name;desc.textContent=item.desc;info.append(name,desc);
- const btn=document.createElement('button'),have=owned(item.id),equipped=have&&item.tool!==undefined&&wallet.equipped[item.mode+'_'+item.tool]===item.id;btn.textContent=have?(item.tool===undefined?'해금 완료':equipped?'장착 해제':'장착'):(item.requires&&!owned(item.requires)?'선행 해금':item.price+'P');btn.disabled=have&&item.tool===undefined||(!have&&(wallet.points<item.price||item.requires&&!owned(item.requires)));btn.classList.toggle('owned',have);btn.onclick=()=>{if(applyGear(item.id)){$('#shopMessage').textContent=have?'장비 설정을 변경했어요.':item.name+' 해금 완료!';renderShop()}};row.append(icon,info,btn);list.append(row)}
+// ---- premium equipment storefront ----
+const SHOP_CATEGORIES={all:'모든 장비',skin:'피지 장비',ear:'귀지 장비',beard:'수염 장비',owned:'내 장비'};
+const SHOP_TYPES={skin:'피지',ear:'귀지',beard:'수염'};
+let shopFilter='all';
+const shopText=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
+function shopArt(item){const i=GEAR.indexOf(item),a=shopText('div','gear-art');a.style.setProperty('--gear-pos',(i%3*50)+'% '+(Math.floor(i/3)*50)+'%');a.setAttribute('role','img');a.setAttribute('aria-label',item.name+' 장비 일러스트');return a}
+function gearStatus(item){
+ const have=owned(item.id),equip=have&&item.tool!==undefined&&wallet.equipped[item.mode+'_'+item.tool]===item.id;
+ const blocked=!!item.requires&&!owned(item.requires),missing=Math.max(0,item.price-wallet.points);
+ return {have,equip,blocked,missing,available:!have&&!blocked&&missing===0};
 }
-function openShop(){if(isPlaying)letGo();$('#shopMessage').textContent='';renderShop();$('#shopView').hidden=false;$('#closeShop').focus()}
-$('#menuShop').onclick=openShop;$('#gameShop').onclick=openShop;$('#closeShop').onclick=()=>{$('#shopView').hidden=true;$(isPlaying?'#gameShop':'#menuShop').focus()};
+function shopAction(item,s,featured=false){
+ const btn=shopText('button','shop-action'+(s.have?' is-owned':''));
+ btn.type='button';btn.dataset.gearId=item.id;
+ btn.textContent=s.have?(item.tool===undefined?'해금 완료':s.equip?'장착 해제':'장착'):s.blocked?'선행 장비 필요':s.missing>0?(featured?'포인트 모으기':'포인트 부족'):'구매하기';
+ btn.disabled=s.have?item.tool===undefined:s.blocked||s.missing>0;
+ btn.setAttribute('aria-label',item.name+' '+btn.textContent);
+ btn.onclick=()=>{if(applyGear(item.id)){const msg=$('#shopMessage');msg.textContent=s.have?'장비 설정을 변경했어요.':item.name+' 획득 완료!';renderShop();window.clearTimeout(shopMessageTimer);shopMessageTimer=window.setTimeout(()=>{msg.textContent=''},3200)}};
+ return btn;
+}
+let shopMessageTimer=0;
+function renderShopFeature(items){
+ const box=$('#shopFeature');box.replaceChildren();
+ // Recommend the next attainable upgrade in the visible category, keeping dependencies honest.
+ const item=items.filter(g=>!owned(g.id)&&(!g.requires||owned(g.requires))).sort((a,b)=>a.price-b.price)[0];
+ if(!item||shopFilter==='owned'){box.hidden=true;return}
+ box.hidden=false;const s=gearStatus(item),copy=shopText('div','shop-feature-copy');
+ copy.append(shopText('span','shop-feature-label','다음 추천 장비'),shopText('h3','',item.name),shopText('p','',item.desc));
+ const price=shopText('div','shop-feature-price',String(item.price));price.append(shopText('small','','P'));
+ copy.append(price);
+ if(s.missing>0){const prog=shopText('div','shop-feature-progress'),bar=shopText('i');bar.style.width=Math.min(100,Math.round(wallet.points/item.price*100))+'%';prog.append(bar);copy.append(prog,shopText('span','shop-feature-meta',s.missing+'P 더 모으면 획득'))}
+ else copy.append(shopAction(item,s,true));
+ box.append(copy,shopArt(item));
+}
+function renderShop(){
+ walletSave();
+ const list=$('#shopList'),items=GEAR.filter(item=>shopFilter==='all'||(shopFilter==='owned'?owned(item.id):item.mode===shopFilter));
+ $('#shopOwnedCount').textContent=GEAR.filter(g=>owned(g.id)).length+' / '+GEAR.length;
+ $('#shopCategory').textContent=SHOP_CATEGORIES[shopFilter];$('#shopCount').textContent=items.length+'종';
+ document.querySelectorAll('[data-shop-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.shopFilter===shopFilter)));
+ renderShopFeature(items);
+ list.replaceChildren();
+ if(!items.length){list.append(shopText('div','shop-empty','아직 보유한 장비가 없어요. 플레이하면서 포인트를 모아 첫 장비를 획득해 보세요!'));return}
+ for(const item of items){
+  const s=gearStatus(item),card=shopText('article','shop-card'+(s.have?' has-item':''));
+  card.dataset.gear=item.id;const art=shopArt(item);art.append(shopText('span','gear-tag'+(s.have?' owned':''),s.equip?'장착 중':s.have?'보유 중':SHOP_TYPES[item.mode]+(item.requires?' · 업그레이드':'')));
+  const info=shopText('div','shop-info'),name=shopText('strong','',item.name),desc=shopText('small','',item.desc);
+  const priceLine=shopText('div','shop-price-line');const price=shopText('span','shop-price',s.have?'보유':String(item.price));if(!s.have)price.append(shopText('span','',' P'));
+  const req=GEAR.find(g=>g.id===item.requires);
+  const state=shopText('span','shop-state'+(s.available?' ready':''),s.equip?'장착 중':s.have?'구매 완료':s.blocked?(req?req.name+' 필요':'선행 장비 필요'):s.missing>0?s.missing+'P 부족':'구매 가능');
+  priceLine.append(price,state);info.append(name,desc,priceLine,shopAction(item,s));
+  card.append(art,info);list.append(card);
+ }
+}
+function openShop(){
+ if(isPlaying)letGo();
+ shopFilter=isPlaying?mode:'all';$('#shopMessage').textContent='';renderShop();
+ $('#shopView').hidden=false;$('#shopView').scrollTop=0;$('#closeShop').focus({preventScroll:true});
+}
+document.querySelectorAll('[data-shop-filter]').forEach(btn=>btn.onclick=()=>{shopFilter=btn.dataset.shopFilter;renderShop()});
+$('#menuShop').onclick=openShop;$('#gameShop').onclick=openShop;
+$('#closeShop').onclick=()=>{$('#shopView').hidden=true;window.clearTimeout(shopMessageTimer);$(isPlaying?'#gameShop':'#menuShop').focus()};
 walletSave();
 
 // ---- collection: local device only ----
@@ -313,8 +369,9 @@ $('#collection').onclick=openCollection;$('#menuCollection').onclick=openCollect
 $('#closeCollection').onclick=()=>{$('#collectionView').hidden=true;$(isPlaying?'#collection':'#menuCollection').focus()};
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filterMode=b.dataset.filter;recordLimit=30;document.querySelectorAll('[data-filter]').forEach(w=>w.classList.toggle('active',w===b));showCollection()});
 $('#moreRecords').onclick=()=>{recordLimit+=30;showCollection()};
-$('#shareBest').onclick=async()=>{const r=todayLongest();if(!r)return;const text='쏙쏙 ASMR 오늘의 최장 피지: '+r.mm.toFixed(1)+'mm! ('+r.shape+')';const url='https://ssw3200-ops.github.io/kids-games/clean-asmr/';try{if(window.NativeShare?.share){window.NativeShare.share(text+' '+url);return}if(navigator.share){await navigator.share({title:'오늘의 최장 피지',text,url});return}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text+' '+url);$('#todayInfo').textContent='공유할 기록과 링크를 복사했어요.';return}}catch(e){if(e?.name==='AbortError')return}window.prompt('기록과 링크 복사',text+' '+url)};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#shopView').hidden)$('#closeShop').onclick();else if(!$('#collectionView').hidden)$('#closeCollection').onclick()}});
+$('#shareBest').onclick=async()=>{const r=todayLongest();if(!r)return;const text='쏙싹 ASMR 오늘의 최장 피지: '+r.mm.toFixed(1)+'mm! ('+r.shape+')';const url='https://play.google.com/store/apps/details?id=kr.seailab.ssokasmr';try{if(window.NativeShare?.share){window.NativeShare.share(text+' '+url);return}if(navigator.share){await navigator.share({title:'오늘의 최장 피지',text,url});return}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text+' '+url);$('#todayInfo').textContent='공유할 기록과 링크를 복사했어요.';return}}catch(e){if(e?.name==='AbortError')return}window.prompt('기록과 링크 복사',text+' '+url)};
+window.closeAppOverlay=()=>{if(!$('#shopView').hidden){$('#closeShop').onclick();return true}if(!$('#collectionView').hidden){$('#closeCollection').onclick();return true}return false};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&window.closeAppOverlay())e.preventDefault()});
 
 // ---- frame ----
 function drawWax(t){ // earwax that peels off with sticky threads

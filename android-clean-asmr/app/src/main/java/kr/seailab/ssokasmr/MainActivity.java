@@ -81,9 +81,13 @@ public class MainActivity extends Activity {
         return new WebResourceResponse("text/plain","UTF-8",code,message,Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
     private void goBack(){
-        String u=web==null?null:web.getUrl();
-        if(u!=null&&getMode(u)!=null){web.loadUrl(START);return;}
-        finish();
+        if(web==null){finish();return;}
+        web.evaluateJavascript("typeof window.closeAppOverlay === 'function' && window.closeAppOverlay()", closed -> {
+            if ("true".equals(closed) || web == null || isFinishing()) return;
+            String u=web.getUrl();
+            if(u!=null&&getMode(u)!=null){web.loadUrl(START);return;}
+            finish();
+        });
     }
     private String getMode(String url){try{return Uri.parse(url).getQueryParameter("mode");}catch(Exception e){return null;}}
     @Override public void onBackPressed(){goBack();}
