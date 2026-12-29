@@ -173,6 +173,14 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 .switch-track i{width:20px;height:20px;border-radius:50%;background:#a2b6ab;transition:transform .18s}
 .setting-row[aria-checked=true] .switch-track{background:#d9c289;border-color:#d9c289}.setting-row[aria-checked=true] .switch-track i{background:#243a2d;transform:translateX(19px)}
 .settings-note{color:#a8c1b0;font-size:12px;text-align:center;margin:0}.settings-done{border:0;border-radius:13px;background:#e1cf9e;color:#26382c;font-weight:800;font-size:15px;min-height:46px;margin-top:auto}
+#gameView .skin-loadout .tool{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tool-change{flex-shrink:0;display:grid;place-items:center;width:24px;height:28px;font-size:19px;color:#d8c48b;background:#0f2c25;border-radius:7px}
+.skin-picker{position:fixed;z-index:20;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#071511af;padding:12px}
+.skin-picker[hidden]{display:none}.skin-picker-sheet{width:min(100%,480px);max-height:80dvh;overflow:auto;border:1px solid #8ea69777;border-radius:22px;background:#1d352e;padding:16px;box-shadow:0 16px 44px #0008}
+.skin-picker-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}.skin-picker-head h2{margin:0;font-size:19px}.skin-picker-head button{border:1px solid #a9c7aa55;background:#294a3e;border-radius:12px;padding:8px 12px}
+#skinChoices{display:grid;gap:7px}.skin-choice{display:flex;width:100%;gap:11px;align-items:center;text-align:left;background:#29473c;border:1px solid #acc6ab33;border-radius:13px;padding:7px;color:#f1f4e8;font-weight:750}
+.skin-choice .tool-art{width:52px;height:52px;flex:0 0 52px;background-image:url("art/shop-equipment.webp");background-size:300% 300%;background-position:var(--gear-pos);border-radius:10px}
+.skin-choice small{display:block;font-size:11px;color:#c0d1bb;margin-top:3px;font-weight:400}
 </style></head>
 <body><div class="boot" id="boot" role="status"><div class="boot-content"><div class="boot-symbol">✦</div><h1>쏙싹 ASMR</h1><p>게임을 준비하고 있어요</p><div class="boot-line"><i></i></div><p>세아이랩</p></div></div><main id="menu" class="menu" hidden>
  <div class="menu-top"><div class="menu-actions"><button id="menuSettings">환경설정</button><button id="menuShop">상점 · <span class="wallet-points">0</span>P</button></div></div>
@@ -197,16 +205,18 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 <section id="shopView" class="collection-dialog shop-dialog" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
  <div class="shop-shell">
   <header class="shop-topbar"><button class="shop-x" id="closeShop" aria-label="상점 닫기">‹</button><h2 id="shopTitle">장비 상점</h2><div class="shop-balance" aria-label="보유 포인트"><span class="shop-coin" aria-hidden="true">P</span><div><small>보유 포인트</small><strong><span class="wallet-points">0</span> P</strong></div></div></header>
-  <div class="shop-summary"><span>내 장비 <strong id="shopOwnedCount">0 / 10</strong></span><span>게임에서 모은 포인트로 구입</span></div>
+  <div class="shop-summary"><span>내 장비 <strong id="shopOwnedCount">0 / 15</strong></span><span>게임에서 모은 포인트로 구입</span></div>
   <div id="shopFeature" class="shop-feature" hidden></div>
   <nav class="shop-tabs" aria-label="장비 카테고리"><button type="button" data-shop-filter="all" aria-pressed="true">전체</button><button type="button" data-shop-filter="skin" aria-pressed="false">피지</button><button type="button" data-shop-filter="ear" aria-pressed="false">귀지</button><button type="button" data-shop-filter="beard" aria-pressed="false">수염</button><button type="button" data-shop-filter="owned" aria-pressed="false">보유 장비</button></nav>
-  <div class="shop-section-title"><strong id="shopCategory">모든 장비</strong><span id="shopCount">10종</span></div>
+  <div class="shop-section-title"><strong id="shopCategory">모든 장비</strong><span id="shopCount">15종</span></div>
   <div id="shopList" class="shop-list"></div>
   <p id="shopMessage" class="shop-message" aria-live="polite"></p>
   <p class="shop-foot">게임 포인트만 사용하며 현금 결제는 없습니다.</p>
  </div>
 </section>
+<section id="skinPicker" class="skin-picker" role="dialog" aria-modal="true" aria-labelledby="skinPickerTitle" hidden><div class="skin-picker-sheet"><div class="skin-picker-head"><h2 id="skinPickerTitle">장비 선택</h2><button id="skinPickerClose" type="button">닫기</button></div><div id="skinChoices"></div></div></section>
 <script src="art.js?v=20261230-14"></script>
 <script src="canal.js?v=4"></script>
-<script src="game.js?v=20261230-15"></script></body></html>
+<script src="game.js?v=20261230-gear1"></script></body></html>
+
 
