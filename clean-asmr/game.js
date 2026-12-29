@@ -35,7 +35,7 @@ let W=360,H=480,dpr=1,cam={x:0,y:0,s:.3},camTo=null,dirty=true,last=0,idleFrom=0
 let phase='photo',explore=null,lamp={x:0,y:0},rest={angle:null},diveAge=0,blocked=0,quality=1,slow=0;
 let grab=null,held=null,recoil=null,rupture=null,rollAnim=null,hairGrab=null,comicPop=null;
 const photos={};
-function photo(src){return photos[src]??=new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=e=>{delete photos[src];no(e)};im.src='art/'+src+'.webp'})}
+function photo(src){return photos[src]??=new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=e=>{delete photos[src];no(e)};im.src='art/'+src+'.webp?v=20261230-15'})}
 
 // ---- layout and camera ----
 const photoSize=()=>scene.size||PHOTO;
@@ -454,7 +454,7 @@ if(!isPlaying){
  thumb.style.backgroundImage='url("'+Art.toonCharacter('NOSE · MACRO').toDataURL('image/webp',.85)+'")';
  document.querySelectorAll('.mode-card img').forEach(img=>{
   const src=img.getAttribute('src'),name=src.split('/').pop().replace('.webp','');
-  function preview(){if(!toon()){img.src=src;return}const key=name==='nose'?'NOSE · MACRO':name==='ear'?'LEFT EAR':name;img.src=Art.toonCharacter(key).toDataURL('image/webp',.85)}
+  function preview(){if(!toon()){img.src=src+'?v=20261230-15';return}const key=name==='nose'?'NOSE · MACRO':name==='ear'?'LEFT EAR':name;img.src=Art.toonCharacter(key).toDataURL('image/webp',.85)}
   document.querySelectorAll('[data-visual]').forEach(v=>v.addEventListener('click',preview));preview();
  });
 }
