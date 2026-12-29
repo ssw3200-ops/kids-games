@@ -33,8 +33,8 @@ const Art=(()=>{
  // allowing the same stage seeds, camera, progress and tool physics in both art modes.
  const characterCache=new Map();
  function toonCharacter(name){
-  const key=name||'NOSE · MACRO';if(characterCache.has(key))return characterCache.get(key);
-  const c=make(1277,1591),x=c.getContext('2d');x.scale(1277/1000,1591/1246);
+  const key=(name==='RIGHT EAR'?'LEFT EAR':name)||'NOSE · MACRO';if(characterCache.has(key))return characterCache.get(key);
+  const beard=key.startsWith('beard-'),c=make(1277,beard?1277:1591),x=c.getContext('2d');x.scale(1277/1000,c.height/1246);
   const ink='#673d4b',shade='#ee9a88',light='#ffe7ca',hair='#47304e',hairHi='#77516f';
   const skin=x.createLinearGradient(90,0,960,1230);skin.addColorStop(0,'#ffe0c1');skin.addColorStop(.48,'#ffceb0');skin.addColorStop(1,'#f6b39f');
   x.lineCap='round';x.lineJoin='round';
@@ -45,7 +45,42 @@ const Art=(()=>{
   function mouth(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-94,0);p.quadraticCurveTo(-45,-25,0,-11);p.quadraticCurveTo(46,-25,94,0);p.quadraticCurveTo(0,78,-94,0);p.closePath()},'#e08c91',ink,5);path(p=>{p.moveTo(-85,0);p.quadraticCurveTo(0,20,85,0)},null,'#a95066',5);path(p=>{p.moveTo(-32,35);p.quadraticCurveTo(0,43,30,34)},null,'#ffd2bc',6);x.restore()}
   function nose(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-18,-142);p.bezierCurveTo(-18,-81,-103,-21,-85,20);p.quadraticCurveTo(-58,54,0,43);p.quadraticCurveTo(60,56,85,20);p.bezierCurveTo(100,-12,28,-84,24,-143);p.quadraticCurveTo(4,-176,-18,-142)},'#f3a18d');path(p=>{p.moveTo(-5,-155);p.bezierCurveTo(-20,-75,-65,-17,-53,10);p.quadraticCurveTo(-11,43,50,9);p.quadraticCurveTo(53,-22,20,-70);p.quadraticCurveTo(7,-105,-5,-155);p.closePath()},'#ffd9b9');path(p=>{p.moveTo(-78,18);p.quadraticCurveTo(-62,1,-42,22);p.moveTo(40,22);p.quadraticCurveTo(62,1,79,18)},null,ink,7);oval(-11,-17,25,10,light,null,0,-.1);x.restore()}
   x.fillStyle='#f3c2b6';x.fillRect(0,0,1000,1246);
-  if(key.startsWith('FOREHEAD')){
+  if(key==='LEFT EAR'){
+   // Side of the same character: the concha and ear opening retain the playable coordinates.
+   x.fillStyle='#e8c6bb';x.fillRect(0,0,1000,1246);
+   path(p=>{p.moveTo(0,0);p.lineTo(1000,0);p.lineTo(1000,1246);p.lineTo(870,1246);p.bezierCurveTo(825,1068,829,957,760,891);p.bezierCurveTo(736,826,806,658,815,525);p.bezierCurveTo(824,366,649,178,0,174);p.closePath()},hair,ink,8);
+   path(p=>{p.moveTo(655,155);p.bezierCurveTo(842,171,976,325,999,522);p.lineTo(1000,1246);p.lineTo(615,1246);p.bezierCurveTo(675,1057,721,989,699,894);p.bezierCurveTo(655,797,681,628,702,507);p.closePath()},skin,ink,7);
+   path(p=>{p.moveTo(796,302);p.quadraticCurveTo(909,344,978,435);p.moveTo(714,94);p.quadraticCurveTo(867,118,955,223)},null,hairHi,22);
+   // Outer rim, a cel-shaded inner bowl, separate antihelix folds and earlobe.
+   path(p=>{p.moveTo(626,275);p.bezierCurveTo(569,99,305,94,187,232);p.bezierCurveTo(69,370,100,598,176,746);p.bezierCurveTo(248,883,238,1050,400,1114);p.bezierCurveTo(545,1171,692,1079,692,920);p.bezierCurveTo(692,785,633,722,643,624);p.bezierCurveTo(658,495,706,418,626,275);p.closePath()},skin,ink,10);
+   path(p=>{p.moveTo(575,314);p.bezierCurveTo(513,181,346,183,262,267);p.bezierCurveTo(156,374,198,581,251,696);p.bezierCurveTo(294,790,288,931,391,1001);p.bezierCurveTo(451,1043,556,1007,564,938);p.bezierCurveTo(578,839,491,759,518,686);p.bezierCurveTo(568,554,628,442,575,314);p.closePath()},shade,'#bb777b',8);
+   path(p=>{p.moveTo(558,312);p.bezierCurveTo(493,225,351,227,290,308);p.bezierCurveTo(208,415,267,589,321,622);p.bezierCurveTo(366,650,447,641,487,566);p.bezierCurveTo(535,466,610,418,558,312);p.closePath()},'#f7b39e','#c78282',6);
+   path(p=>{p.moveTo(516,413);p.bezierCurveTo(430,384,370,424,359,506);p.bezierCurveTo(345,589,322,723,391,776);p.bezierCurveTo(456,833,534,784,546,715);p.bezierCurveTo(553,648,480,620,496,566);p.quadraticCurveTo(544,476,516,413);p.closePath()},'#d88483','#a95e6b',8);
+   oval(424,624,77,104,'#8c4e62',ink,8,-.28);oval(424,624,48,65,'#493047',null,0,-.28);oval(407,604,19,30,'#302237',null,0,-.28);
+   path(p=>{p.moveTo(302,590);p.bezierCurveTo(321,526,365,524,377,583);p.quadraticCurveTo(388,641,328,683)},'#ffccb0','#b77477',8);
+   path(p=>{p.moveTo(189,299);p.bezierCurveTo(194,221,267,176,348,182);p.moveTo(284,943);p.quadraticCurveTo(320,1072,423,1083)},null,light,18);
+   oval(478,1023,68,34,'#ffdaba',null,0,-.15);
+  }else if(beard){
+   // Four editable beard profiles, all drawn independently of the photographic art.
+   const mature=key==='beard-mature',dense=key==='beard-dense',cheek=key==='beard-cheek';
+   const hairColor=mature?'#65506b':dense?'#3e3348':cheek?'#6b4350':hair;
+   x.fillStyle='#9bb8b1';x.fillRect(0,0,1000,1246);
+   path(p=>{p.moveTo(0,0);p.lineTo(1000,0);p.lineTo(1000,1115);p.quadraticCurveTo(500,1257,0,1115);p.closePath()},hairColor);
+   path(p=>{p.moveTo(0,1246);p.quadraticCurveTo(52,1081,265,1074);p.lineTo(730,1074);p.quadraticCurveTo(952,1084,1000,1246);p.closePath()},'#70a9a0',ink,8);
+   path(p=>{p.moveTo(270,948);p.lineTo(266,1128);p.quadraticCurveTo(506,1244,742,1114);p.lineTo(733,948);p.closePath()},shade,ink,8);
+   path(p=>{p.moveTo(35,306);p.bezierCurveTo(44,63,248,5,492,23);p.bezierCurveTo(768,13,959,80,971,309);p.lineTo(955,740);p.bezierCurveTo(937,958,782,1110,504,1126);p.bezierCurveTo(222,1113,69,978,48,738);p.closePath()},skin,ink,9);
+   path(p=>{p.moveTo(42,385);p.bezierCurveTo(57,709,112,965,357,1082);p.quadraticCurveTo(507,1161,666,1084);p.bezierCurveTo(887,985,934,750,963,380);p.lineTo(955,740);p.bezierCurveTo(937,958,782,1110,504,1126);p.bezierCurveTo(222,1113,69,978,48,738);p.closePath()},shade);
+   path(p=>{p.moveTo(31,269);p.bezierCurveTo(41,67,194,0,411,0);p.quadraticCurveTo(528,50,615,0);p.bezierCurveTo(852,7,976,96,974,269);p.quadraticCurveTo(872,205,824,91);p.bezierCurveTo(723,194,441,201,285,109);p.quadraticCurveTo(170,233,31,269);p.closePath()},hairColor,ink,9);
+   path(p=>{p.moveTo(130,95);p.quadraticCurveTo(279,21,416,53);p.moveTo(676,61);p.quadraticCurveTo(832,63,910,151)},null,'#ffffff26',21);
+   eye(230,238,1.12);eye(770,238,1.12);nose(500,326,1.12);mouth(500,501,1.24);
+   blush(176,433,86,36);blush(824,433,86,36);
+   // Smooth color regions imply the shave area; all actual hair is drawn by the game and removable.
+   const wash=dense?'#8c667a27':cheek?'#a2768622':mature?'#7f7a8820':'#b6808616';
+   path(p=>{p.moveTo(82,454);p.bezierCurveTo(227,553,242,644,313,732);p.quadraticCurveTo(499,844,691,733);p.bezierCurveTo(761,642,774,553,918,454);p.bezierCurveTo(924,794,870,978,501,1076);p.bezierCurveTo(131,975,77,795,82,454);p.closePath()},wash);
+   if(dense)path(p=>{p.moveTo(339,409);p.quadraticCurveTo(499,378,661,409);p.quadraticCurveTo(510,460,339,409);p.closePath()},wash);
+   if(mature){path(p=>{p.moveTo(143,314);p.lineTo(166,327);p.moveTo(852,314);p.lineTo(829,327)},null,'#b47b7b',5)}
+   oval(489,698,132,37,'#ffdec2',null,0,-.09);
+  }else if(key.startsWith('FOREHEAD')){
    // Close-up of a pulled-back fringe, broad forehead and two eyes at the lower edge.
    x.fillStyle=hair;x.fillRect(0,0,1000,1246);
    path(p=>{p.moveTo(22,1246);p.lineTo(25,470);p.bezierCurveTo(30,135,225,106,510,103);p.bezierCurveTo(820,98,970,215,978,490);p.lineTo(987,1246);p.closePath()},skin,ink,7);
@@ -78,12 +113,12 @@ const Art=(()=>{
  }
 
 
- function toonReaction(ctx,x,y,age,success){
+ function toonReaction(ctx,x,y,age,success,mode='skin'){
   const k=success?1+.09*Math.sin(age*19)*Math.exp(-age*4):1+.035*Math.sin(age*11);
   ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.lineJoin='round';ctx.lineCap='round';
   const oval=(a,b,rx,ry,fill,stroke=null,w=2)=>{ctx.beginPath();ctx.ellipse(a,b,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}};
-  oval(0,0,31,31,'#fff0d9','#865064',2);oval(0,-3,23,25,'#53374f','#704354',1.7);oval(0,3,20,21,'#ffceb1','#875263',1.5);
-  ctx.beginPath();ctx.moveTo(-20,-2);ctx.quadraticCurveTo(-21,-26,8,-23);ctx.quadraticCurveTo(26,-20,21,2);ctx.quadraticCurveTo(7,-1,5,-13);ctx.quadraticCurveTo(-6,0,-20,-2);ctx.closePath();ctx.fillStyle='#53374f';ctx.fill();
+  oval(0,0,31,31,'#fff0d9','#865064',2);oval(0,-3,23,25,mode==='beard'?'#43405a':'#53374f','#704354',1.7);oval(0,3,20,21,'#ffceb1','#875263',1.5);
+  ctx.beginPath();ctx.moveTo(-20,-2);ctx.quadraticCurveTo(-21,-26,8,-23);ctx.quadraticCurveTo(26,-20,21,2);ctx.quadraticCurveTo(7,-1,5,-13);ctx.quadraticCurveTo(-6,0,-20,-2);ctx.closePath();ctx.fillStyle=mode==='beard'?'#43405a':'#53374f';ctx.fill();
   oval(-13,10,5,2.7,'#f9a5a1');oval(13,10,5,2.7,'#f9a5a1');ctx.strokeStyle='#663748';ctx.lineWidth=2.3;
   for(const i of [-1,1]){ctx.beginPath();ctx.moveTo(i*8-4,2);ctx.quadraticCurveTo(i*8,success?-5:7,i*8+4,2);ctx.stroke();}
   if(success){oval(0,12,5,5,'#9b4a58');oval(0,14,3,1.6,'#f7ac9f');}
@@ -207,6 +242,7 @@ void main(){
   n=normalize(vec3(v*.55,-1.));wet=.55;c*=1.-.45*smoothstep(.8,1.05,r);
  }else{
   vec2 h=vec2(.012,0.);float o=rough(p);n=normalize(vec3(rough(p+h.xyy)-o,rough(p+h.yxy)-o,rough(p+h.yyx)-o));
+  if(toon>.5){float ww=wall(p);n=normalize(vec3(wall(p+h.xyy)-ww,wall(p+h.yxy)-ww,wall(p+h.yyx)-ww));}
   vec2 u=vec2(.42+.5*abs(a)/3.1416,.48+.4*abs(mod(p.z*.42,2.)-1.));
   c=texture2D(img,u).rgb;float gr=dot(c,vec3(.33));c=mix(vec3(gr),c,.8)*vec3(1.10,.90,.79);
   c=mix(c,vec3(.66,.27,.20),.34*smoothstep(.42,.8,vn3(p*1.9+7.)));
@@ -223,7 +259,17 @@ void main(){
  o*=1.+lift;o+=c*g*amt*.12*spot;
  o=o/(1.+o*.28);o=pow(o,vec3(.92));
  o+=(h1(gl_FragCoord.xy+fract(time)*91.)-.5)*.018*(1.-toon);
- if(toon>.5)o=mix(floor(o*14.+.5)/14.,o,.22)*vec3(1.10,1.02,1.03)+vec3(.035,.018,.025);
+ if(toon>.5){
+  // A painted storybook tunnel: three broad rose/peach bands, inked folds and warm light.
+  float shade=clamp(.20+.27*dif+.48*spot*fall+.16*halo,0.,1.);
+  float band=floor(shade*5.+.25)/5.;
+  vec3 deep=vec3(.23,.12,.23),rose=vec3(.81,.43,.45),peach=vec3(1.,.80,.65);
+  vec3 cartoon=mix(mix(deep,rose,smoothstep(0.,.58,band)),peach,smoothstep(.48,1.,band));
+  float fold=abs(sin(p.z*3.1+.48*sin(a*2.)));
+  if(p.z<end-.03){cartoon=mix(cartoon,vec3(.36,.18,.29),.28*(1.-smoothstep(.01,.12,fold)));cartoon+=vec3(.09,.035,.018)*smoothstep(.91,1.,fold)*shade;}
+  else{float r=length(v);cartoon=mix(vec3(.44,.25,.35),vec3(.98,.79,.73),shade)*(.85+.15*(1.-smoothstep(.2,.95,r)));}
+  o=cartoon;
+ }
  gl_FragColor=vec4(o,1.);
 }`;
  const vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
@@ -299,7 +345,12 @@ void main(){
    },
    cave(v){
     if(plain){ // no WebGL: a dark hollow with a pool of light
-     plain.setTransform(v.dpr,0,0,v.dpr,0,0);plain.fillStyle='#120605';plain.fillRect(0,0,v.w,v.h);const x=(v.lamp.x-v.cam.x)*v.scale+v.w/2,y=(v.lamp.y-v.cam.y)*v.scale+v.h/2,l=plain.createRadialGradient(x,y,4,x,y,v.focal*.6*v.scale);
+     plain.setTransform(v.dpr,0,0,v.dpr,0,0);
+     if(v.toon){plain.fillStyle='#d58d8e';plain.fillRect(0,0,v.w,v.h);const cx=v.w/2,cy=v.h/2,rx=v.w*.75,ry=v.h*.64;
+      for(let i=0;i<7;i++){const k=1-i*.13;plain.fillStyle=['#f7be9f','#db9090','#b76d80','#995971','#69425f','#4f3452','#38243d'][i];plain.beginPath();plain.ellipse(cx+Math.sin(v.time*.25+i*.8)*v.w*.035,cy,rx*k,ry*k,.12,0,Math.PI*2);plain.fill();plain.strokeStyle='#985a6c';plain.lineWidth=1.8;plain.stroke()}
+      const lx=(v.lamp.x-v.cam.x)*v.scale+cx,ly=(v.lamp.y-v.cam.y)*v.scale+cy,ll=plain.createRadialGradient(lx,ly,1,lx,ly,v.focal*.8*v.scale);ll.addColorStop(0,'#ffe6bc78');ll.addColorStop(1,'#ffe6bc00');plain.fillStyle=ll;plain.fillRect(0,0,v.w,v.h);return;
+     }
+     plain.fillStyle='#120605';plain.fillRect(0,0,v.w,v.h);const x=(v.lamp.x-v.cam.x)*v.scale+v.w/2,y=(v.lamp.y-v.cam.y)*v.scale+v.h/2,l=plain.createRadialGradient(x,y,4,x,y,v.focal*.6*v.scale);
      l.addColorStop(0,'#e0a48c');l.addColorStop(.5,'#8d4a3a');l.addColorStop(1,'#12060500');plain.fillStyle=l;plain.fillRect(0,0,v.w,v.h);return;
     }
     if(!photo||gl.isContextLost())return;
