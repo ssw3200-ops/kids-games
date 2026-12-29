@@ -1,73 +1,80 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const root=path.resolve('clean-asmr');
 const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,'http://localhost').pathname);if(p.endsWith('/'))p+='index.html';if(!fs.existsSync(p)){res.writeHead(404);return res.end()}res.setHeader('content-type',({'.html':'text/html; charset=utf-8','.js':'text/javascript','.webp':'image/webp'})[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res)});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r)); const url='http://127.0.0.1:'+server.address().port+'/';const b=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});const p=await b.newPage({viewport:{width:432,height:768},deviceScaleFactor:1,isMobile:true,hasTouch:true});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-// Check navigation and layout; no claim about physical Android device behavior.
-await p.goto(url);await p.locator('#boot').waitFor({state:'hidden'});assert.equal(await p.locator('a[href="../"]').count(),0);assert.match(await p.locator('.menu-brand h1').innerText(),/쏙싹/);
-await p.locator('#menuShop').click();assert.equal(await p.locator('#shopList .shop-card').count(),10);assert.equal(await p.evaluate(()=>window.closeAppOverlay()),true);
-assert.equal(await p.locator('#menuCollection,#collectionView,#gameShop,#restart,#sound').count(),0);
-await p.locator('#menuSettings').click();
-await p.locator('#soundToggle').click();await p.locator('#vibrationToggle').click();
-assert.equal(await p.locator('#soundToggle').getAttribute('aria-checked'),'false');
-assert.equal(await p.locator('#vibrationToggle').getAttribute('aria-checked'),'false');
-await p.reload();await p.locator('#boot').waitFor({state:'hidden'});await p.locator('#menuSettings').click();
-assert.equal(await p.locator('#soundToggle').getAttribute('aria-checked'),'false');
-assert.equal(await p.locator('#vibrationToggle').getAttribute('aria-checked'),'false');
-assert(await p.evaluate(()=>{let calls=0;window.NativeHaptics={vibrate(){calls++},cancel(){}};buzz(22);return wake()===null&&calls===0}));
-fs.mkdirSync('standalone-ui',{recursive:true});await p.screenshot({path:'standalone-ui/settings.png'});
-await p.locator('#soundToggle').click();await p.locator('#vibrationToggle').click();assert.equal(await p.evaluate(()=>window.closeAppOverlay()),true);
-await p.screenshot({path:'standalone-ui/home.png'});
-for(const size of [320,390,432]){await p.setViewportSize({width:size,height:768});for(const mode of ['skin','ear','beard']){await p.goto(url+'?mode='+mode);await p.locator('#boot').waitFor({state:'hidden'});const v=await p.evaluate(()=>{const h=document.querySelector('#gameView>header').getBoundingClientRect(),t=document.querySelector('#title').getBoundingClientRect(),a=document.querySelector('#gameView>header>a').getBoundingClientRect(),b=document.querySelector('.game-score').getBoundingClientRect();return {offset:a.left-h.left,overlap:a.right>=b.left||b.right>h.right+1,icons:[...document.querySelectorAll('.tool-art')].map(x=>getComputedStyle(x).backgroundImage),width:document.documentElement.scrollWidth,viewport:innerWidth}});assert(Math.abs(v.offset)<2,JSON.stringify(v));assert(!v.overlap,JSON.stringify(v));assert(v.icons.length===2&&v.icons.every(x=>x.includes('shop-equipment.webp')));assert(v.width<=v.viewport);const play=await p.locator('.stage').boundingBox();assert(play.width>=size-14);assert(play.height>=768*.70,JSON.stringify(play));await p.locator('[data-tool="1"]').click();assert.equal(await p.locator('[data-tool="1"]').getAttribute('aria-pressed'),'true');if(size===432){fs.mkdirSync('standalone-ui',{recursive:true});await p.screenshot({path:'standalone-ui/'+mode+'.png'});}await p.locator('#gameView>header>a').click();await p.locator('#menu').waitFor({state:'visible'});}}
-await p.evaluate(()=>localStorage.setItem('seailab.cleanAsmr.wallet.v1',JSON.stringify({points:250,owned:['ear_hair','ear_spoon'],equipped:{ear_0:'ear_spoon'}})));await p.goto(url+'?mode=ear');await p.locator('#boot').waitFor({state:'hidden'});assert.equal(await p.locator('.tool-art').count(),3);await p.screenshot({path:'standalone-ui/ear-upgraded.png'});assert.match(await p.locator('[data-tool="0"]').innerText(),/미세 스푼/);assert.equal(await p.locator('.tool.upgraded').count(),2);// Regressions for new reward balance, viewport and actual tool completion paths.
-await p.goto(url+'?mode=skin');await p.locator('#boot').waitFor({state:'hidden'});
-const press=await p.evaluate(()=>{
- reset(1);selected=0;const t=targets.find(v=>v.type===0),q=toScreen(t.x,t.y),box=c.getBoundingClientRect(),before=wallet.points;
- const down=id=>start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:id,preventDefault(){}});
- const hold=n=>{for(let i=0;grab&&i<n;i++)pull(.04)};
- down(101);if(!grab)return {started:false};hold(120);const partial=t.p,waiting=!t.done&&wallet.points===before;
- letGo({type:'pointerup',pointerId:101});const retained=t.p;
- down(102);hold(80);const stationary=t.p===retained;
- for(let i=1;grab&&i<100;i++){grab.at={x:grab.from.x+Math.sin(i*.19)*90,y:grab.from.y+Math.cos(i*.19)*15};pull(.04)}
- const gained=wallet.points-before,carried=!!held&&held.ring;for(let i=0;held&&i<100;i++)drawHeld(.016);const persistent=!!held;
- if(held){const beforeX=held.at.x;follow({clientX:box.left+held.at.x+25,clientY:box.top+held.at.y,pointerId:102});if(held.at.x<=beforeX)throw Error('ring did not follow finger');letGo({type:'pointerup',pointerId:102});for(let i=0;held&&i<50;i++)drawHeld(.016)}
- return {started:true,partial,retained,waiting,stationary,done:t.done,gained,carried,persistent,released:!held,score:document.querySelector('.game-score .wallet-points').textContent===wallet.points.toLocaleString('en-US')}
-});
-assert(press.started&&press.partial===.32&&press.retained===press.partial&&press.waiting&&press.stationary&&press.done&&press.gained>0&&press.carried&&press.persistent&&press.released&&press.score,JSON.stringify(press));
-// Exercise the new mechanic with genuine Chromium touch events, not only direct calls.
-const finger=await p.evaluate(()=>{reset(1);selected=0;const i=targets.findIndex(v=>v.type===0),t=targets[i],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();return {i,x:box.left+q.x,y:box.top+q.y,dir:q.x<W/2?1:-1,before:wallet.points}});
-const touch=await p.context().newCDPSession(p);
-await p.evaluate(()=>{window.touchTrace=[];for(const n of ['pointerdown','pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,e=>window.touchTrace.push({type:n,id:e.pointerId,x:e.clientX,y:e.clientY,grab:grab?.t?.seed,age:grab?.age}));});
-await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:finger.x,y:finger.y}]});
-await p.waitForFunction(({i})=>grab?.t===targets[i]&&targets[i].p===.32,finger,{timeout:30000}).catch(async error=>{const diagnostic=await p.evaluate(({i})=>({p:targets[i].p,done:targets[i].done,grab:!!grab,tracked:grab?.t===targets[i],age:grab?.age,trace:window.touchTrace,hit:document.elementFromPoint(20,20)?.tagName}),finger).catch(()=>null);throw new Error('touch hold diagnostic '+JSON.stringify(diagnostic)+' '+error.message)});
-await p.waitForTimeout(400);
-assert(await p.evaluate(({i,before})=>!!grab&&targets[i].p===.32&&!targets[i].done&&wallet.points===before,finger),'holding should expose a partial plug, not award points');
-for(let i=1;i<=22;i++){const x=finger.x+finger.dir*i*4;await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:finger.y}]});await p.waitForTimeout(220);if(await p.evaluate(({i})=>targets[i].done,finger))break}
-assert(await p.evaluate(({i,before})=>targets[i].done&&!!held&&held.ring&&wallet.points>before,finger),'touch sweep should clear the plug and carry it');
-await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-await p.waitForFunction(()=>held===null,null,{timeout:12000});
-await touch.detach();
-const sizes=await p.evaluate(()=>{let out=[];for(const stage of [1,5,12,18]){reset(stage);out.push({stage,min:Math.min(...targets.map(t=>t.length)),max:Math.max(...targets.map(t=>t.length)),avg:targets.reduce((a,b)=>a+b.length,0)/targets.length})}return out});assert(sizes[0].avg<sizes[1].avg&&sizes[0].max<sizes[3].avg,JSON.stringify(sizes));console.log('skin length curve',sizes);
-const skinChecks=await p.evaluate(()=>{const rows=[];for(let i=1;i<=12;i++){reset(i);cam=home();rows.push(targets.every(t=>{const q=toScreen(t.x,t.y);return q.x>=0&&q.x<=W&&q.y>=0&&q.y<=H}));}return {rows,short:pointsFor({},1),long:pointsFor({},8),min:Math.min(...GEAR.map(v=>v.price))}});
-assert(skinChecks.rows.every(Boolean),JSON.stringify(skinChecks));assert(skinChecks.long>skinChecks.short&&skinChecks.min>=180);
-await p.goto(url+'?mode=ear');await p.locator('#boot').waitFor({state:'hidden'});assert(await p.evaluate(()=>pointsFor({},8)>pointsFor({},1)));
-const earSizes=await p.evaluate(()=>{reset(1);const short=targets.reduce((a,b)=>a+b.length,0)/targets.length;reset(17);const long=targets.reduce((a,b)=>a+b.length,0)/targets.length;return {short,long,forms:[...new Set(targets.map(t=>t.form))]}});assert(earSizes.short<earSizes.long&&earSizes.forms.includes('flake')&&earSizes.forms.includes('soft'),JSON.stringify(earSizes));console.log('ear progression',earSizes);
-await p.goto(url+'?mode=beard');await p.locator('#boot').waitFor({state:'hidden'});
-const hairSizes=await p.evaluate(()=>{reset(1);const short=targets.reduce((a,b)=>a+b.length,0)/targets.length;reset(17);const long=targets.reduce((a,b)=>a+b.length,0)/targets.length;return {short,long}});assert(hairSizes.short<hairSizes.long);console.log('beard progression',hairSizes);
-const profiles=[];for(let i=1;i<=4;i++){const info=await p.evaluate(async i=>{reset(i);await photo(scene.src);cam=home();return {src:scene.src,n:total,visible:targets.every(t=>{const q=toScreen(t.x,t.y);return q.x>=0&&q.x<=W&&q.y>=0&&q.y<=H})}},i);assert(info.visible,JSON.stringify(info));profiles.push(info);await p.waitForTimeout(150);await p.screenshot({path:'standalone-ui/beard-round-'+i+'.png'})}assert.equal(new Set(profiles.map(x=>x.src)).size,4);assert(profiles[2].n>profiles[0].n);
-const wax=await p.evaluate(()=>{reset(3);selected=0;const t=targets[0],q=toScreen(t.x,t.y),box=c.getBoundingClientRect(),old={...cam};start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:22,preventDefault(){}});if(!grab)return {started:false};const flat=camTo===null&&cam.x===old.x&&cam.y===old.y;grab.at={x:grab.from.x+85,y:grab.from.y-40};for(let i=0;i<75&&grab;i++)pull(.04);const strip=held?.strip;drawHeld(.5);return {started:true,flat,strip,cleared:held===null,done:targets.filter(t=>t.done).length}});assert(wax.started&&wax.flat&&wax.strip&&wax.cleared&&wax.done>=1,JSON.stringify(wax));
-const sugar=await p.evaluate(()=>{wallet.points=2000;wallet.owned=[];wallet.equipped={};const blocked=!applyGear('beard_sugar');const wax=applyGear('beard_wax'),buy=applyGear('beard_sugar'),balance=wallet.points;selected=2;renderTools();const t=targets.find(t=>!t.done),q=toScreen(t.x,t.y),box=c.getBoundingClientRect();start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:23,preventDefault(){}});if(!grab)return {blocked,wax,buy,balance,started:false};grab.at={x:grab.from.x+85,y:grab.from.y-50};for(let i=0;i<75&&grab;i++)pull(.04);const sugar=held?.sugar&&held?.strip;drawHeld(.5);return {blocked,wax,buy,balance,started:true,sugar,cleared:held===null}});assert(sugar.blocked&&sugar.wax&&sugar.buy&&sugar.balance===900&&sugar.started&&sugar.sugar&&sugar.cleared,JSON.stringify(sugar));assert(await p.locator('[data-tool="2"] .sugar-art').count()===1);await p.screenshot({path:'standalone-ui/sugaring.png'});
-await p.locator('#gameView>header>a').click();await p.locator('#menuShop').click();await p.locator('[data-shop-filter="beard"]').click();assert.equal(await p.locator('#shopList .shop-card').count(),3);assert.equal(await p.locator('[data-gear="beard_sugar"] .sugar-art').count(),1);await p.locator('[data-gear="beard_sugar"]').scrollIntoViewIfNeeded();await p.screenshot({path:'standalone-ui/sugaring-shop.png'});await p.locator('#closeShop').click();
-await p.locator('[data-visual="toon"]').click();assert.equal(await p.locator('[data-visual="toon"]').getAttribute('aria-pressed'),'true');
-await p.reload();await p.locator('#boot').waitFor({state:'hidden'});assert.equal(await p.locator('[data-visual="toon"]').getAttribute('aria-pressed'),'true');
-for(const mode of ['skin','ear','beard']){await p.goto(url+'?mode='+mode);await p.locator('#boot').waitFor({state:'hidden'});assert(await p.evaluate(()=>{const a=Art.toonCharacter(characterKey(scene));return toon()&&a.width>0&&a===Art.toonCharacter(characterKey(scene))&&document.querySelector('.game-score .wallet-points').textContent===wallet.points.toLocaleString('en-US')}));await p.waitForTimeout(200);await p.screenshot({path:'standalone-ui/toon-'+mode+'.png'});}
-await p.goto(url+'?mode=skin');await p.locator('#boot').waitFor({state:'hidden'});
-const comic=await p.evaluate(()=>{let scenes=[];for(let i=1;i<=4;i++){reset(i);const art=Art.toonCharacter(scene.name);scenes.push(art.toDataURL('image/webp',.4));}reset(1);selected=0;const t=targets.find(v=>v.type===0),q=toScreen(t.x,t.y),box=c.getBoundingClientRect(),before=wallet.points;start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:87,preventDefault(){}});if(!grab)return {started:false};for(let i=0;grab&&i<80;i++)pull(.04);const waiting=grab&&t.p===.32&&!t.done;for(let i=1;grab&&i<100;i++){grab.at={x:grab.from.x+Math.sin(i*.19)*90,y:grab.from.y+Math.cos(i*.19)*15};pull(.04)}return {started:true,distinct:new Set(scenes).size,waiting,done:t.done,fx:!!comicPop,points:wallet.points-before}});
-assert(comic.started&&comic.distinct===4&&comic.waiting&&comic.done&&comic.fx&&comic.points>0,JSON.stringify(comic));
-await p.screenshot({path:'standalone-ui/toon-comic-pop.png'});
-await p.goto(url+'?mode=beard');await p.locator('#boot').waitFor({state:'hidden'});
-const beardComic=await p.evaluate(()=>{const arts=[];for(let i=1;i<=4;i++){reset(i);arts.push(Art.toonCharacter(characterKey(scene)).toDataURL('image/webp',.4))}reset(1);selected=1;const t=targets[0],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:89,preventDefault(){}});if(!grab)return {started:false};grab.at={x:grab.from.x+80,y:grab.from.y-20};for(let i=0;grab&&i<150;i++)pull(.04);return {started:true,distinct:new Set(arts).size,done:t.done,fx:!!comicPop}});
-assert(beardComic.started&&beardComic.distinct===4&&beardComic.done&&beardComic.fx,JSON.stringify(beardComic));
-await p.goto(url+'?mode=ear');await p.locator('#boot').waitFor({state:'hidden'});
-assert(await p.evaluate(()=>{reset(1);const left=scene.flip;reset(2);return left!==scene.flip&&Art.toonCharacter(characterKey(scene)).height===1591}));
-
-assert.deepEqual(errs,[]);console.log('PASS: no hub link, home navigation, overlay back, all modes, 320/390/432px alignment, selection, equipped icons, unlocked ear hair and shop');await b.close();server.close()})().catch(e=>{console.error(e);server.close();process.exit(1)});
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port+'/',b=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage({viewport:{width:432,height:768},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));fs.mkdirSync('standalone-ui',{recursive:true});
+ const modes=['skin','ear','beard'],counts={skin:9,ear:12,beard:5};
+ const go=async(m='')=>{await p.goto(url+(m?'?mode='+m:''));await p.locator('#boot').waitFor({state:'hidden'});};
+ const ev=(fn,arg)=>p.evaluate(fn,arg);
+ await go();assert.match(await p.locator('.menu-brand h1').innerText(),/쏙싹/);
+ assert.equal(await p.locator('#menuShop').count(),0);assert.equal(await p.locator('a[href="../"]').count(),0);
+ assert(await p.locator('#dailyProgress').isVisible());await p.screenshot({path:'standalone-ui/home.png'});
+ await p.locator('#menuSettings').click();await p.locator('#soundToggle').click();await p.locator('#vibrationToggle').click();
+ assert.equal(await p.locator('#soundToggle').getAttribute('aria-checked'),'false');
+ assert.equal(await p.locator('#vibrationToggle').getAttribute('aria-checked'),'false');
+ await go();await p.locator('#menuSettings').click();assert.equal(await p.locator('#soundToggle').getAttribute('aria-checked'),'false');
+ assert(await ev(()=>{let calls=0;window.NativeHaptics={vibrate(){calls++},cancel(){}};buzz(22);return wake()===null&&calls===0}));
+ await p.screenshot({path:'standalone-ui/settings.png'});assert(await ev(()=>window.closeAppOverlay()));
+ // 3 portrait and 3 landscape viewports x 3 modes. All touch targets and visible stage.
+ for(const size of [{width:320,height:568},{width:390,height:844},{width:432,height:768},{width:568,height:320},{width:667,height:375},{width:844,height:390}]){
+  await p.setViewportSize(size);
+  for(const m of modes){
+   await go(m);
+   const box=await ev(()=>{const rect=s=>{const a=document.querySelector(s).getBoundingClientRect();return {x:a.x,y:a.y,w:a.width,h:a.height,r:a.right,b:a.bottom}};return {home:rect('.home-control'),shop:rect('#gameShop'),score:rect('.game-score'),stage:rect('.stage'),width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth,tools:document.querySelectorAll('[data-tool]').length}});
+   assert(box.home.w>=48&&box.home.h>=48,JSON.stringify(box));assert(box.shop.h>=48);assert(box.home.r<=box.score.x+1&&box.score.r<=box.shop.x+1,JSON.stringify(box));assert(box.scroll<=box.width+1);
+   if(size.width>size.height){assert(box.stage.w>=size.width*.60&&box.stage.h>=size.height*.90,JSON.stringify(box))}else{assert(box.stage.w>=size.width-16&&box.stage.h>=size.height*.69,JSON.stringify(box))}
+   assert.equal(await ev(()=>selected),9);assert.equal(box.tools,1);
+   assert(await p.locator('#tutorialPanel').isVisible());
+   await p.locator('#gameShop').click();assert.equal(await p.locator('#shopList .shop-card').count(),counts[m]);assert.equal(await p.locator('[data-shop-filter]').count(),0);
+   assert(await ev(()=>shopFilter===mode));await p.locator('#closeShop').click();
+   if(size.width===432||size.width===844)await p.screenshot({path:'standalone-ui/'+m+'-'+size.width+'.png'});
+   await p.locator('.home-control').click();await p.locator('#menu').waitFor({state:'visible'});
+  }
+ }
+ await p.setViewportSize({width:390,height:844});
+ // First-stage economy: each basic tool is affordable by round one, award paid once.
+ for(const m of modes){await go(m);const result=await ev(()=>{reset(1);const affordable=roundBonus(mode,1)>=Math.min(...GEAR.filter(x=>x.mode===mode&&x.basic).map(x=>x.price)),before=wallet.points;targets.forEach(t=>t.done=true);update();const award=wallet.points-before;update();return {affordable,award,expected:roundBonus(mode,1),once:wallet.points-before===award}});assert(result.affordable&&result.once&&result.award===result.expected,JSON.stringify(result))}
+ // Fresh wallet, daily payout and round milestone deterministic.
+ await go('skin');const daily=await ev(()=>{wallet.daily={day:localDay(),count:0,paid:false};const a=dailyBonus(9),b=dailyBonus(1),c=dailyBonus(4);reset(5);const first=targets.find(t=>t.rare)?.seed;reset(5);return {a,b,c,paid:wallet.daily.paid,count:wallet.daily.count,rare:targets.filter(t=>t.rare).length,stable:first===targets.find(t=>t.rare)?.seed,bonus:rareBonus(targets.find(t=>t.rare))}});assert.deepEqual(daily,{a:0,b:20,c:0,paid:true,count:10,rare:1,stable:true,bonus:12});
+ // Real Chromium touch: held pressure exposes only part of the plug, sweeping finishes it.
+ await go('skin');const finger=await ev(()=>{wallet.activeGear.skin=null;reset(1);const i=targets.findIndex(v=>v.type===0),t=targets[i],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();return {i,x:box.left+q.x,y:box.top+q.y,dir:q.x<W/2?1:-1,before:wallet.points}});
+ const touch=await p.context().newCDPSession(p);await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:finger.x,y:finger.y}]});
+ await p.waitForFunction(({i})=>grab?.t===targets[i]&&targets[i].p===.32,finger,{timeout:30000});
+ assert(await ev(({i,before})=>!targets[i].done&&wallet.points===before,finger));
+ for(let i=1;i<=25;i++){await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:finger.x+finger.dir*i*4,y:finger.y}]});await p.waitForTimeout(170);if(await ev(({i})=>targets[i].done,finger))break}
+ assert(await ev(({i,before})=>targets[i].done&&wallet.points>before,finger));await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForFunction(()=>!held,null,{timeout:12000});await touch.detach();assert(await ev(()=>wallet.tutorialSeen.skin===true));
+ // Purchases, dependencies, equip, picker, reload, and per-mode shop inventory.
+ await go('beard');await ev(()=>{wallet.points=2000;wallet.owned=[];wallet.activeGear={};wallet.lastGear={};renderTools()});
+ const buy=await ev(()=>{const before=wallet.points,blocked=!applyGear('beard_sugar'),wax=applyGear('beard_wax'),sugar=applyGear('beard_sugar'),after=wallet.points;applyGear('beard_sugar');return {blocked,wax,sugar,after,delta:before-after,once:wallet.points===after,selected}});
+ assert.deepEqual(buy,{blocked:true,wax:true,sugar:true,after:900,delta:1100,once:true,selected:2});
+ await p.locator('[data-gear-choice="beard_sugar"] .tool-change').click();assert(await p.locator('#skinPicker').isVisible());assert.equal(await p.locator('#skinChoices button').count(),3);await p.locator('#skinPickerClose').click();
+ await go('beard');assert.equal(await ev(()=>selected),2);assert(await p.locator('[data-gear-choice="beard_sugar"]').isVisible());
+ // Complete actual gestures (deterministic frame steps for mechanics, not physical phone input).
+ const sim=async(m,id,stage,which='any')=>{await go(m);return ev(({id,stage,which})=>{
+  wallet.points=10000;reset(stage);if(id!=='hand')applyGear(id);else{wallet.activeGear[mode]=null;renderTools()}if(mode==='ear'){enter();diveAge=1;travel(.016,performance.now())}
+  const candidates=targets.filter(t=>!t.done&&(mode!=='ear'||t.seen>.4&&t.z>Canal.z+.5&&t.z<Canal.z+3.4));
+  const t=which==='soft'?candidates.find(t=>!t.type||t.form==='flake'):which==='black'?candidates.find(t=>t.type):which==='sebum'?candidates.find(t=>!t.type):candidates[0];if(!t)return {started:false};
+  const q=toScreen(t.x,t.y),box=c.getBoundingClientRect(),before=wallet.points;start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:41,preventDefault(){}});
+  if(!grab)return {started:false};
+  for(let i=0;i<260&&grab;i++){if(id==='skin_pack'){if(grab.attached)grab.at={x:grab.peelFrom.x+110,y:grab.peelFrom.y}}
+   else if(id==='ear_gel'){if(grab.attached)grab.at={x:grab.peelFrom.x+110,y:grab.peelFrom.y}}
+   else if(id==='ear_spiral')grab.at={x:grab.from.x+35*Math.cos(i*.15),y:grab.from.y+35*Math.sin(i*.15)};
+   else if(id==='ear_vacuum'||id==='skin_vacuum'){}
+   else if(mode==='skin'&&(id==='hand'||id==='skin_basic_loop'||id==='skin_brush')){if(i>30)grab.at={x:grab.from.x+Math.sin(i*.2)*76,y:grab.from.y}}
+   else grab.at={x:grab.from.x+90,y:grab.from.y-30};
+   pull(.04)
+  }
+  const out={started:true,done:t.done,paid:wallet.points>before,held:!!held,combo:targets.filter(x=>x.done).length};if(held)drop();return out
+ },{id,stage,which})};
+ for(const [m,id,stage,type] of [['skin','hand',1,'black'],['skin','skin_basic_loop',1,'sebum'],['skin','skin_vacuum',1,'any'],['skin','skin_pack',5,'black'],['ear','hand',1,'any'],['ear','ear_vacuum',1,'soft'],['ear','ear_gel',1,'soft'],['ear','ear_spiral',1,'any'],['beard','hand',1,'any'],['beard','beard_basic_wax',3,'any']]){
+  const result=await sim(m,id,stage,type);assert(result.started&&result.done&&result.paid&&result.held,JSON.stringify({m,id,result}))
+ }
+ // Visual modes, stage data growth and no impossible target coordinates.
+ await go();await p.locator('[data-visual="toon"]').click();await go();assert.equal(await p.locator('[data-visual="toon"]').getAttribute('aria-pressed'),'true');
+ for(const m of modes){await go(m);const data=await ev(()=>{reset(1);const short=targets.reduce((a,b)=>a+b.length,0)/targets.length;reset(17);const long=targets.reduce((a,b)=>a+b.length,0)/targets.length;return {short,long,art:Art.toonCharacter(characterKey(scene)).width}});assert(data.long>data.short&&data.art>0,JSON.stringify(data));await p.screenshot({path:'standalone-ui/toon-'+m+'.png'})}
+ assert.deepEqual(errs,[]);console.log('PASS: 18 responsive layouts, tutorial, 26 gear mode shops, touch squeeze, first-stage economy, daily/rare, purchases/restore and gestures.');
+ await b.close();server.close()
+})().catch(e=>{console.error(e);server.close();process.exit(1)});

@@ -185,20 +185,43 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 #gameView .game-top-actions{display:flex;align-items:center;gap:7px}
 #gameView>header .game-shop{width:auto;min-width:57px;min-height:42px;padding:6px 11px;border-radius:13px;font-size:14px;font-weight:800;background:#36574b;border:1px solid #d0b87872;color:#f8e1ac}
 .skin-choice .sugar-art{background-image:url("art/beard-sugaring.webp");background-size:cover;background-position:center}
+#gameView>header .home-control{width:48px;min-width:48px;height:48px;min-height:48px}
+#gameView>header .game-shop{min-height:48px}
+#gameView>header.play-top{min-height:48px}
+.daily-mission{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #91bda14a;border-radius:15px;background:#213a32;padding:11px 13px;color:#efeee3}
+.daily-mission strong{display:block;font-size:14px}.daily-mission span{display:block;color:#bbd0bd;font-size:11px;margin-top:3px}.daily-right{min-width:110px;text-align:right}.daily-right b{font-size:12px;color:#f1d396}.daily-track{height:5px;border-radius:6px;overflow:hidden;background:#122720;margin-top:6px}.daily-track i{display:block;width:0;height:100%;background:#edcf92}
+.tutorial-panel{position:absolute;z-index:1;top:9px;left:9px;right:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#19362eec;border:1px solid #d2dbac6b;border-radius:13px;padding:9px 11px;pointer-events:none;color:#f5f1dc;max-width:375px;margin:0 auto}
+.tutorial-panel[hidden],.special-stage[hidden],.result-shop[hidden]{display:none}.tutorial-panel strong{font-size:12px;color:#edcf92}.tutorial-panel p{font-size:12px;line-height:1.4;margin:3px 0 0}.tutorial-panel button{pointer-events:auto;border:1px solid #d9e3c650;background:#33554a;border-radius:8px;font-size:12px;padding:7px 9px;min-width:44px;min-height:36px;white-space:nowrap}
+.round-bonus{display:block;color:#f5d18e;font-size:14px;margin:0 0 12px}.sheet .result-shop{background:#d8bb7d;color:#392c19;margin-bottom:7px}.special-stage{color:#f7d38b;white-space:nowrap;font-weight:750}
+@media(orientation:landscape) and (max-height:600px){
+ #gameView.app{display:grid;width:100%;max-width:none;height:100dvh;min-height:0;overflow:hidden;padding:6px max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left));grid-template-columns:clamp(184px,27vw,232px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:7px}
+ #gameView>header.play-top{grid-column:1;grid-row:1;gap:4px;flex-wrap:nowrap}
+ #gameView>header .home-control{flex:0 0 48px}
+ #gameView .game-top-actions{min-width:0;gap:4px;flex:1;justify-content:flex-end}
+ #gameView .game-score{padding:5px 6px;gap:2px;min-height:44px}.game-score small{display:none}.game-score strong{font-size:16px}
+ #gameView>header .game-shop{min-width:43px;min-height:48px;padding:4px;font-size:12px}
+ #gameView>.stage{grid-column:2;grid-row:1/5;min-width:0;min-height:0;width:100%;height:100%;max-height:none;border-radius:15px;aspect-ratio:auto;margin:0}
+ #gameView>.status{grid-column:1;grid-row:2;white-space:normal;line-height:1.35;min-height:22px;margin:0;font-size:11px}
+ #gameView>.tools{grid-column:1;grid-row:3;align-content:start;grid-template-columns:1fr;gap:5px;min-height:0;overflow-y:auto}
+ #gameView .tool{min-height:48px;padding:4px 6px;gap:6px}#gameView .tool .tool-art{width:32px;height:32px;flex-basis:32px}#gameView .tool-copy{font-size:11px}
+ #gameView>.round-status{grid-column:1;grid-row:4;padding:0;gap:4px}.round-status .counter{min-width:29px}
+ #gameView .sheet{max-height:100%;overflow:auto;padding:13px;max-width:280px}.sheet .big{font-size:25px}.sheet h2{font-size:20px}.sheet p{font-size:12px;line-height:1.35;margin:6px 0}.sheet button{padding:9px}
+ .menu .daily-mission{grid-column:1/-1}
+}
 </style></head>
 <body><div class="boot" id="boot" role="status"><div class="boot-content"><div class="boot-symbol">✦</div><h1>쏙싹 ASMR</h1><p>게임을 준비하고 있어요</p><div class="boot-line"><i></i></div><p>세아이랩</p></div></div><main id="menu" class="menu" hidden>
  <div class="menu-top"><div class="menu-actions"><button id="menuSettings">환경설정</button></div></div>
  <div class="menu-brand"><h1>쏙싹 ASMR</h1><p>천천히, 시원하게 쏙!</p></div>
- <section class="visual-selector" aria-label="그래픽 모드"><button type="button" data-visual="real" aria-pressed="true"><span class="style-thumb real-thumb"></span><span><strong>현실 모드</strong><small>디테일한 손맛</small></span></button><button type="button" data-visual="toon" aria-pressed="false"><span class="style-thumb toon-thumb"></span><span><strong>애니메이션</strong><small>만화 캐릭터 · 쏙! 이펙트</small></span></button></section>
+ <div class="daily-mission"><div><strong>오늘의 미션</strong><span>10개 제거하기</span></div><div class="daily-right"><b id="dailyProgress">0 / 10 · +20P</b><div class="daily-track"><i id="dailyFill"></i></div></div></div><section class="visual-selector" aria-label="그래픽 모드"><button type="button" data-visual="real" aria-pressed="true"><span class="style-thumb real-thumb"></span><span><strong>현실 모드</strong><small>디테일한 손맛</small></span></button><button type="button" data-visual="toon" aria-pressed="false"><span class="style-thumb toon-thumb"></span><span><strong>애니메이션</strong><small>만화 캐릭터 · 쏙! 이펙트</small></span></button></section>
  <a class="mode-card" href="?mode=skin"><img src="art/nose.webp" alt=""><div class="mode-card-info"><div><strong>피지 뽑기</strong><span>모공 속 피지와 블랙헤드</span></div><b>›</b></div></a>
  <a class="mode-card ear" href="?mode=ear"><img src="art/ear.webp" alt=""><div class="mode-card-info"><div><strong>귀지 뽑기</strong><span>귓속 탐색과 귀지 제거</span></div><b>›</b></div></a>
  <a class="mode-card beard" href="?mode=beard"><img src="art/beard-sparse.webp" alt=""><div class="mode-card-info"><div><strong>수염 제모</strong><span>손끝과 다양한 장비로 뽑는 수염</span></div><b>›</b></div></a>
  <p class="menu-foot">가상 ASMR 게임 · 실제 피부나 귀에 따라 하지 마세요.</p>
 </main><main id="gameView" class="app" hidden>
 <header class="play-top"><a class="home-control" href="./" aria-label="홈으로 돌아가기"><span aria-hidden="true">⌂</span></a><h1 id="title" class="sr">피지 뽑기</h1><div class="game-top-actions"><div class="game-score" aria-label="보유 포인트"><small>SCORE</small><strong><span class="wallet-points">0</span><i>P</i></strong></div><button id="gameShop" class="game-shop" type="button" aria-label="현재 게임 장비 상점">상점</button></div></header>
-<section class="stage"><canvas id="skin" aria-hidden="true"></canvas><canvas id="scene" aria-label="쏙싹 ASMR 게임 화면"></canvas><div class="modal" id="modal" hidden><div class="sheet"><div class="big">✦</div><h2>깨끗해졌어요!</h2><p id="result"></p><button id="next">다음 스테이지</button></div></div></section>
+<section class="stage"><canvas id="skin" aria-hidden="true"></canvas><canvas id="scene" aria-label="쏙싹 ASMR 게임 화면"></canvas><aside id="tutorialPanel" class="tutorial-panel" hidden><div><strong id="tutorialTitle">첫 플레이</strong><p id="tutorialCopy"></p></div><button id="tutorialDismiss" type="button">닫기</button></aside><div class="modal" id="modal" hidden><div class="sheet"><div class="big">✦</div><h2>깨끗해졌어요!</h2><p id="result"></p><strong id="roundBonus" class="round-bonus"></strong><button id="resultShop" class="result-shop" hidden>장비 구매하기</button><button id="next">다음 스테이지</button></div></div></section>
 <p class="status" id="hint" aria-live="polite"></p><div class="tools" id="tools"></div>
-<div class="round-status"><span>STAGE <strong id="level">01</strong></span><div class="progress" aria-hidden="true"><i id="progress"></i></div><span id="counter" class="counter">0 / 0</span></div>
+<div class="round-status"><span>STAGE <strong id="level">01</strong></span><span id="specialStage" class="special-stage" hidden>★ 스페셜</span><div class="progress" aria-hidden="true"><i id="progress"></i></div><span id="counter" class="counter">0 / 0</span></div>
 </main>
 <section id="settingsView" class="collection-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
  <div class="settings-shell"><header class="settings-head"><button id="closeSettings" aria-label="환경설정 닫기">‹</button><h2 id="settingsTitle">환경설정</h2></header>
@@ -221,7 +244,8 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 <section id="skinPicker" class="skin-picker" role="dialog" aria-modal="true" aria-labelledby="skinPickerTitle" hidden><div class="skin-picker-sheet"><div class="skin-picker-head"><h2 id="skinPickerTitle">장비 선택</h2><button id="skinPickerClose" type="button">닫기</button></div><div id="skinChoices"></div></div></section>
 <script src="art.js?v=20261230-14"></script>
 <script src="canal.js?v=4"></script>
-<script src="game.js?v=20261230-gear2"></script></body></html>
+<script src="game.js?v=20261230-qa1"></script></body></html>
+
 
 
 
