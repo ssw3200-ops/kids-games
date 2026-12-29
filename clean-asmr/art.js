@@ -10,6 +10,32 @@ const Art=(()=>{
   return (x,y,o=4)=>{let s=0,a=.5;while(o--){s+=a*n2(x,y);x=x*2.03+17;y=y*2.03+9;a*=.5}return s}
  }
  const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+ const toonCache=new WeakMap();
+ // Smooth, inked cel shading is generated once from each scene so the anatomy and hit targets never shift.
+ function toonPhoto(im){
+  if(toonCache.has(im))return toonCache.get(im);
+  const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,k=310/Math.max(iw,ih),w=Math.max(1,Math.round(iw*k)),h=Math.max(1,Math.round(ih*k));
+  const c=make(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);
+  const original=x.getImageData(0,0,w,h),d=original.data,blur=new Float32Array(w*h*3),L=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){
+   const i=y*w+xx;let weight=0;
+   for(let yy=-2;yy<=2;yy++)for(let dx=-2;dx<=2;dx++){let q=(clamp(y+yy,0,h-1)*w+clamp(xx+dx,0,w-1))*4,z=(3-Math.abs(yy))*(3-Math.abs(dx));weight+=z;for(let j=0;j<3;j++)blur[3*i+j]+=d[q+j]*z;}
+   for(let j=0;j<3;j++)blur[3*i+j]/=weight;L[i]=.299*blur[3*i]+.587*blur[3*i+1]+.114*blur[3*i+2];
+  }
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){
+   const i=y*w+xx,m=L[i],gx=L[y*w+Math.min(w-1,xx+2)]-L[y*w+Math.max(0,xx-2)],gy=L[Math.min(h-1,y+2)*w+xx]-L[Math.max(0,y-2)*w+xx];
+   const ink=clamp((Math.hypot(gx,gy)-12)/50,0,.67),band=Math.round(m/19)*19;
+   for(let j=0;j<3;j++){const vivid=band+(blur[i*3+j]-m)*1.28,light=vivid*.94+([15,9,13][j]);d[4*i+j]=clamp(light*(1-ink)+[82,42,55][j]*ink,0,255)}d[4*i+3]=255;
+  }
+  x.putImageData(original,0,0);toonCache.set(im,c);return c;
+ }
+ function toonBlob(seed,kind,stretch=1){
+  const c=make(132,132),x=c.getContext('2d'),r=rng(seed),col=kind==='black'?['#5e3934','#2d2229']:kind==='sebum'?['#ffe2a2','#b7874c']:kind==='hard'?['#daa055','#874d32']:['#f5c25f','#a56835'];
+  x.save();x.translate(66,66);x.scale(1,clamp(stretch,.62,1.35));x.beginPath();
+  for(let i=0;i<24;i++){const a=i/24*Math.PI*2,rad=47+(r()-.5)*(kind==='hard'?13:5);x.lineTo(Math.cos(a)*rad,Math.sin(a)*rad)}x.closePath();x.fillStyle=col[0];x.fill();x.strokeStyle=col[1];x.lineWidth=5;x.stroke();x.fillStyle='#ffffff99';x.beginPath();x.ellipse(-15,-19,14,6,-.65,0,Math.PI*2);x.fill();x.restore();return c;
+ }
+ function toonStrand(kind,tail){const c=make(256,48),x=c.getContext('2d');const f=x.createLinearGradient(0,0,256,0);const col=k=>k==='black'?'#674439':k==='hard'?'#be7f43':k==='soft'?'#efbc61':'#ffe2a6';f.addColorStop(0,col(kind));f.addColorStop(.35,col(tail||kind));f.addColorStop(1,col(tail||kind));x.fillStyle=f;x.fillRect(0,2,256,44);x.fillStyle='#80552e88';x.fillRect(0,1,256,5);x.fillRect(0,42,256,5);x.fillStyle='#ffffff80';x.fillRect(0,12,256,7);return c;}
+
  // dark: shaded side, mid: body, glow: light passing through thin edges
  const paint={
   sebum:{dark:[196,158,108],mid:[243,224,180],glow:[255,246,220],rough:.32,gloss:.42},
@@ -76,7 +102,13 @@ const Art=(()=>{
   const c=make(120,560),x=c.getContext('2d');x.globalAlpha=.035;for(let i=0;i<14;i++)x.drawImage(one,Math.cos(i*2.4)*Math.sqrt(i)*2,Math.sin(i*2.4)*Math.sqrt(i)*2);return c;
  }
  let tools=null;
- function tool(ctx,kind,x,y,angle,scale,grip){
+ function tool(ctx,kind,x,y,angle,scale,grip,toon=false){
+  if(toon){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.lineCap='round';ctx.lineJoin='round';
+   const line=(pts,w,fill)=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.strokeStyle='#293d40';ctx.lineWidth=w+4;ctx.stroke();ctx.strokeStyle=fill;ctx.lineWidth=w;ctx.stroke()};
+   if(kind==='tweezers'){const spread=3+7*(1-grip);for(const dir of [-1,1])line([[dir*spread,0],[dir*9,60],[dir*20,154],[dir*14,255]],9,'#c1dce3');}
+   else{line([[0,12],[0,120],[0,250]],12,'#b9d4d6');line([[0,125],[0,250]],20,'#377d76');ctx.beginPath();ctx.ellipse(0,0,kind==='loop'?15:11,19,0,0,Math.PI*2);ctx.strokeStyle='#344b49';ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#e4edf1';ctx.lineWidth=3;ctx.stroke();if(kind==='spoon'){ctx.fillStyle='#b0cbd1';ctx.fill();}}
+   ctx.restore();return;
+  }
   tools??=Object.fromEntries([['arm',arm()],['loop',rod('loop')],['spoon',rod('spoon')]].map(([k,img])=>[k,{img,shadow:shadow(img)}]));
   const blit=(img,dx,dy,rot,flip)=>{ctx.save();ctx.translate(x+dx,y+dy);ctx.rotate(angle);ctx.scale(scale*(flip?-1:1),scale);ctx.rotate(rot);ctx.drawImage(img,-60,-60);ctx.restore()};
   for(const [dx,dy,part] of [[11,14,'shadow'],[0,0,'img']]){
@@ -88,7 +120,7 @@ const Art=(()=>{
  const MAX=24;
  // Inside of the ear canal: a bending tube of wet skin, seen from within and lit only by the lamp on the tool.
  const caveFs=`precision highp float;
-uniform sampler2D img;uniform vec2 cam,view,at,pull,lamp;uniform float scale,dpr,reach,focal,end,cone,power,time;uniform vec3 eye,fwd,rt,dn;uniform vec4 bendA,bendB;
+uniform sampler2D img;uniform vec2 cam,view,at,pull,lamp;uniform float scale,dpr,reach,focal,end,cone,power,time,toon;uniform vec3 eye,fwd,rt,dn;uniform vec4 bendA,bendB;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -128,12 +160,13 @@ void main(){
  o+=c*vec3(.055,.026,.022)/(1.+.3*dist);
  o*=1.+lift;o+=c*g*amt*.12*spot;
  o=o/(1.+o*.28);o=pow(o,vec3(.92));
- o+=(h1(gl_FragCoord.xy+fract(time)*91.)-.5)*.018;
+ o+=(h1(gl_FragCoord.xy+fract(time)*91.)-.5)*.018*(1.-toon);
+ if(toon>.5)o=mix(floor(o*14.+.5)/14.,o,.22)*vec3(1.10,1.02,1.03)+vec3(.035,.018,.025);
  gl_FragColor=vec4(o,1.);
 }`;
  const vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
  const fs=`precision highp float;
-uniform sampler2D img;uniform vec2 size,cam,view,at,pull;uniform float scale,dpr,flip,reach,press,ear;uniform vec4 pore[${MAX}];
+uniform sampler2D img;uniform vec2 size,cam,view,at,pull;uniform float scale,dpr,flip,reach,press,ear,toon;uniform vec4 pore[${MAX}];
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 void main(){
@@ -150,7 +183,7 @@ void main(){
  vec3 c=texture2D(img,m).rgb;
  vec2 outside=max(max(-w/size,w/size-1.),vec2(0.));float edge=smoothstep(0.,.045,max(outside.x,outside.y));
  float close=smoothstep(.5,1.,scale);
- float grain=vn(q*.32)*.6+vn(q*.75)*.4-.5;c*=1.+grain*.1*close;
+ float grain=vn(q*.32)*.6+vn(q*.75)*.4-.5;c*=1.+grain*.1*close*(1.-toon);
  for(int i=0;i<${MAX};i++){
   vec4 o=pore[i];if(o.z<=0.)continue;
   vec2 v=(q-o.xy)/o.z;float l=length(v);if(l>4.)continue;
@@ -168,6 +201,7 @@ void main(){
  c=mix(c,c*vec3(1.09,1.03,.98)+.03,clamp(amt*g*1.1,0.,.55)); // stretched skin blanches
  c*=1.+lift;c+=pow(max(0.,lift),2.)*vec3(.5,.47,.43);
  vec2 z=s/view-.5;c*=1.-dot(z,z)*mix(.35,.9,close);
+ if(toon>.5)c=mix(c, floor(c*20.+.5)/20.,.55);
  gl_FragColor=vec4(mix(c,vec3(.065,.09,.09),edge),1.);
 }`;
  function skin(canvas){
@@ -177,7 +211,7 @@ void main(){
    gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);for(const n of names)at[n]=gl.getUniformLocation(pr,n);return[pr,at];
   }
   function setup(){
-   [main,U]=build(fs,['size','cam','view','at','pull','scale','dpr','flip','reach','press','ear','pore']);[cave,V]=build(caveFs,['cam','view','at','pull','lamp','scale','dpr','reach','focal','end','cone','power','time','eye','fwd','rt','dn','bendA','bendB']);
+   [main,U]=build(fs,['size','cam','view','at','pull','scale','dpr','flip','reach','press','ear','toon','pore']);[cave,V]=build(caveFs,['cam','view','at','pull','lamp','scale','dpr','reach','focal','end','cone','power','time','toon','eye','fwd','rt','dn','bendA','bendB']);
    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
    tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const [k,v] of [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);
@@ -198,7 +232,7 @@ void main(){
     if(gl.isContextLost())return;
     gl.useProgram(main);gl.viewport(0,0,canvas.width,canvas.height);list.fill(0);v.pores.slice(0,MAX).forEach((o,i)=>list.set(o,i*4));
     gl.uniform2f(U.size,...v.size);gl.uniform2f(U.cam,v.cam.x,v.cam.y);gl.uniform2f(U.view,v.w,v.h);gl.uniform2f(U.at,v.at.x,v.at.y);gl.uniform2f(U.pull,v.pull.x,v.pull.y);
-    gl.uniform1f(U.scale,v.scale);gl.uniform1f(U.dpr,v.dpr);gl.uniform1f(U.flip,v.flip?1:0);gl.uniform1f(U.reach,v.reach);gl.uniform1f(U.press,v.press);gl.uniform1f(U.ear,v.ear?1:0);gl.uniform4fv(U.pore,list);
+    gl.uniform1f(U.scale,v.scale);gl.uniform1f(U.dpr,v.dpr);gl.uniform1f(U.flip,v.flip?1:0);gl.uniform1f(U.reach,v.reach);gl.uniform1f(U.press,v.press);gl.uniform1f(U.ear,v.ear?1:0);gl.uniform1f(U.toon,v.toon?1:0);gl.uniform4fv(U.pore,list);
     gl.drawArrays(gl.TRIANGLES,0,3);
    },
    cave(v){
@@ -210,11 +244,12 @@ void main(){
     gl.useProgram(cave);gl.viewport(0,0,canvas.width,canvas.height);
     for(const k of ['cam','at','pull','lamp'])gl.uniform2f(V[k],v[k].x,v[k].y);gl.uniform2f(V.view,v.w,v.h);
     for(const k of ['scale','dpr','reach','focal','end','cone','power','time'])gl.uniform1f(V[k],v[k]);
+    gl.uniform1f(V.toon,v.toon?1:0);
     for(const k of ['eye','fwd','rt','dn'])gl.uniform3f(V[k],...v[k]);gl.uniform4f(V.bendA,...v.bendA);gl.uniform4f(V.bendB,...v.bendB);
     gl.drawArrays(gl.TRIANGLES,0,3);
    }
   }
  }
- return{clamp,rng,blob,strand,tool,skin,paint,make};
+ return{clamp,rng,blob,strand,tool,skin,paint,make,toonPhoto,toonBlob,toonStrand};
 })();
 

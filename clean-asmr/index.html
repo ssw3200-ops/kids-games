@@ -14,15 +14,6 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 .bottom span{font-size:10px}
 .collection-dialog{position:fixed;inset:0;margin:0 auto;width:min(100%,510px);height:100%;max-width:none;max-height:none;border:0;padding:0;background:#172322;color:#f5f3e9;overflow:auto;z-index:20}
 .collection-dialog[hidden]{display:none}
-.collection-inner{padding:max(16px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px;min-height:100%}
-.collection-head{display:flex;justify-content:space-between;align-items:center}.collection-head h2{margin:0;font-size:23px}.collection-head button{width:42px;height:42px;border-radius:50%;background:#ffffff10;border:1px solid #ffffff20;font-size:22px}
-.record-hero{background:linear-gradient(135deg,#29433c,#1f302c);padding:20px;border-radius:22px;border:1px solid #ffffff1c}
-.record-hero small{color:#b5cbba;font-size:12px}.record-hero strong{font-size:40px;letter-spacing:-2px;display:block;margin:5px 0}.record-hero p{margin:4px 0 15px;font-size:13px;color:#b7cec1}
-.record-hero button{width:100%;border:0;background:#d9ebd6;color:#233b30;padding:13px;border-radius:12px;font-weight:800}.record-hero button:disabled{opacity:.45}
-.collection-tabs{display:flex;gap:7px}.collection-tabs button{flex:1;border:1px solid #ffffff20;background:#243431;border-radius:12px;padding:10px;font-size:13px}.collection-tabs button.active{background:#d8eadf;color:#243f37;font-weight:750}
-.collection-summary{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#a7bdb1}
-.collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
-.specimen{background:#233330;border:1px solid #ffffff14;border-radius:14px;padding:10px;min-width:0}.specimen canvas{position:static;width:100%;height:72px;object-fit:contain;border-radius:10px;background:#182421;pointer-events:none}.specimen strong{display:block;margin:7px 0 3px;font-size:16px}.specimen small{color:#a8bcb0;font-size:11px;display:block}.empty{grid-column:1/-1;padding:40px 8px;color:#a8bcb0;text-align:center;font-size:14px}.collection-foot{margin-top:auto;color:#8da89b;font-size:11px;line-height:1.6}
 @media(min-width:600px){.app{max-width:470px}.stage{flex:1 1 0;min-height:240px;max-height:660px;aspect-ratio:auto}}
 @media(max-height:600px) and (orientation:landscape){.app{height:100dvh;grid-template-rows:auto auto auto auto 1fr auto}.stage{grid-column:2;grid-row:1/7;min-height:0;max-height:none}.status{grid-column:1;white-space:normal}.bottom{grid-column:1}}
 
@@ -152,31 +143,56 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 }
 @media(orientation:portrait) and (max-width:350px){#gameView .tool-copy{font-size:11px}#gameView .tool .tool-art{width:34px;height:34px;flex-basis:34px}#gameView .tools.three .tool-art{width:28px;height:28px;flex-basis:28px}#gameView>.bottom button{font-size:11px;padding-inline:4px}}
  .gear-art.sugar-art,#gameView .tool .tool-art.sugar-art{background-image:url("art/beard-sugaring.webp");background-size:cover;background-position:center;filter:none}
+
+/* Minimal play screen, with all non-play actions on the main screen. */
+#gameView>header.play-top{display:flex;justify-content:space-between;align-items:center;min-height:43px;gap:8px}
+#gameView>header .home-control{display:grid;place-items:center;border-radius:13px;font-weight:700;font-size:29px;line-height:1}
+#gameView .game-score{display:flex;align-items:center;gap:9px;border:1px solid #d6c68b54;background:#18342a80;border-radius:13px;padding:7px 12px;min-height:42px}
+.game-score small{color:#c3d0bf;letter-spacing:.12em;font-size:10px;font-weight:750}
+.game-score strong{font-size:23px;line-height:1;font-variant-numeric:tabular-nums;color:#f5d890;white-space:nowrap}
+.game-score i{font-size:11px;font-style:normal;margin-left:4px}
+.round-status{display:flex;align-items:center;gap:9px;padding:1px 6px;color:#9eb5a8;font-size:10px;letter-spacing:.035em;flex-shrink:0;min-height:15px}
+.round-status strong{color:#fff;font-size:12px}.round-status .progress{height:4px}.round-status .counter{font-size:10px}
+@media(orientation:portrait){#gameView.app{gap:5px}#gameView>.stage{min-height:130px}}
+@media(max-height:600px) and (orientation:landscape){#gameView.app{grid-template-rows:auto auto 1fr auto}#gameView>.stage{grid-row:1/5}#gameView>.round-status{grid-column:1}}
+.visual-selector{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.visual-selector button{display:flex;align-items:center;gap:9px;min-width:0;padding:8px;border:1px solid #d8ebd323;border-radius:15px;background:#20332e;text-align:left;min-height:62px;color:#e1eee3}
+.visual-selector button[aria-pressed=true]{border-color:#d9c289;background:#344d3e;box-shadow:inset 0 0 0 1px #d9c28940}
+.visual-selector strong,.visual-selector small{display:block;white-space:normal;word-break:keep-all}
+.visual-selector strong{font-size:13px}.visual-selector small{font-size:10px;color:#afc6b7;margin-top:3px}
+.style-thumb{width:43px;height:43px;border-radius:10px;flex-shrink:0;background:#c69a83 url('art/nose.webp') center/cover}
+.toon-thumb{background:#f4ba9b radial-gradient(ellipse at 43% 35%,#ffd2b7 0 18%,#e4997c 20% 40%,#f7c4a6 43% 63%,#d88b74 65%);border:1px solid #e9bf9580}
+.toon-mode .stage{background:#513c41;border-color:#f2c6ad60}.toon-mode .app{background:linear-gradient(170deg,#273c42,#172827)}
+.settings-dialog{background:radial-gradient(ellipse at top,#28483b,#101f1b 72%)}
+.settings-shell{min-height:100%;max-width:510px;margin:auto;padding:max(13px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:18px}
+.settings-head{justify-content:flex-start;gap:12px}.settings-head h2{font-size:23px;margin:0}.settings-head button{border-radius:13px}
+.settings-list{display:grid;gap:10px}.setting-row{width:100%;display:flex;align-items:center;gap:12px;padding:16px;border:1px solid #c6e4d130;border-radius:17px;background:#233b31;text-align:left}
+.setting-symbol{width:40px;height:40px;flex-shrink:0;border-radius:12px;background:#c0dcc31a;display:grid;place-items:center;color:#e6d6a5;font-size:24px}
+.vibration-symbol{transform:rotate(90deg)}.setting-copy{flex:1;min-width:0}.setting-copy strong{display:block;font-size:16px}.setting-copy small{display:block;margin-top:4px;color:#adc7b8;font-size:12px}
+.switch-track{width:48px;height:28px;flex-shrink:0;padding:3px;background:#152822;border:1px solid #c6e4d155;border-radius:40px;display:flex;align-items:center;transition:background .18s}
+.switch-track i{width:20px;height:20px;border-radius:50%;background:#a2b6ab;transition:transform .18s}
+.setting-row[aria-checked=true] .switch-track{background:#d9c289;border-color:#d9c289}.setting-row[aria-checked=true] .switch-track i{background:#243a2d;transform:translateX(19px)}
+.settings-note{color:#a8c1b0;font-size:12px;text-align:center;margin:0}.settings-done{border:0;border-radius:13px;background:#e1cf9e;color:#26382c;font-weight:800;font-size:15px;min-height:46px;margin-top:auto}
 </style></head>
 <body><div class="boot" id="boot" role="status"><div class="boot-content"><div class="boot-symbol">✦</div><h1>쏙싹 ASMR</h1><p>게임을 준비하고 있어요</p><div class="boot-line"><i></i></div><p>세아이랩</p></div></div><main id="menu" class="menu" hidden>
- <div class="menu-top"><div class="menu-actions"><button id="menuCollection">도감</button><button id="menuShop">상점 · <span class="wallet-points">0</span>P</button></div></div>
+ <div class="menu-top"><div class="menu-actions"><button id="menuSettings">환경설정</button><button id="menuShop">상점 · <span class="wallet-points">0</span>P</button></div></div>
  <div class="menu-brand"><h1>쏙싹 ASMR</h1><p>천천히, 시원하게 쏙!</p></div>
+ <section class="visual-selector" aria-label="그래픽 모드"><button type="button" data-visual="real" aria-pressed="true"><span class="style-thumb real-thumb"></span><span><strong>현실 모드</strong><small>디테일한 손맛</small></span></button><button type="button" data-visual="toon" aria-pressed="false"><span class="style-thumb toon-thumb"></span><span><strong>애니메이션</strong><small>부드러운 일러스트</small></span></button></section>
  <a class="mode-card" href="?mode=skin"><img src="art/nose.webp" alt=""><div class="mode-card-info"><div><strong>피지 뽑기</strong><span>모공 속 피지와 블랙헤드</span></div><b>›</b></div></a>
  <a class="mode-card ear" href="?mode=ear"><img src="art/ear.webp" alt=""><div class="mode-card-info"><div><strong>귀지 뽑기</strong><span>귓속 탐색과 귀지 제거</span></div><b>›</b></div></a>
  <a class="mode-card beard" href="?mode=beard"><img src="art/beard-sparse.webp" alt=""><div class="mode-card-info"><div><strong>수염 제모</strong><span>핀셋과 왁스로 뽑는 수염</span></div><b>›</b></div></a>
- <p class="menu-foot">가상 ASMR 게임 · 세아이랩</p>
+ <p class="menu-foot">가상 ASMR 게임 · 실제 피부나 귀에 따라 하지 마세요.</p>
 </main><main id="gameView" class="app" hidden>
-<header><a href="./" aria-label="메인 화면으로 돌아가기">‹</a><h1 id="title">피지 뽑기</h1><div class="header-actions"><button id="collection" aria-label="수집 도감">도감</button><button id="sound" aria-label="소리 끄기">♪</button></div></header>
-
-<div class="metrics"><div><small>단계</small><strong id="level">01</strong></div><div class="progress"><i id="progress"></i></div><div class="counter" id="counter">0 / 0</div></div>
+<header class="play-top"><a class="home-control" href="./" aria-label="홈으로 돌아가기"><span aria-hidden="true">⌂</span></a><h1 id="title" class="sr">피지 뽑기</h1><div class="game-score" aria-label="보유 포인트"><small>SCORE</small><strong><span class="wallet-points">0</span><i>P</i></strong></div></header>
 <section class="stage"><canvas id="skin" aria-hidden="true"></canvas><canvas id="scene" aria-label="쏙싹 ASMR 게임 화면"></canvas><div class="modal" id="modal" hidden><div class="sheet"><div class="big">✦</div><h2>깨끗해졌어요!</h2><p id="result"></p><button id="next">다음 스테이지</button></div></div></section>
-<p class="status" id="hint" aria-live="polite"></p><div class="tools" id="tools"></div><div class="bottom"><span>가상 ASMR · 실제 피부나 귀에 따라 하지 마세요.</span><button id="gameShop">상점 <span class="wallet-points">0</span>P</button><button id="restart">다시 시작</button></div>
+<p class="status" id="hint" aria-live="polite"></p><div class="tools" id="tools"></div>
+<div class="round-status"><span>STAGE <strong id="level">01</strong></span><div class="progress" aria-hidden="true"><i id="progress"></i></div><span id="counter" class="counter">0 / 0</span></div>
 </main>
-<section id="collectionView" class="collection-dialog" role="dialog" aria-modal="true" aria-labelledby="collectionTitle" hidden>
- <div class="collection-inner">
-  <div class="collection-head"><h2 id="collectionTitle">나의 수집 도감</h2><button id="closeCollection" aria-label="도감 닫기">×</button></div>
-  <div class="record-hero"><small>오늘의 최장 피지</small><strong id="todayBest">—</strong><p id="todayInfo">오늘 뽑은 피지를 기록해 보세요.</p><button id="shareBest" disabled>오늘의 최장 피지 공유</button></div>
-  <div class="collection-tabs" aria-label="도감 분류"><button data-filter="skin" class="active">피지</button><button data-filter="ear">귀지</button><button data-filter="beard">수염</button></div>
-  <div class="collection-summary"><span id="collectionCount">수집 0개</span><span>최근 수집순</span></div>
-  <ul id="collectionList" class="collection-grid"></ul>
-  <button id="moreRecords" class="tool" hidden>더 보기</button>
-  <p class="collection-foot">게임 속 가상 길이이며, 기록은 현재 기기에 저장됩니다.</p>
- </div>
+<section id="settingsView" class="collection-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+ <div class="settings-shell"><header class="settings-head"><button id="closeSettings" aria-label="환경설정 닫기">‹</button><h2 id="settingsTitle">환경설정</h2></header>
+ <div class="settings-list"><button class="setting-row" id="soundToggle" role="switch" aria-checked="true"><span class="setting-symbol" aria-hidden="true">♪</span><span class="setting-copy"><strong>소리</strong><small>ASMR 및 효과음</small></span><span class="switch-track" aria-hidden="true"><i></i></span></button>
+ <button class="setting-row" id="vibrationToggle" role="switch" aria-checked="true"><span class="setting-symbol vibration-symbol" aria-hidden="true">≋</span><span class="setting-copy"><strong>진동</strong><small>당기거나 뽑을 때의 진동</small></span><span class="switch-track" aria-hidden="true"><i></i></span></button></div>
+ <p class="settings-note">설정은 이 기기에 자동으로 저장됩니다.</p><button id="doneSettings" class="settings-done">완료</button></div>
 </section>
 <section id="shopView" class="collection-dialog shop-dialog" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
  <div class="shop-shell">
@@ -190,7 +206,7 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
   <p class="shop-foot">게임 포인트만 사용하며 현금 결제는 없습니다.</p>
  </div>
 </section>
-<script src="art.js?v=20261229-8"></script>
+<script src="art.js?v=20261229-10"></script>
 <script src="canal.js?v=4"></script>
-<script src="game.js?v=20261229-9"></script></body></html>
+<script src="game.js?v=20261229-10"></script></body></html>
 

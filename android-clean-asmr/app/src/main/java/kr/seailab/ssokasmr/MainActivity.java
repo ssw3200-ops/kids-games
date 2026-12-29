@@ -3,7 +3,9 @@ package kr.seailab.ssokasmr;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
-import android.content.Intent;
+import android.os.Vibrator;
+import android.os.VibrationEffect;
+import org.json.JSONArray;
 import android.graphics.Color;
 import android.net.Uri;
 import android.view.View;
@@ -26,6 +28,8 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/assets/index.html";
     private WebView web;
+    private Vibrator vibrator;
+    private boolean active;
     private boolean local(Uri uri) {
         return uri != null && "https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) && uri.getPath() != null && uri.getPath().startsWith("/assets/");
     }
@@ -54,7 +58,8 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setUserAgentString(settings.getUserAgentString()+" SeaAiLabAndroid");
-        web.addJavascriptInterface(new ShareBridge(),"NativeShare");
+        vibrator=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+        web.addJavascriptInterface(new HapticBridge(),"NativeHaptics");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){
@@ -91,13 +96,26 @@ public class MainActivity extends Activity {
     }
     private String getMode(String url){try{return Uri.parse(url).getQueryParameter("mode");}catch(Exception e){return null;}}
     @Override public void onBackPressed(){goBack();}
-    @Override protected void onPause(){super.onPause();if(web!=null)web.onPause();}
-    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
-    @Override protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("NativeShare");web.destroy();web=null;}super.onDestroy();}
-    private class ShareBridge {
-        @JavascriptInterface public void share(String text) {
-            if(text==null||text.length()>1200)return;
-            runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"기록 공유"));});
+    @Override protected void onPause(){active=false;if(vibrator!=null)vibrator.cancel();super.onPause();if(web!=null)web.onPause();}
+    @Override protected void onResume(){super.onResume();active=true;if(web!=null)web.onResume();}
+    @Override protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("NativeHaptics");web.destroy();web=null;}super.onDestroy();}
+    private class HapticBridge {
+        @JavascriptInterface public void vibrate(String pattern) {
+            if(pattern==null||pattern.length()>120)return;
+            try {
+                JSONArray arr=new JSONArray(pattern);
+                int n=Math.min(arr.length(),8);
+                if(n==0)return;
+                long[] wave=new long[n+1];
+                long sum=0;
+                for(int j=0;j<n;j++){wave[j+1]=Math.min(250,Math.max(0,arr.getInt(j)));sum+=wave[j+1];}
+                if(sum==0||sum>1000)return;
+                runOnUiThread(()->{if(active&&vibrator!=null&&vibrator.hasVibrator()){
+                    if(n==1)vibrator.vibrate(VibrationEffect.createOneShot(wave[1],VibrationEffect.DEFAULT_AMPLITUDE));
+                    else vibrator.vibrate(VibrationEffect.createWaveform(wave,-1));
+                }});
+            }catch(Exception ignored){}
         }
+        @JavascriptInterface public void cancel(){runOnUiThread(()->{if(vibrator!=null)vibrator.cancel();});}
     }
 }
