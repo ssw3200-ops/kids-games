@@ -743,13 +743,71 @@ function drawTarget(t){
 }
 // Original canvas equipment art, shared by the shop and live play.
 const skinIcons={};
+// High-resolution cached fingertip artwork. The grip animation only repositions the sprites.
+const fingerCache={};
+function fingerArt(thumb,cartoon){
+ const key=(thumb?'thumb':'index')+(cartoon?'toon':'real');
+ if(fingerCache[key])return fingerCache[key];
+ const img=document.createElement('canvas');img.width=162;img.height=396;
+ const k=img.getContext('2d');k.scale(3,3);k.translate(27,13);
+ const w=thumb?15.8:13.6,end=thumb?92:111,neck=thumb?47:57;
+ const contour=()=>{
+  k.beginPath();k.moveTo(-w*.80,3);
+  k.bezierCurveTo(-w*.94,-7,-w*.48,-11,0,-11);
+  k.bezierCurveTo(w*.62,-11,w*.99,-5,w*.94,7);
+  k.bezierCurveTo(w*.92,20,w*.69,28,w*.78,36);
+  k.bezierCurveTo(w*1.02,neck-2,w*.98,neck+12,w*.85,neck+19);
+  k.bezierCurveTo(w*.8,end-18,w*1.18,end-12,w*1.36,end-7);
+  k.quadraticCurveTo(w*.93,end+5,-w*.95,end+5);
+  k.bezierCurveTo(-w*1.35,end+3,-w*1.36,end-12,-w*.87,end-25);
+  k.bezierCurveTo(-w*.76,neck+8,-w*.98,neck-7,-w*.89,40);
+  k.bezierCurveTo(-w*.69,26,-w*.93,18,-w*.80,3);k.closePath()
+ };
+ k.save();k.shadowColor=cartoon?'#70433560':'#3f22194c';k.shadowBlur=cartoon?3:5;k.shadowOffsetX=1.5;k.shadowOffsetY=2.8;
+ contour();
+ const base=k.createLinearGradient(-w,0,w,0);
+ const stops=cartoon?[[0,'#d69276'],[.24,'#f2bb99'],[.5,'#ffdbba'],[.77,'#f2bc99'],[1,'#ce8a72']]:[[0,'#a96d55'],[.13,'#c78b6e'],[.36,'#e8b494'],[.52,'#f7d0ae'],[.72,'#e4b18e'],[.91,'#c58a6d'],[1,'#a86c55']];
+ for(const [v,c] of stops)base.addColorStop(v,c);k.fillStyle=base;k.fill();k.restore();
+ k.save();contour();k.clip();
+ // Rounded fingertip volume and knuckle shadow.
+ const tip=k.createRadialGradient(-3,5,1,0,10,w*1.35);tip.addColorStop(0,cartoon?'#ffe1c180':'#ffe1bd9c');tip.addColorStop(.65,'#efad9340');tip.addColorStop(1,'#ac665124');k.fillStyle=tip;k.fillRect(-w-4,-12,w*2+8,40);
+ const vertical=k.createLinearGradient(0,31,0,end);vertical.addColorStop(0,'#9c5e3d00');vertical.addColorStop(.27,cartoon?'#b5766233':'#9b543f3d');vertical.addColorStop(.50,'#ffebc55c');vertical.addColorStop(.73,'#a8664933');vertical.addColorStop(1,'#7d413c61');k.fillStyle=vertical;k.fillRect(-w*1.5,31,w*3,end);
+ // Natural creases in the distal and proximal finger joints.
+ const joints=thumb?[39,69]:[43,75];
+ for(let j=0;j<joints.length;j++){const yy=joints[j];k.lineCap='round';k.strokeStyle=cartoon?'#ad735c75':'#98583a88';k.lineWidth=cartoon?1.05:.7;k.beginPath();k.moveTo(-w*.65,yy+2);k.bezierCurveTo(-w*.27,yy-1,w*.16,yy-2,w*.71,yy+2);k.stroke();k.strokeStyle='#fff0ca71';k.lineWidth=.9;k.beginPath();k.moveTo(-w*.52,yy+4);k.quadraticCurveTo(0,yy+1,w*.54,yy+4);k.stroke();
+  if(!cartoon){k.strokeStyle='#9d60422f';k.lineWidth=.55;k.beginPath();k.moveTo(-w*.58,yy+7);k.quadraticCurveTo(0,yy+4,w*.55,yy+6);k.stroke()}
+ }
+ if(!cartoon){
+  const rand=rng(thumb?7813:3211);
+  for(let i=0;i<430;i++){const x=(rand()-.5)*w*2.4,y=-4+rand()*(end+6),r=.13+rand()*.39;k.fillStyle=rand()>.54?'#8d533521':'#fff4dc32';k.beginPath();k.ellipse(x,y,r,r*.64,0,0,TAU);k.fill()}
+ }
+ // Short rounded, translucent natural nail; cuticle and free edge follow finger shape.
+ const nw=thumb?10.2:8.8,nh=thumb?23:26;
+ const nail=()=>{k.beginPath();k.moveTo(-nw*.88,2);k.bezierCurveTo(-nw*.92,-5,nw*.80,-6,nw*.96,2);k.bezierCurveTo(nw,9,nw*.93,nh-3,nw*.73,nh);k.quadraticCurveTo(0,nh+5,-nw*.76,nh);k.bezierCurveTo(-nw*.98,nh-7,-nw*.99,8,-nw*.88,2);k.closePath()};
+ nail();k.fillStyle='#955b4b66';k.save();k.translate(.45,1.7);nail();k.fill();k.restore();
+ nail();const ng=k.createLinearGradient(-nw,0,nw,nh);ng.addColorStop(0,'#e5a79c');ng.addColorStop(.28,cartoon?'#ffe4d9':'#f6c5bb');ng.addColorStop(.63,'#efb6ad');ng.addColorStop(1,'#d99588');k.fillStyle=ng;k.fill();k.strokeStyle=cartoon?'#bb8379':'#a76e626e';k.lineWidth=cartoon?.95:.65;k.stroke();
+ k.save();nail();k.clip();
+ const cap=k.createLinearGradient(0,-4,0,9);cap.addColorStop(0,'#fff9e9e8');cap.addColorStop(.55,'#fff1df9c');cap.addColorStop(1,'#fce8d700');k.fillStyle=cap;k.fillRect(-nw,-5,nw*2,14);
+ k.fillStyle=cartoon?'#fff1df7d':'#ffedd877';k.beginPath();k.ellipse(0,nh-1,nw*.54,4,0,0,TAU);k.fill();
+ k.strokeStyle='#fff9e6a0';k.lineWidth=cartoon?1.8:1.35;k.beginPath();k.moveTo(-nw*.53,5);k.quadraticCurveTo(-nw*.74,11,-nw*.6,17);k.stroke();k.restore();
+ // Subtle cuticle rim and reflected skin highlight.
+ k.strokeStyle=cartoon?'#a9756460':'#a1645475';k.lineWidth=.8;k.beginPath();k.moveTo(-nw*.77,nh-.2);k.quadraticCurveTo(0,nh+5,nw*.74,nh-.2);k.stroke();
+ k.restore();contour();k.strokeStyle=cartoon?'#a26658':'#8f564547';k.lineWidth=cartoon?1.25:.65;k.stroke();
+ return fingerCache[key]=img
+}
 function skinDevice(ctx,type,x,y,angle=0,scale=1,grip=1){
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.lineJoin='round';ctx.lineCap='round';
  const rounded=(x,y,w,h,r)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)};
  const metal=ctx.createLinearGradient(-16,0,16,0);metal.addColorStop(0,'#657b84');metal.addColorStop(.29,'#f3fbfa');metal.addColorStop(.53,'#a2b7be');metal.addColorStop(.78,'#edf5f6');metal.addColorStop(1,'#596d75');
  if(type==='hand'){
-  const grad=ctx.createLinearGradient(-33,0,33,0);grad.addColorStop(0,'#d59272');grad.addColorStop(.45,'#f3c19f');grad.addColorStop(1,'#e5a985');
-  for(const side of [-1,1]){ctx.save();ctx.translate(side*(17+15*(1-grip)),2);ctx.rotate(-side*.37);ctx.fillStyle=grad;ctx.strokeStyle=toon()?'#b67558':'#b6755888';ctx.lineWidth=1.5;rounded(-15,-7,30,102,15);ctx.fill();ctx.stroke();ctx.fillStyle='#f5d9cc';rounded(-10,-2,20,25,9);ctx.fill();ctx.strokeStyle='#d4a08c';ctx.stroke();ctx.strokeStyle='#b97e6266';ctx.lineWidth=1;for(let j=0;j<2;j++){ctx.beginPath();ctx.moveTo(-9,47+j*5);ctx.quadraticCurveTo(0,44+j*5,9,47+j*5);ctx.stroke()}ctx.restore()}
+  // Draw separate thumb/index sprites with asymmetric joints, rather than two identical capsules.
+  const close=clamp(grip,0,1);
+  for(const side of [-1,1]){
+   const thumb=side===1,asset=fingerArt(thumb,toon());
+   ctx.save();ctx.translate(side*((thumb?17:15)+17*(1-close)),thumb?2:0);
+   ctx.rotate(-side*(thumb?.66:.45)+(thumb?.07:0)*(1-close));
+   ctx.drawImage(asset,-27,-13,54,132);ctx.restore();
+  }
  }else if(type==='ear-vacuum'){
   const blue=ctx.createLinearGradient(-19,0,19,0);blue.addColorStop(0,'#235a9a');blue.addColorStop(.48,'#87c4f2');blue.addColorStop(1,'#347cb9');
   ctx.fillStyle='#e5f4f3';rounded(-5,-8,10,38,5);ctx.fill();ctx.strokeStyle='#95b9c6';ctx.stroke();ctx.fillStyle=blue;rounded(-15,24,30,86,13);ctx.fill();ctx.fillStyle='#f4fbf9';rounded(-13,54,26,53,11);ctx.fill();ctx.fillStyle='#347ab4';rounded(-7,64,14,12,5);ctx.fill();ctx.fillStyle='#cee8efaa';rounded(-9,28,18,23,6);ctx.fill();
@@ -786,7 +844,7 @@ function paintPack(ctx,x,y,w,h,progress=0,removed=false,count=0){
  ctx.restore();
 }
 function skinIcon(type){
- if(skinIcons[type])return skinIcons[type];const img=document.createElement('canvas');img.width=160;img.height=160;const ctx=img.getContext('2d'),bg=ctx.createRadialGradient(78,67,4,80,80,114);bg.addColorStop(0,'#3a5c51');bg.addColorStop(1,'#0b2822');ctx.fillStyle=bg;ctx.fillRect(0,0,160,160);if(type==='pack')paintPack(ctx,80,80,122,66,0);else skinDevice(ctx,type,65,24,-.25,.86,.3);return skinIcons[type]=img.toDataURL('image/png')
+ const cacheKey=type==='hand'?type+':'+(toon()?'toon':'real'):type;if(skinIcons[cacheKey])return skinIcons[cacheKey];const img=document.createElement('canvas');img.width=160;img.height=160;const ctx=img.getContext('2d'),bg=ctx.createRadialGradient(78,67,4,80,80,114);bg.addColorStop(0,'#3a5c51');bg.addColorStop(1,'#0b2822');ctx.fillStyle=bg;ctx.fillRect(0,0,160,160);if(type==='pack')paintPack(ctx,80,80,122,66,0);else if(type==='hand')skinDevice(ctx,type,76,27,0,.84,.78);else skinDevice(ctx,type,65,24,-.25,.86,.3);return skinIcons[cacheKey]=img.toDataURL('image/png')
 }
 function drawSkinAction(k){
  const root=toScreen(k.t.x,k.t.y),type=skinExtra.find(v=>v.slot===selected).art;
@@ -947,6 +1005,7 @@ $('#next').onclick=()=>{reset(level+1);saveStage()};$('#tutorialDismiss').onclic
 if(isPlaying){resize();resume();requestAnimationFrame(draw)}
 // Show a real loading screen only while initial photo assets are being prepared.
 const bootAssets=toon()?[]:isPlaying?[scene.src]:['nose','ear','beard-sparse'];Promise.allSettled(bootAssets.map(photo)).finally(()=>{$('#boot').hidden=true});if(typeof setTimeout==='function')setTimeout(()=>{$('#boot').hidden=true},5000);
+
 
 
 
