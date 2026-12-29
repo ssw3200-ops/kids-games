@@ -132,13 +132,33 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 #gameView .tools.three .tool-copy small{font-size:9px}
 @media(max-width:350px){#gameView>header{gap:2px}#gameView>header h1{font-size:17px}#gameView>header .header-actions{gap:4px}#gameView>header button#collection{width:44px}#gameView>header button#sound{width:40px}#gameView .tool{padding:5px;gap:5px}#gameView .tool .tool-art{width:40px;height:40px;flex-basis:40px}#gameView .tools.three .tool-art{width:29px;height:29px;flex-basis:29px}}
 @media(max-height:600px) and (orientation:landscape){#gameView>header{grid-template-columns:44px minmax(0,1fr) auto}#gameView>header h1{font-size:15px}#gameView>header .header-actions{gap:3px}#gameView>header button#collection{width:40px}#gameView>header button#sound{width:36px}#gameView .tool{min-height:48px}#gameView .tool .tool-art{width:36px;height:36px;flex-basis:36px}}
+
+/* Mobile-first expanded play area: chrome remains reachable without a scroll. */
+@media(orientation:portrait){
+ #gameView.app{width:100%;max-width:560px;height:100dvh;min-height:0;overflow:hidden;padding:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));gap:5px}
+ #gameView>header,#gameView>.metrics,#gameView>.tools,#gameView>.bottom{margin:0 5px;flex-shrink:0}
+ #gameView>header{min-height:42px}
+ #gameView>header a,#gameView>header button{height:42px;min-height:42px}
+ #gameView>.metrics{min-height:18px}
+ #gameView>.stage{flex:1 1 0;min-height:96px;max-height:none;border-radius:17px}
+ #gameView>.status{font-size:11px;line-height:16px;min-height:16px;flex-shrink:0;margin:0 4px}
+ #gameView .tool{min-height:52px;padding:4px 7px}
+ #gameView .tool .tool-art{width:40px;height:40px;flex-basis:40px}
+ #gameView .tools.three .tool{min-height:52px}
+ #gameView .tools.three .tool-art{width:32px;height:32px;flex-basis:32px}
+ #gameView>.bottom{min-height:30px;gap:4px}
+ #gameView>.bottom button{min-height:30px;padding:3px 6px;text-decoration:none;border-radius:8px;background:#d5f2dd09;border:1px solid #d5f2dd19}
+ #gameView>.bottom span{font-size:9px}
+}
+@media(orientation:portrait) and (max-width:350px){#gameView .tool-copy{font-size:11px}#gameView .tool .tool-art{width:34px;height:34px;flex-basis:34px}#gameView .tools.three .tool-art{width:28px;height:28px;flex-basis:28px}#gameView>.bottom button{font-size:11px;padding-inline:4px}}
+ .gear-art.sugar-art,#gameView .tool .tool-art.sugar-art{background-image:url("art/beard-sugaring.webp");background-size:cover;background-position:center;filter:none}
 </style></head>
 <body><div class="boot" id="boot" role="status"><div class="boot-content"><div class="boot-symbol">✦</div><h1>쏙싹 ASMR</h1><p>게임을 준비하고 있어요</p><div class="boot-line"><i></i></div><p>세아이랩</p></div></div><main id="menu" class="menu" hidden>
  <div class="menu-top"><div class="menu-actions"><button id="menuCollection">도감</button><button id="menuShop">상점 · <span class="wallet-points">0</span>P</button></div></div>
  <div class="menu-brand"><h1>쏙싹 ASMR</h1><p>천천히, 시원하게 쏙!</p></div>
  <a class="mode-card" href="?mode=skin"><img src="art/nose.webp" alt=""><div class="mode-card-info"><div><strong>피지 뽑기</strong><span>모공 속 피지와 블랙헤드</span></div><b>›</b></div></a>
  <a class="mode-card ear" href="?mode=ear"><img src="art/ear.webp" alt=""><div class="mode-card-info"><div><strong>귀지 뽑기</strong><span>귓속 탐색과 귀지 제거</span></div><b>›</b></div></a>
- <a class="mode-card beard" href="?mode=beard"><img src="art/chin.webp" alt=""><div class="mode-card-info"><div><strong>수염 제모</strong><span>핀셋과 왁스로 뽑는 수염</span></div><b>›</b></div></a>
+ <a class="mode-card beard" href="?mode=beard"><img src="art/beard-sparse.webp" alt=""><div class="mode-card-info"><div><strong>수염 제모</strong><span>핀셋과 왁스로 뽑는 수염</span></div><b>›</b></div></a>
  <p class="menu-foot">가상 ASMR 게임 · 세아이랩</p>
 </main><main id="gameView" class="app" hidden>
 <header><a href="./" aria-label="메인 화면으로 돌아가기">‹</a><h1 id="title">피지 뽑기</h1><div class="header-actions"><button id="collection" aria-label="수집 도감">도감</button><button id="sound" aria-label="소리 끄기">♪</button></div></header>
@@ -161,16 +181,16 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 <section id="shopView" class="collection-dialog shop-dialog" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
  <div class="shop-shell">
   <header class="shop-topbar"><button class="shop-x" id="closeShop" aria-label="상점 닫기">‹</button><h2 id="shopTitle">장비 상점</h2><div class="shop-balance" aria-label="보유 포인트"><span class="shop-coin" aria-hidden="true">P</span><div><small>보유 포인트</small><strong><span class="wallet-points">0</span> P</strong></div></div></header>
-  <div class="shop-summary"><span>내 장비 <strong id="shopOwnedCount">0 / 9</strong></span><span>게임에서 모은 포인트로 구입</span></div>
+  <div class="shop-summary"><span>내 장비 <strong id="shopOwnedCount">0 / 10</strong></span><span>게임에서 모은 포인트로 구입</span></div>
   <div id="shopFeature" class="shop-feature" hidden></div>
   <nav class="shop-tabs" aria-label="장비 카테고리"><button type="button" data-shop-filter="all" aria-pressed="true">전체</button><button type="button" data-shop-filter="skin" aria-pressed="false">피지</button><button type="button" data-shop-filter="ear" aria-pressed="false">귀지</button><button type="button" data-shop-filter="beard" aria-pressed="false">수염</button><button type="button" data-shop-filter="owned" aria-pressed="false">보유 장비</button></nav>
-  <div class="shop-section-title"><strong id="shopCategory">모든 장비</strong><span id="shopCount">9종</span></div>
+  <div class="shop-section-title"><strong id="shopCategory">모든 장비</strong><span id="shopCount">10종</span></div>
   <div id="shopList" class="shop-list"></div>
   <p id="shopMessage" class="shop-message" aria-live="polite"></p>
   <p class="shop-foot">게임 포인트만 사용하며 현금 결제는 없습니다.</p>
  </div>
 </section>
-<script src="art.js?v=4"></script>
+<script src="art.js?v=20261229-8"></script>
 <script src="canal.js?v=4"></script>
-<script src="game.js?v=standalone-7"></script></body></html>
+<script src="game.js?v=20261229-8"></script></body></html>
 

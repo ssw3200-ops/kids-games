@@ -145,9 +145,10 @@ void main(){
  float amt=length(pull)/reach,lift=dot(-2.*e*g,L)*amt*.72;
  q-=(q-at)*press*.22*exp(-dot(e,e)*5.);
  lift-=dot(e*exp(-dot(e,e)*4.),L)*press*.5;
- vec2 u=q/size,m=abs(mod(u+1.,2.)-1.);
+ vec2 u=q/size,m=clamp(u,vec2(.001),vec2(.999));
  if(flip>.5)m.x=1.-m.x;
  vec3 c=texture2D(img,m).rgb;
+ vec2 outside=max(max(-w/size,w/size-1.),vec2(0.));float edge=smoothstep(0.,.045,max(outside.x,outside.y));
  float close=smoothstep(.5,1.,scale);
  float grain=vn(q*.32)*.6+vn(q*.75)*.4-.5;c*=1.+grain*.1*close;
  for(int i=0;i<${MAX};i++){
@@ -167,7 +168,7 @@ void main(){
  c=mix(c,c*vec3(1.09,1.03,.98)+.03,clamp(amt*g*1.1,0.,.55)); // stretched skin blanches
  c*=1.+lift;c+=pow(max(0.,lift),2.)*vec3(.5,.47,.43);
  vec2 z=s/view-.5;c*=1.-dot(z,z)*mix(.35,.9,close);
- gl_FragColor=vec4(c,1.);
+ gl_FragColor=vec4(mix(c,vec3(.065,.09,.09),edge),1.);
 }`;
  function skin(canvas){
   const gl=canvas.getContext('webgl',{alpha:false,antialias:false});let U={},V={},main=null,cave=null,tex=null,plain=null;
@@ -192,7 +193,7 @@ void main(){
     if(!photo)return;
     if(plain){ // no WebGL: same photo, without the stretching
      plain.setTransform(v.dpr,0,0,v.dpr,0,0);plain.fillStyle='#3a2620';plain.fillRect(0,0,v.w,v.h);plain.translate(v.w/2,v.h/2);plain.scale(v.scale,v.scale);plain.translate(-v.cam.x,-v.cam.y);
-     if(v.flip){plain.translate(v.size[0],0);plain.scale(-1,1)}plain.drawImage(photo,0,0);return;
+     if(v.flip){plain.translate(v.size[0],0);plain.scale(-1,1)}plain.drawImage(photo,0,0,v.size[0],v.size[1]);return;
     }
     if(gl.isContextLost())return;
     gl.useProgram(main);gl.viewport(0,0,canvas.width,canvas.height);list.fill(0);v.pores.slice(0,MAX).forEach((o,i)=>list.set(o,i*4));

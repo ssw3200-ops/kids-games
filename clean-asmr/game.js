@@ -10,7 +10,12 @@ const scenes={
   {name:'CHEEK · MACRO',src:'nose',flip:true,view:[20,480,860,1040],zones:[[425,1000,320,430]]},
   {name:'CHIN · MACRO',src:'chin',view:[40,130,1160,1200],zones:[[540,715,420,350]]},
   {name:'FOREHEAD · MACRO',src:'forehead',view:[60,160,1157,1400],zones:[[640,900,500,540]]}],
- beard:[{name:'CHIN',src:'chin',view:[40,130,1160,1200],zones:[[540,715,420,350]]},{name:'CHEEK',src:'nose',flip:true,view:[20,480,860,1040],zones:[[425,1000,320,430]]}],
+ beard:[
+  {name:'가벼운 턱수염',src:'beard-sparse',size:[1277,1277],view:[90,320,1097,780],density:.66,zones:[[640,858,260,100],[375,435,120,58],[900,435,118,58]]},
+  {name:'볼·턱수염',src:'beard-cheek',size:[1277,1277],view:[55,200,1170,950],density:1,zones:[[355,603,240,190],[850,845,235,105],[925,405,125,55]]},
+  {name:'풍성한 수염',src:'beard-dense',size:[1277,1277],view:[50,230,1177,910],density:1.42,zones:[[213,635,145,240],[1060,635,145,235],[630,865,345,170],[640,347,200,78]]},
+  {name:'가는 볼수염',src:'beard-mature',size:[1277,1277],view:[45,200,1187,950],density:.85,zones:[[365,615,220,165],[865,850,195,100],[960,435,115,65]]}
+ ],
  ear:[
   {name:'LEFT EAR',src:'ear',view:[130,30,1060,1500],hole:CANAL},
   {name:'RIGHT EAR',src:'ear',flip:true,view:[87,30,1060,1500],hole:[PHOTO[0]-CANAL[0],CANAL[1]]}]
@@ -26,29 +31,46 @@ const photos={};
 function photo(src){return photos[src]??=new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=e=>{delete photos[src];no(e)};im.src='art/'+src+'.webp'})}
 
 // ---- layout and camera ----
-function home(){if(phase==='canal')return{x:W/2,y:H/2,s:1};const [x,y,w,h]=scene.view;return{x:x+w/2,y:y+h/2,s:Math.min(W/w,H/h)}}
+const photoSize=()=>scene.size||PHOTO;
+function boundedCamera(v){
+ if(phase==='canal')return v;
+ const [pw,ph]=photoSize(),hx=W/(2*v.s),hy=H/(2*v.s);
+ return {s:v.s,x:hx*2>=pw?pw/2:clamp(v.x,hx,pw-hx),y:hy*2>=ph?ph/2:clamp(v.y,hy,ph-hy)};
+}
+function home(){
+ if(phase==='canal')return{x:W/2,y:H/2,s:1};
+ const [x,y,w,h]=scene.view,[pw,ph]=photoSize(),active=targets.filter(t=>!t.done);
+ const margin=24;let left=x,right=x+w,top=y,bottom=y+h;
+ if(phase==='photo'&&active.length){left=Math.min(...active.map(t=>t.x-t.r*2));right=Math.max(...active.map(t=>t.x+t.r*2));top=Math.min(...active.map(t=>t.y-t.r*2));bottom=Math.max(...active.map(t=>t.y+t.r*2));}
+ const fit=Math.min((W-margin*2)/Math.max(1,right-left),(H-margin*2)/Math.max(1,bottom-top));
+ const scale=Math.max(.05,Math.min(Math.max(W/pw,H/ph),fit));
+ return boundedCamera({s:scale,x:clamp((left+right)/2,0,pw),y:clamp((top+bottom)/2,0,ph)});
+}
 const toScreen=(x,y)=>({x:(x-cam.x)*cam.s+W/2,y:(y-cam.y)*cam.s+H/2});
 function fitSkin(){const k=phase==='canal'?Math.min(dpr,1.3)*quality:dpr;skinCanvas.width=Math.round(W*k);skinCanvas.height=Math.round(H*k);dirty=true}
 function resize(){
  const r=stage.getBoundingClientRect();if(r.width<10||r.height<10)return;
- W=stage.clientWidth;H=stage.clientHeight;dpr=Math.min(window.devicePixelRatio||1,2.5);
- c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);fitSkin();
- if(!grab){cam=home();camTo=null;rupture=rollAnim=hairGrab=null}dirty=true;
+ const nw=stage.clientWidth,nh=stage.clientHeight,ndpr=Math.min(window.devicePixelRatio||1,2.5);
+ if(nw===W&&nh===H&&ndpr===dpr&&c.width===Math.round(nw*ndpr))return;
+ if(grab){saveStage();grab=null;strain(0)}if(held)drop();
+ explore=recoil=rupture=rollAnim=hairGrab=null;
+ W=nw;H=nh;dpr=ndpr;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);fitSkin();
+ cam=home();camTo=null;dirty=true;
 }
 new ResizeObserver(resize).observe(stage);
 
 // ---- progress ----
 const saveKey=()=>'seailab.cleanAsmr.'+mode;
-function saveStage(){try{const done=targets.flatMap((t,i)=>t.done?[i]:[]),partial=targets.flatMap((t,i)=>!t.done&&(t.p>0||t.broken)?[[i,t.p,t.length,t.broken||0,t.rolls||0]]:[]);localStorage.setItem(saveKey(),JSON.stringify(done.length===total?{level:level+1,done:[]}:{level,done,partial,hairs:mode==='ear'?Canal.removedHairs:[]}))}catch{}}
+function saveStage(){try{const done=targets.flatMap((t,i)=>t.done?[i]:[]),partial=targets.flatMap((t,i)=>!t.done&&(t.p>0||t.broken)?[[i,t.p,t.length,t.broken||0,t.rolls||0]]:[]);localStorage.setItem(saveKey(),JSON.stringify(done.length===total?{level:level+1,done:[]}:{level,count:total,done,partial,hairs:mode==='ear'?Canal.removedHairs:[]}))}catch{}}
 function resume(){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(saveKey())||'null')}catch{}
- const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok?saved.level:1);
+ const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok?saved.level:1,ok&&mode==='beard'&&(saved.done?.length||saved.partial?.length)?(Number.isSafeInteger(saved.count)?saved.count:Math.min(8+saved.level*2,24)):null);
  if(ok&&Array.isArray(saved.done)&&saved.done.length<total){saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.doneAt=-1e9}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=targets[a[0]];if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],20,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(saved.hairs);update()}
 }
-function reset(newLevel=1){
+function reset(newLevel=1,countOverride=null){
  level=newLevel;grab=held=recoil=explore=rupture=rollAnim=hairGrab=null;c.removeEventListener('pointermove',follow);doneAt=0;best=0;selected=mode==='beard'?1:0;idleFrom=performance.now();
- const ear=mode==='ear',rand=rng(8903+level*953+(ear?420:0)),n=Math.min(8+level*2,24);
- scene=scenes[mode][(level-1)%scenes[mode].length];targets=[];phase=ear?'outer':'photo';fitSkin();
+ const ear=mode==='ear',rand=rng(8903+level*953+(ear?420:0));
+ scene=scenes[mode][(level-1)%scenes[mode].length];const n=mode==='beard'?clamp(countOverride??Math.round(Math.min(8+level*2,24)*scene.density),5,34):Math.min(8+level*2,24);targets=[];phase=ear?'outer':'photo';fitSkin();
  const unit=scene.view[2]/360,zones=scene.zones||[],area=zones.map(z=>z[2]*z[3]),sum=area.reduce((a,b)=>a+b,0);
  const add=(x,y,r,type,extra)=>targets.push({x,y,r,type,seed:Math.floor(rand()*1e8),angle:rand()*TAU,length:0,p:0,dir:Math.PI/2,done:false,doneAt:0,...extra});
  if(ear)Canal.build(rand,level,n).forEach((q,i)=>{const long=i===n-1||i%6===4;add(0,0,1,long||rand()>.53?1:0,long?{...q,canal:true,length:120+rand()*55}:{...q,length:62+rand()*34})});
@@ -125,7 +147,7 @@ function drawStrand(ctx,t,pts,r,shown,lift=1,rooted=false,tension=0,startU=0){
 const point=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 function nearest(p){let hit=null,far=1e9;for(const t of targets)if(!t.done&&(phase!=='canal'||t.seen>.4&&t.z>Canal.z+.5&&t.z<Canal.z+3.4)){const q=toScreen(t.x,t.y),d=Math.hypot(p.x-q.x,p.y-q.y)-t.r*cam.s;if(d<far){far=d;hit=t}}return far<24?hit:null}
 function start(e){
- if(grab||rupture||rollAnim||hairGrab||!$('#modal').hidden||!$('#collectionView').hidden||!$('#shopView').hidden)return;e.preventDefault();wake();idleFrom=performance.now();
+ if(grab||explore||rupture||rollAnim||hairGrab||e.isPrimary===false||!$('#modal').hidden||!$('#collectionView').hidden||!$('#shopView').hidden)return;e.preventDefault();wake();idleFrom=performance.now();
  if(held)drop();
  const p=point(e);if(phase==='dive')return;if(phase==='outer'){dive();return}
  if(phase==='canal'&&selected===2&&owned('ear_hair')){const index=Canal.findHair(p,toScreen);if(index!==null){hairGrab={index,from:p,at:p,id:e.pointerId,age:0,angle:0};try{c.setPointerCapture(e.pointerId)}catch{}sound('grip');hint('가상 귓털을 잡았어요');return}}
@@ -133,10 +155,10 @@ function start(e){
  if(!t){hint('눈에 보이는 대상을 선택하세요');return}
  if(mode!=='beard'&&t.type!==selected){hint(configs[mode].tools[t.type][1]+'으로 바꿔보세요');const b=document.querySelector('[data-tool="'+t.type+'"]');b?.animate?.([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:260,iterations:2});return}
  // Move the close-up so the target sits clear of the fingertip, which ends up on the tool's handle.
- const base=home(),s=mode==='beard'&&selected===0?base.s:mode==='ear'?clamp(31/t.r,1.15,3.2):clamp(25/t.r,base.s*1.7,1.15);
- const spot=p.y>190?{x:clamp(mix(p.x,W/2,.3),80,W-80),y:Math.min(p.y-120,H*.55)}:{x:p.x<W/2?p.x+130:p.x-130,y:Math.max(p.y,95)};
- camTo={s,x:t.x-(spot.x-W/2)/s,y:t.y-(spot.y-H/2)/s};
- grab={t,startP:t.p,batch:mode==='beard'&&selected===0?targets.filter(v=>v!==t&&!v.done&&Math.hypot(v.x-t.x,v.y-t.y)*cam.s<(gearActive()?78:54)).slice(0,gearActive()?8:5):[],id:e.pointerId,from:p,at:p,age:0,d:0,dx:0,dy:0,vx:0,vy:0,slack:0,slip:false,loose:0,turn:0,tent:0,knot:1,angle:null,reach:60/s,strain:0,fast:0};
+ const base=home(),strip=mode==='beard'&&(selected===0||selected===2),s=strip?cam.s:mode==='ear'?clamp(31/t.r,1.15,3.2):Math.max(base.s,clamp(25/t.r,base.s*1.4,1.15));
+ const spot={x:clamp(p.x,Math.min(72,W*.24),W-Math.min(72,W*.24)),y:clamp(p.y-36,72,H-72)};
+ camTo=strip?null:boundedCamera({s,x:t.x-(spot.x-W/2)/s,y:t.y-(spot.y-H/2)/s});
+ grab={t,startP:t.p,batch:strip?targets.filter(v=>v!==t&&!v.done&&Math.abs(v.x-t.x)*cam.s<=(selected===2?58:gearActive()?48:38)&&Math.abs(v.y-t.y)*cam.s<=(selected===2?32:20)).sort((a,b)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y)).slice(0,selected===2?10:gearActive()?8:5):[],id:e.pointerId,from:p,at:p,age:0,d:0,dx:0,dy:0,vx:0,vy:0,slack:0,slip:false,loose:0,turn:0,tent:0,knot:1,angle:null,reach:60/s,strain:0,fast:0};
  try{c.setPointerCapture(e.pointerId)}catch{}
  sound('grip');buzz(6);hint(t.p>.05?'이어서 당겨보세요':'잡았어요! 천천히 당겨보세요');
 }
@@ -147,7 +169,7 @@ function letGo(e){
  if(e&&grab&&e.pointerId!==grab.id)return;
  if(explore&&(!e||e.pointerId===explore.id)){explore=null;strain(0);idleFrom=performance.now();return}
  if(phase==='outer'||phase==='dive')return;
- if(held){held.released=true;held.releaseAge=0;return;}
+ if(held){if(e&&e.pointerId!==held.id)return;held.released=true;held.releaseAge=0;if(!e||e.type==='pointercancel')drop();return;}
  if(grab){const {t}=grab;recoil={x:t.x,y:t.y,dx:Math.cos(t.dir)*grab.tent,dy:Math.sin(t.dir)*grab.tent,reach:grab.reach,age:0,press:0};if(t.p>.05&&!t.done)hint('조금 나왔어요. 다시 잡고 당겨보세요');else if(!t.done)hint('누른 채로 당겨야 뽑혀요');grab=null;saveStage()}
  camTo=home();strain(0);idleFrom=performance.now();
 }
@@ -167,7 +189,7 @@ function pull(dt){
  if(mode==='ear'){pullWax(dt,k,t,far,speed);return}
  const L=t.length,out=t.p*L,stretch=far*1.35-out;k.stretch=stretch;
  // Held by friction until the tension passes a limit, then it slides and catches again.
- const difficulty=Math.min(1.65,1+(level-1)*.065),limit=(30+10*Math.sin(t.p*9+t.seed)+(t.p<.12?9:0)-(t.p>.8?10:0))*difficulty*(1-.38*k.loose)*(mode==='skin'&&t.type?1.12:1)*(gearActive()?.84:1);
+ const difficulty=Math.min(1.65,1+(level-1)*.065),limit=(30+10*Math.sin(t.p*9+t.seed)+(t.p<.12?9:0)-(t.p>.8?10:0))*difficulty*(1-.38*k.loose)*(mode==='skin'&&t.type?1.12:1)*(mode==='beard'&&selected===2?.68:gearActive()?.84:1);
  if(!k.slip&&stretch>limit){k.slip=true;sound('tick',clamp(.45+stretch/140,0,1));buzz(8)}
  if(k.slip){const rate=clamp((stretch-limit*.3)*(t.type?4.2:5.3),16,195)/Math.sqrt(difficulty);t.p+=rate*dt/L;if(stretch<limit*.45)k.slip=false}
  else if(t.type===0&&t.p<.1&&k.age>.15)t.p=Math.min(.1,t.p+dt*.22); // squeezing alone brings the head up
@@ -215,8 +237,8 @@ function rollWax(t,k){
  const tip=tipAt();t.rolls=1;t.p=.78;rollAnim={t,from:{x:tip.x,y:tip.y},age:0,angle:t.angle,lastBounce:-1,r:t.r*cam.s};
  releaseGrip(t,k,'도르르! 귀지가 떨어졌어요. 다시 잡아보세요');camTo=null;sound('roll');buzz(16);
 }
-function rootAt(){const {t,tent}=grab;return toScreen(t.x+Math.cos(t.dir)*tent,t.y+Math.sin(t.dir)*tent)}
-function tipAt(){const t=grab.t,q=rootAt(),give=Math.max(0,grab.stretch||0)*.1,slack=Math.min(0,grab.stretch||0)*.8,d=mode==='ear'?Math.max(0,t.p*Math.min(68,t.r*cam.s*2.2)+Math.max(0,grab.stretch||0)*.07):Math.max(0,t.p*t.length+give*(t.type?.62:1.8)+slack);return{x:q.x+Math.cos(t.dir)*d,y:q.y+Math.sin(t.dir)*d,d}}
+function rootAt(){const {t,tent}=grab,q=toScreen(t.x+Math.cos(t.dir)*tent,t.y+Math.sin(t.dir)*tent);return{x:clamp(q.x,8,W-8),y:clamp(q.y,8,H-8)}}
+function tipAt(){const t=grab.t,q=rootAt(),give=Math.max(0,grab.stretch||0)*.1,slack=Math.min(0,grab.stretch||0)*.8,d=mode==='ear'?Math.max(0,t.p*Math.min(68,t.r*cam.s*2.2)+Math.max(0,grab.stretch||0)*.07):Math.max(0,t.p*t.length+give*(t.type?.62:1.8)+slack);const dx=Math.cos(t.dir),dy=Math.sin(t.dir),bx=dx>0?(W-8-q.x)/dx:dx<0?(8-q.x)/dx:Infinity,by=dy>0?(H-8-q.y)/dy:dy<0?(8-q.y)/dy:Infinity,visible=Math.max(0,Math.min(d,bx,by));return{x:q.x+dx*visible,y:q.y+dy*visible,d:visible}}
 function linePoints(){ // the part already out, from the tool back to the pore
  const t=grab.t,a=tipAt(),b=rootAt(),n=14,full=t.p*t.length,slack=Math.sqrt(Math.max(0,full*full-a.d*a.d))*.5,side=t.seed%2?1:-1,sway=side*(slack+Math.sin(t.p*7+t.seed)*Math.min(7,full*.07)*(1-grab.strain)+(t.seed%5===0?Math.min(15,full*.12):0));
  return Array.from({length:n+1},(_,i)=>{const u=i/n,o=Math.sin(u*Math.PI)*sway;return{x:mix(a.x,b.x,u)-Math.sin(t.dir)*o,y:mix(a.y,b.y,u)+Math.cos(t.dir)*o}});
@@ -225,10 +247,10 @@ function pop(){
  const k=grab,t=k.t,tip=tipAt(),pts=linePoints().map(q=>({...q,ox:q.x-Math.cos(t.dir)*3,oy:q.y-Math.sin(t.dir)*3}));
  t.p=1;t.done=true;t.doneAt=performance.now();
  recoil={x:t.x,y:t.y,dx:Math.cos(t.dir)*k.tent*1.5,dy:Math.sin(t.dir)*k.tent*1.5,reach:k.reach,age:0,press:0};
- held={t,s:cam.s,tip,pts,seg:t.length/14,id:k.id,from:k.at,at:k.at,angle:k.angle??0,age:0,swing:.5,spin:0,strip:mode==='beard'&&selected===0,batch:k.batch||[]};grab=null;
+ held={t,s:cam.s,tip,pts,seg:t.length/14,id:k.id,from:k.at,at:k.at,angle:k.angle??0,age:0,swing:.5,spin:0,strip:mode==='beard'&&(selected===0||selected===2),sugar:mode==='beard'&&selected===2,batch:k.batch||[]};grab=null;
  c.addEventListener('pointermove',follow);
- const mm=recordSpecimen(t,t.length,false);best=Math.max(best,mm);let reward=pointsFor(t);for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();recordSpecimen(v,v.length,false);reward+=pointsFor(v)}earn(reward);
- strain(0);sound(mode==='ear'?'waxpop':'pop');buzz([28,18,12]);update();saveStage();hint('시원하게 뽑았어요! +'+reward+'P · 도감에 저장');
+ const mm=recordSpecimen(t,t.length,false);best=Math.max(best,mm);let reward=pointsFor(t,mm),count=1;for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();const m=recordSpecimen(v,v.length,false);best=Math.max(best,m);reward+=pointsFor(v,m);count++}earn(reward);
+ strain(0);sound(mode==='ear'?'waxpop':'pop');buzz([28,18,12]);update();saveStage();hint((count>1?count+'가닥 제거':mm.toFixed(1)+'mm 제거')+' · +'+reward+'P');
 }
 function follow(e){if(held&&e.pointerId===held.id)held.at=point(e)}
 function drop(){
@@ -238,15 +260,16 @@ function drop(){
 // ---- reward and upgrades (offline, no payments) ----
 const WALLET_KEY='seailab.cleanAsmr.wallet.v1';
 const GEAR=[
- {id:'skin_loop',mode:'skin',tool:0,name:'소프트 압출 링',icon:'◎',price:70,desc:'피지 압출 저항 감소'},
- {id:'skin_tweezer',mode:'skin',tool:1,name:'정밀 그립 핀셋',icon:'⟋⟍',price:100,desc:'당길 때 안정성·속도 허용 범위 향상'},
- {id:'ear_spoon',mode:'ear',tool:0,name:'미세 스푼',icon:'◜',price:75,desc:'붙은 귀지가 더 쉽게 들려요'},
- {id:'ear_tweezer',mode:'ear',tool:1,name:'프리미엄 귀지 핀셋',icon:'⟋⟍',price:110,desc:'단단한 귀지의 분리 저항 감소'},
- {id:'ear_lamp1',mode:'ear',name:'고휘도 라이트',icon:'☼',price:90,desc:'기본 라이트보다 넓고 밝은 빛'},
- {id:'ear_lamp2',mode:'ear',name:'광각 라이트',icon:'✺',price:180,requires:'ear_lamp1',desc:'더 넓은 영역을 밝게 탐색'},
- {id:'ear_hair',mode:'ear',name:'귓털 핀셋',icon:'⟋⟍',price:120,desc:'가상 귓털 제거 모드 해금 · +3P'},
- {id:'beard_tweezer',mode:'beard',tool:1,name:'수염 정밀 핀셋',icon:'⟋⟍',price:90,desc:'수염 제거 저항 감소'},
- {id:'beard_wax',mode:'beard',tool:0,name:'와이드 왁스 스트립',icon:'▰',price:130,desc:'넓은 범위의 수염을 한꺼번에 제거'}
+ {id:'skin_loop',mode:'skin',tool:0,name:'소프트 압출 링',icon:'◎',price:180,desc:'피지 압출 저항 감소'},
+ {id:'skin_tweezer',mode:'skin',tool:1,name:'정밀 그립 핀셋',icon:'⟋⟍',price:280,desc:'당길 때 안정성·속도 허용 범위 향상'},
+ {id:'ear_spoon',mode:'ear',tool:0,name:'미세 스푼',icon:'◜',price:200,desc:'붙은 귀지가 더 쉽게 들려요'},
+ {id:'ear_tweezer',mode:'ear',tool:1,name:'프리미엄 귀지 핀셋',icon:'⟋⟍',price:320,desc:'단단한 귀지의 분리 저항 감소'},
+ {id:'ear_lamp1',mode:'ear',name:'고휘도 라이트',icon:'☼',price:240,desc:'기본 라이트보다 넓고 밝은 빛'},
+ {id:'ear_lamp2',mode:'ear',name:'광각 라이트',icon:'✺',price:520,requires:'ear_lamp1',desc:'더 넓은 영역을 밝게 탐색'},
+ {id:'ear_hair',mode:'ear',name:'귓털 핀셋',icon:'⟋⟍',price:360,desc:'가상 귓털 제거 모드 해금 · +1P'},
+ {id:'beard_tweezer',mode:'beard',tool:1,name:'수염 정밀 핀셋',icon:'⟋⟍',price:240,desc:'수염 제거 저항 감소'},
+ {id:'beard_wax',mode:'beard',tool:0,name:'와이드 왁스 스트립',icon:'▰',price:420,desc:'넓은 범위의 수염을 한꺼번에 제거'},
+ {id:'beard_sugar',mode:'beard',name:'골드 슈가링',price:680,requires:'beard_wax',desc:'설탕 페이스트로 최대 11가닥을 부드럽게 제거'}
 ];
 let wallet={points:0,owned:[],equipped:{}};
 try{const data=JSON.parse(localStorage.getItem(WALLET_KEY)||'null');if(data&&Number.isFinite(data.points)){wallet.points=clamp(Math.floor(data.points),0,9999999);wallet.owned=Array.isArray(data.owned)?data.owned.filter(id=>GEAR.some(g=>g.id===id)):[];wallet.equipped=data.equipped&&typeof data.equipped==='object'?data.equipped:{}}}catch{}
@@ -254,13 +277,13 @@ const owned=id=>wallet.owned.includes(id),lightTier=()=>owned('ear_lamp2')?2:own
 function gearActive(){return GEAR.find(v=>v.mode===mode&&v.tool===selected&&owned(v.id)&&wallet.equipped[mode+'_'+selected]===v.id)||null}
 function walletSave(){try{localStorage.setItem(WALLET_KEY,JSON.stringify(wallet))}catch{}document.querySelectorAll('.wallet-points').forEach(v=>v.textContent=wallet.points)}
 function earn(points){wallet.points=clamp(wallet.points+Math.max(0,Math.floor(points)),0,9999999);walletSave()}
-function pointsFor(t){return mode==='beard'?5:10+Math.floor(Math.max(0,t.length)/70)}
+function pointsFor(t,mm=specimenMM(t,t.length)){const m=Number.isFinite(mm)?Math.max(.1,mm):.1;return mode==='beard'?1+Math.floor(m*.65):mode==='ear'?2+Math.ceil(m*1.25):2+Math.ceil(m*1.4)}
 function renderTools(){
- const ts=[...configs[mode].tools];if(mode==='ear'&&owned('ear_hair'))ts.push(['⟋⟍','귓털 핀셋','가상 잔털']);
+ const ts=[...configs[mode].tools];if(mode==='ear'&&owned('ear_hair'))ts.push(['⟋⟍','귓털 핀셋','가상 잔털']);if(mode==='beard'&&owned('beard_sugar'))ts.push(['','골드 슈가링','설탕 페이스트']);
  const root=$('#tools');root.classList.toggle('three',ts.length===3);
- const baseArt={skin:[0,1],ear:[2,3,6],beard:[8,7]};
- root.innerHTML=ts.map((t,i)=>{const item=GEAR.find(v=>v.mode===mode&&v.tool===i&&owned(v.id)&&wallet.equipped[mode+'_'+i]===v.id);const index=item?GEAR.indexOf(item):baseArt[mode][i],upgraded=!!item||(mode==='ear'&&i===2);return '<button class="tool '+(i===selected?'active':'')+(upgraded?' upgraded':'')+'" data-tool="'+i+'" aria-pressed="'+(i===selected)+'"><span class="tool-art" aria-hidden="true" style="--gear-pos:'+(index%3*50)+'% '+(Math.floor(index/3)*50)+'%"></span><span class="tool-copy">'+(item?item.name:t[1])+'<small>'+t[2]+'</small></span></button>'}).join('');
- document.querySelectorAll('[data-tool]').forEach(v=>v.onclick=()=>{if(grab||rupture||rollAnim||hairGrab||held)return;selected=Number(v.dataset.tool);document.querySelectorAll('[data-tool]').forEach(w=>{w.classList.toggle('active',w===v);w.setAttribute('aria-pressed',String(w===v))});hint(phase==='outer'?'화면을 눌러 귀를 살펴보세요':selected===2?'가상 귓털을 선택하세요':'대상을 누른 채로 천천히 움직여 보세요')});
+ const baseArt={skin:[0,1],ear:[2,3,6],beard:[8,7,9]};
+ root.innerHTML=ts.map((t,i)=>{const item=GEAR.find(v=>v.mode===mode&&v.tool===i&&owned(v.id)&&wallet.equipped[mode+'_'+i]===v.id);const index=item?GEAR.indexOf(item):baseArt[mode][i],upgraded=!!item||i===2;return '<button class="tool '+(i===selected?'active':'')+(upgraded?' upgraded':'')+'" data-tool="'+i+'" aria-pressed="'+(i===selected)+'"><span class="tool-art'+(mode==='beard'&&i===2?' sugar-art':'')+'" aria-hidden="true" style="--gear-pos:'+(index%3*50)+'% '+(Math.floor(index/3)*50)+'%"></span><span class="tool-copy">'+(item?item.name:t[1])+'<small>'+t[2]+'</small></span></button>'}).join('');
+ document.querySelectorAll('[data-tool]').forEach(v=>v.onclick=()=>{if(grab||rupture||rollAnim||hairGrab||held)return;selected=Number(v.dataset.tool);document.querySelectorAll('[data-tool]').forEach(w=>{w.classList.toggle('active',w===v);w.setAttribute('aria-pressed',String(w===v))});hint(phase==='outer'?'화면을 눌러 귀를 살펴보세요':selected===2&&mode==='ear'?'가상 귓털을 선택하세요':selected===2&&mode==='beard'?'페이스트를 누른 채 천천히 당겨보세요':'대상을 누른 채로 천천히 움직여 보세요')});
 }
 function applyGear(id){
  const item=GEAR.find(i=>i.id===id);if(!item)return false;
@@ -273,7 +296,7 @@ const SHOP_CATEGORIES={all:'모든 장비',skin:'피지 장비',ear:'귀지 장�
 const SHOP_TYPES={skin:'피지',ear:'귀지',beard:'수염'};
 let shopFilter='all';
 const shopText=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
-function shopArt(item){const i=GEAR.indexOf(item),a=shopText('div','gear-art');a.style.setProperty('--gear-pos',(i%3*50)+'% '+(Math.floor(i/3)*50)+'%');a.setAttribute('role','img');a.setAttribute('aria-label',item.name+' 장비 일러스트');return a}
+function shopArt(item){const i=GEAR.indexOf(item),a=shopText('div','gear-art'+(item.id==='beard_sugar'?' sugar-art':''));a.style.setProperty('--gear-pos',(i%3*50)+'% '+(Math.floor(i/3)*50)+'%');a.setAttribute('role','img');a.setAttribute('aria-label',item.name+' 장비 일러스트');return a}
 function gearStatus(item){
  const have=owned(item.id),equip=have&&item.tool!==undefined&&wallet.equipped[item.mode+'_'+item.tool]===item.id;
  const blocked=!!item.requires&&!owned(item.requires),missing=Math.max(0,item.price-wallet.points);
@@ -337,8 +360,9 @@ const COLLECTION_KEY='seailab.cleanAsmr.collection.v2';
 let records=[],filterMode='skin',recordLimit=30;
 try{const saved=JSON.parse(localStorage.getItem(COLLECTION_KEY)||'[]');if(Array.isArray(saved))records=saved.filter(r=>r&&['skin','ear','beard'].includes(r.mode)&&Number.isFinite(r.mm)&&Number.isFinite(r.seed)&&Number.isFinite(r.time)).slice(0,1000)}catch{}
 function dayKey(time=Date.now()){const d=new Date(time);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+function specimenMM(t,length){return Math.max(.1,Math.round((mode!=='ear'||t.canal?length/30:Math.max(1,(t.size||.15)*100)*length/900)*10)/10)}
 function recordSpecimen(t,length,broken){
- const mm=Math.max(.1,Math.round((mode!=='ear'||t.canal?length/30:Math.max(1,t.size*100)*length/900)*10)/10);
+ const mm=specimenMM(t,length);
  const shape=broken?'끊어진 조각':mode==='beard'?'수염':mode==='ear'?(t.canal?'길쭉한 귀지':'덩어리형'):t.seed%5===0?'굽은형':t.seed%3===0?'가느다란형':'길쭉한형';
  records.unshift({mode,type:t.type,seed:t.seed,shape,mm,broken:!!broken,level,time:Date.now(),strand:mode!=='ear',elongated:mode==='ear'&&!!t.canal});
  records=records.slice(0,1000);try{localStorage.setItem(COLLECTION_KEY,JSON.stringify(records))}catch{}
@@ -441,9 +465,19 @@ function drawStrip(root,tip,batch,progress,removed=false){
  const rng0=rng((batch?.length||0)*91+1);for(let i=0;i<18;i++){const a=-w/2+3+rng0()*(w-6),b=-h/2+3+rng0()*(h-6);g.strokeStyle='#b996633c';g.lineWidth=.6;g.beginPath();g.moveTo(a,b);g.lineTo(a+3,b+.3);g.stroke()}
  if(removed)for(let i=0;i<1+(batch?.length||0);i++){const a=(rng0()-.5)*(w-20),b=(rng0()-.5)*(h-18);drawHairLine(g,[{x:a-8,y:b-7},{x:a-2,y:b-2},{x:a+6,y:b+7}],1.5,true)}g.restore();
 }
+function drawSugar(root,tip,batch,progress,removed=false){
+ const x=mix(root.x,tip.x,progress*.60),y=mix(root.y,tip.y,progress*.60),dx=tip.x-root.x,dy=tip.y-root.y,ang=Math.atan2(dy,dx),stretch=removed?0:Math.min(30,Math.hypot(dx,dy)*.19);
+ g.save();g.translate(x,y);g.rotate(removed?-.15:ang);const w=59+stretch,h=34;
+ const f=g.createLinearGradient(0,-h,0,h);f.addColorStop(0,'#ffdb86e0');f.addColorStop(.4,'#e69b2cdb');f.addColorStop(1,'#9d4a0be8');
+ g.shadowColor='#5b2a165c';g.shadowBlur=10;g.shadowOffsetY=3;g.fillStyle=f;g.beginPath();g.moveTo(-w,-5);g.bezierCurveTo(-w-5,-h*.8,-w*.42,-h*1.1,2,-h*.84);g.bezierCurveTo(w*.7,-h,w+2,-h*.6,w,3);g.bezierCurveTo(w,h*.8,w*.3,h*1.05,-5,h*.82);g.bezierCurveTo(-w*.8,h,-w-6,h*.4,-w,-5);g.fill();g.shadowBlur=0;g.shadowOffsetY=0;
+ g.strokeStyle='#fff1bdbe';g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(-w*.8,-h*.32);g.bezierCurveTo(-w*.5,-h*.88,w*.35,-h*.68,w*.66,-h*.34);g.stroke();
+ g.strokeStyle='#ffd48680';g.lineWidth=1.4;for(let i=0;i<3;i++){g.beginPath();g.moveTo(-w*.7,-12+i*10);g.quadraticCurveTo(2,-24+i*14,w*.72,-7+i*9);g.stroke()}
+ if(removed){const rand=rng((batch?.length||0)*103+12);for(let i=0;i<1+(batch?.length||0);i++){const a=(rand()-.5)*w*1.4,b=(rand()-.5)*h*1.35;drawHairLine(g,[{x:a-7,y:b-6},{x:a,y:b},{x:a+6,y:b+7}],1.5,true)}}
+ g.restore();
+}
 function drawHairGrab(dt){
  const h=hairGrab,p=Canal.hairScreen(h.index);if(!p){hairGrab=null;return}h.age+=dt;const q=p.map(v=>toScreen(v.x,v.y)),start=q[3],dx=h.at.x-h.from.x,dy=h.at.y-h.from.y,d=Math.hypot(dx,dy),tip={x:start.x+dx*.7,y:start.y+dy*.7};drawHairLine(g,[tip,q[2],q[1],q[0]],1.8,false);drawTool(tip,h.at,h,1,dt);
- if(d>=48&&h.age>.15){if(Canal.removeHair(h.index)){earn(3);saveStage();sound('tick');buzz(12);hint('가상 귓털 제거 +3P')}hairGrab=null;strain(0)}
+ if(d>=48&&h.age>.15){if(Canal.removeHair(h.index)){earn(1);saveStage();sound('tick');buzz(12);hint('가상 귓털 제거 +1P')}hairGrab=null;strain(0)}
 }
 function cutFace(q,r,angle){
  g.save();g.translate(q.x,q.y);g.rotate(angle);const f=g.createRadialGradient(-r*.12,-r*.12,1,0,0,r*.72);f.addColorStop(0,'#f8efd8');f.addColorStop(.7,'#d8bf95');f.addColorStop(1,'#a77c56');g.fillStyle=f;g.beginPath();g.ellipse(0,0,r*.43,r*.23,0,0,TAU);g.fill();g.restore();
@@ -482,7 +516,7 @@ function drawTool(tip,hand,o,grip,dt){
 }
 function drawGrab(dt){
  const k=grab,t=k.t,tip=tipAt(),root=rootAt(),r=t.r*cam.s,close=clamp(k.age/.16,0,1);
- if(mode==='beard'){if(selected===0){drawStrip(root,tip,k.batch,close);return}drawHairLine(g,linePoints(),clamp(r*.16,1.4,3.5),false);drawTool(tip,k.at,k,close,dt);return}
+ if(mode==='beard'){if(selected===0||selected===2){if(selected===2)drawSugar(root,tip,k.batch,close);else drawStrip(root,tip,k.batch,close);return}drawHairLine(g,linePoints(),clamp(r*.16,1.4,3.5),false);drawTool(tip,k.at,k,close,dt);return}
  const tool=()=>drawTool({x:mix(tip.x+18,tip.x,close),y:mix(tip.y+26,tip.y,close)},k.at,k,close,dt),spoon=toolName()==='spoon';
  if(spoon)tool(); // the scoop slides under the wax
  if(!isStrand(t))drawWax(t);
@@ -494,7 +528,7 @@ function drawGrab(dt){
 }
 function drawHeld(dt){
  const h=held,t=h.t;h.age+=dt;if(h.released)h.releaseAge+=dt;const x=h.tip.x+(h.at.x-h.from.x),y=h.tip.y+(h.at.y-h.from.y),r=t.r*h.s,spoon=toolName()==='spoon';h.shift={x:x-h.tip.x,y:y-h.tip.y};if(spoon)drawTool({x,y},h.at,h,1,dt);
- if(h.strip){drawStrip({x,y},{x,y:y-12},h.batch,1,true);if(h.age>1.15||h.releaseAge>.45)drop();return}
+ if(h.strip){const u=clamp(h.age/.42,0,1),travel=40+70*u;g.save();g.globalAlpha=1-u;(h.sugar?drawSugar:drawStrip)({x:x+travel*.3,y:y-travel},{x:x+travel*.3,y:y-travel-12},h.batch,1,true);g.restore();if(u>=1)drop();return}
  if(isStrand(t)){
   const p=h.pts,st=Math.min(dt,.03);p[0].x=x;p[0].y=y;for(let i=1;i<p.length;i++){const q=p[i],vx=(q.x-q.ox)*.955,vy=(q.y-q.oy)*.955;q.ox=q.x;q.oy=q.y;q.x+=vx;q.y+=vy+1150*st*st}
   for(let n=0;n<9;n++)for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],d=Math.hypot(b.x-a.x,b.y-a.y)||1,f=(d-h.seg)/d*(i===1?1:.5);b.x-=(b.x-a.x)*f;b.y-=(b.y-a.y)*f;if(i>1){a.x+=(b.x-a.x)*f;a.y+=(b.y-a.y)*f}
@@ -521,11 +555,11 @@ function draw(now){
   slow=clamp(slow+(dt>.03?1:-1),0,45);if(slow>=45&&quality>.5){quality*=.78;slow=0;fitSkin()}
  }
  if(dirty){
-  const ear=mode==='ear';skin.draw({w:W,h:H,dpr,cam,scale:cam.s,size:PHOTO,flip:scene.flip,ear,...bend,pores:ear||mode==='beard'?[]:targets.map(t=>[t.x,t.y,t.canal?0:t.r,t.done?3+heal(t,now):t.broken?0:t.type])});dirty=false;
+  const ear=mode==='ear';skin.draw({w:W,h:H,dpr,cam,scale:cam.s,size:photoSize(),flip:scene.flip,ear,...bend,pores:ear||mode==='beard'?[]:targets.map(t=>[t.x,t.y,t.canal?0:t.r,t.done?3+heal(t,now):t.broken?0:t.type])});dirty=false;
  }
  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  if(phase==='canal'){Canal.drawHairs(g,lamp,toScreen,hairGrab?.index??-1);for(let i=targets.length;i--;)drawTarget(targets[i])}
- else if(phase==='photo')for(const t of targets)drawTarget(t);
+ else if(phase==='photo'){for(const t of targets)drawTarget(t);const left=targets.filter(t=>!t.done);if(left.length<=2&&left.length&&!grab&&!held&&!rupture&&!rollAnim&&now-idleFrom>2200){for(const t of left){const q=toScreen(t.x,t.y),r=Math.max(9,t.r*cam.s*1.8),u=(now%1800)/1800;g.strokeStyle='rgba(240,221,163,'+(Math.sin(u*Math.PI)*.38)+')';g.lineWidth=1.3;g.beginPath();g.arc(q.x,q.y,r+u*6,0,TAU);g.stroke()}}}
  else if(phase==='outer'){const q=toScreen(...scene.hole),u=now%1500/1500;for(const k of [u,(u+.5)%1]){g.strokeStyle='rgba(255,246,214,'+.95*(1-k)+')';g.lineWidth=2.5;g.beginPath();g.arc(q.x,q.y,15+k*24,0,TAU);g.stroke()}}
  if(phase==='canal'){
   Canal.drawDust(g,toScreen(lamp.x,lamp.y),W*.36,dt,!!explore);
@@ -539,10 +573,10 @@ function draw(now){
 document.querySelectorAll('[data-mode]').forEach(v=>v.onclick=()=>{mode=v.dataset.mode;try{history.replaceState(null,'','?mode='+mode)}catch{}resume()});
 $('#sound').onclick=()=>{muted=!muted;$('#sound').textContent=muted?'×':'♪';$('#sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');if(muted)strain(0);else sound('grip')};
 // First tap restarts this stage; tapping again before removing anything goes back to stage 1.
-$('#restart').onclick=()=>{const again=level>1&&!targets.some(t=>t.done);reset(again?1:level);saveStage();if(level>1)hint('한 번 더 누르면 1단계부터 시작해요')};
+$('#restart').onclick=()=>{const again=level>1&&!targets.some(t=>t.done);reset(again?1:level,again?null:total);saveStage();if(level>1)hint('한 번 더 누르면 1단계부터 시작해요')};
 $('#next').onclick=()=>{reset(level+1);saveStage()};
 if(isPlaying){resize();resume();requestAnimationFrame(draw)}
 // Show a real loading screen only while initial photo assets are being prepared.
-const bootAssets=isPlaying?[scene.src]:['nose','ear','chin'];Promise.allSettled(bootAssets.map(photo)).finally(()=>{$('#boot').hidden=true});if(typeof setTimeout==='function')setTimeout(()=>{$('#boot').hidden=true},5000);
+const bootAssets=isPlaying?[scene.src]:['nose','ear','beard-sparse'];Promise.allSettled(bootAssets.map(photo)).finally(()=>{$('#boot').hidden=true});if(typeof setTimeout==='function')setTimeout(()=>{$('#boot').hidden=true},5000);
 
 
