@@ -36,10 +36,12 @@ assert(press.started&&press.partial===.32&&press.retained===press.partial&&press
 // Exercise the new mechanic with genuine Chromium touch events, not only direct calls.
 const finger=await p.evaluate(()=>{reset(1);selected=0;const i=targets.findIndex(v=>v.type===0),t=targets[i],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();return {i,x:box.left+q.x,y:box.top+q.y,dir:q.x<W/2?1:-1,before:wallet.points}});
 const touch=await p.context().newCDPSession(p);
+await p.evaluate(()=>{window.touchTrace=[];for(const n of ['pointerdown','pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,e=>window.touchTrace.push({type:n,id:e.pointerId,x:e.clientX,y:e.clientY,grab:grab?.t?.seed,age:grab?.age}));});
 await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:finger.x,y:finger.y}]});
-await p.waitForTimeout(2200);
+await p.waitForFunction(({i})=>grab?.t===targets[i]&&targets[i].p===.32,finger,{timeout:12000}).catch(async error=>{const diagnostic=await p.evaluate(({i})=>({p:targets[i].p,done:targets[i].done,grab:!!grab,tracked:grab?.t===targets[i],age:grab?.age,trace:window.touchTrace,hit:document.elementFromPoint(20,20)?.tagName}),finger).catch(()=>null);throw new Error('touch hold diagnostic '+JSON.stringify(diagnostic)+' '+error.message)});
+await p.waitForTimeout(400);
 assert(await p.evaluate(({i,before})=>!!grab&&targets[i].p===.32&&!targets[i].done&&wallet.points===before,finger),'holding should expose a partial plug, not award points');
-for(let i=1;i<=22;i++){const x=finger.x+finger.dir*i*4;await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:finger.y}]});await p.waitForTimeout(34);if(await p.evaluate(({i})=>targets[i].done,finger))break}
+for(let i=1;i<=22;i++){const x=finger.x+finger.dir*i*4;await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:finger.y}]});await p.waitForTimeout(95);if(await p.evaluate(({i})=>targets[i].done,finger))break}
 assert(await p.evaluate(({i,before})=>targets[i].done&&!!held&&held.ring&&wallet.points>before,finger),'touch sweep should clear the plug and carry it');
 await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
 await p.waitForFunction(()=>held===null,null,{timeout:3000});
