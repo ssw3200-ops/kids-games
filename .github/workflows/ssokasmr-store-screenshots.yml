@@ -17,6 +17,10 @@ jobs:
       - name: Capture actual HTML game in mobile viewport
         shell: bash
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          fc-cache -f
+          fc-match ':lang=ko'
           npm install --no-save --no-package-lock playwright
           if command -v google-chrome >/dev/null; then export CHROME_BIN=$(command -v google-chrome); else npx playwright install --with-deps chromium; fi
           cat > capture.cjs <<'CAPTURE_JS'
@@ -27,12 +31,12 @@ jobs:
           (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r)); const url='http://127.0.0.1:'+server.address().port+'/'; const b=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           const ctx=await b.newContext({viewport:{width:432,height:768},deviceScaleFactor:2.5,isMobile:true,hasTouch:true,locale:'ko-KR',userAgent:'Mozilla/5.0 (Linux; Android 16; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 SeaAiLabAndroid'});
           const p=await ctx.newPage();p.on('pageerror',e=>console.log('ERROR',e.message));
-          async function open(mode=''){await p.goto(url+(mode?'?mode='+mode:''));await p.locator('#boot').waitFor({state:'hidden'});await p.waitForTimeout(700);}
+          async function open(mode=''){await p.goto(url+(mode?'?mode='+mode:''));await p.locator('#boot').waitFor({state:'hidden'});await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(700);}
           async function shot(name){await p.screenshot({path:'store-screenshots/'+name+'.png',animations:'disabled'});console.log('captured',name);}
           await open();await shot('03_phone_main');
           await open('skin');await shot('04_phone_skin');
           const pos=await p.evaluate(()=>{const b=c.getBoundingClientRect();const t=targets.find(t=>t.type===0&&toScreen(t.x,t.y).y>100&&toScreen(t.x,t.y).y<H-110)||targets.find(t=>t.type===0)||targets[0];const q=toScreen(t.x,t.y);return {x:b.left+q.x,y:b.top+q.y}});await p.mouse.move(pos.x,pos.y);await p.mouse.down();await p.waitForTimeout(450);await p.mouse.move(pos.x+35,pos.y+70,{steps:18});await p.waitForTimeout(500);await shot('05_phone_skin_action');await p.mouse.up();
-          await open('ear');await shot('06_phone_ear_outer');await p.locator('#scene').tap({position:{x:200,y:220}});await p.waitForTimeout(2200);await shot('07_phone_ear_canal');
+          await open('ear');await shot('06_phone_ear_outer');await p.locator('#scene').click({position:{x:200,y:220}});await p.waitForFunction(()=>phase==='canal',{},{timeout:60000});await p.waitForTimeout(1800);await shot('07_phone_ear_canal');
           await open('beard');const q=await p.evaluate(()=>{const b=c.getBoundingClientRect();const t=targets.find(t=>toScreen(t.x,t.y).y>100&&toScreen(t.x,t.y).y<H-110)||targets[0];const q=toScreen(t.x,t.y);return {x:b.left+q.x,y:b.top+q.y}});await p.mouse.move(q.x,q.y);await p.mouse.down();await p.waitForTimeout(450);await p.mouse.move(q.x+45,q.y+50,{steps:20});await p.waitForTimeout(350);await shot('08_phone_beard');await p.mouse.up();
           await open();await p.locator('#menuShop').click();await p.waitForTimeout(300);await shot('09_phone_shop');
           await b.close();server.close();})().catch(e=>{console.error(e);server.close();process.exit(1)});
