@@ -452,6 +452,10 @@ const GEAR=[
  {id:'ear_steel_spring',mode:'ear',slot:5,name:'스틸 스프링 귀이개',price:540,desc:'촘촘한 스프링 헤드로 회전 제거',skinArt:'steel-spring'},
  {id:'ear_steel_helix',mode:'ear',slot:5,name:'스틸 더블 나선',price:660,desc:'회전형 헤드로 보다 빠르게 제거',skinArt:'steel-helix'},
  {id:'ear_forceps',mode:'ear',tool:1,name:'가위형 정밀 집게',price:780,desc:'가위 손잡이로 단단한 귀지를 잡아 당겨요',skinArt:'steel-forceps'},
+ {id:'beard_gold_flat',mode:'beard',tool:1,name:'골드 플랫 핀셋',price:290,desc:'넓은 직선형 팁으로 수염을 잡아 제거',skinArt:'gold-flat'},
+ {id:'beard_gold_round',mode:'beard',tool:1,name:'골드 라운드 핀셋',price:390,desc:'둥근 팁으로 수염 제거 저항 감소',skinArt:'gold-round'},
+ {id:'beard_gold_slant',mode:'beard',tool:1,name:'골드 사선 핀셋',price:490,desc:'사선형 팁으로 짧은 수염도 쉽게 제거',skinArt:'gold-slant'},
+ {id:'beard_gold_point',mode:'beard',tool:1,name:'골드 정밀 핀셋',price:630,desc:'정밀한 좁은 팁으로 수염을 빠르게 제거',skinArt:'gold-point'},
  {id:'skin_basic_loop',mode:'skin',tool:0,basic:true,name:'기본 압출 링',price:35,desc:'피지에 맞춘 기본 압출 도구',atlas:0},
  {id:'skin_basic_tweezer',mode:'skin',tool:1,basic:true,name:'기본 정밀 핀셋',price:50,desc:'블랙헤드를 잡는 기본 도구',atlas:1},
  {id:'ear_basic_spoon',mode:'ear',tool:0,basic:true,name:'기본 귀이개',price:35,desc:'부드러운 가상 귀지를 제거',atlas:2},
@@ -564,7 +568,7 @@ function finishTutorial(){if(!tutorialActive)return;tutorialActive=false;wallet.
 
 function earn(points){wallet.points=clamp(wallet.points+Math.max(0,Math.floor(points)),0,9999999);walletSave()}
 function pointsFor(t,mm=specimenMM(t,t.length)){const m=Number.isFinite(mm)?Math.max(.1,mm):.1;return mode==='beard'?1+Math.floor(m*.65):mode==='ear'?2+Math.ceil(m*1.25):2+Math.ceil(m*1.4)}
-const SHORT_NAMES={ear_steel_narrow:'미니 스푼',ear_steel_wide:'스틸 와이드',ear_steel_curve:'곡면 스푼',ear_steel_rings:'트리플 링',ear_steel_spring:'스프링 귀이개',ear_steel_helix:'더블 나선',ear_forceps:'가위형 집게',skin_aqua:'아쿠아 흡입기',skin_onyx_round:'오닉스 원형 링',skin_onyx_oval:'오닉스 타원 링',skin_onyx_micro:'미세 정밀 팁',skin_onyx_fine:'슬림 정밀 팁',skin_onyx_hook:'오닉스 곡선 훅',skin_onyx_tweezer:'오닉스 핀셋',skin_basic_loop:'기본 압출 링',skin_basic_tweezer:'기본 핀셋',skin_tweezer:'정밀 핀셋',skin_vacuum:'전동 흡입기',skin_brush:'실리콘 브러시',skin_pack:'코팩',skin_curved:'곡선 핀셋',ear_basic_spoon:'기본 귀이개',ear_basic_tweezer:'기본 핀셋',ear_tweezer:'귀지 핀셋',ear_vacuum:'전동 흡입기',ear_gel:'젤 귀이개',ear_spiral:'나선 귀이개',ear_curved:'곡선 핀셋',beard_basic_tweezer:'기본 핀셋',beard_basic_wax:'기본 왁스',beard_tweezer:'정밀 핀셋',beard_wax:'와이드 왁스'};
+const SHORT_NAMES={beard_gold_flat:'골드 플랫',beard_gold_round:'골드 라운드',beard_gold_slant:'골드 사선',beard_gold_point:'골드 정밀',ear_steel_narrow:'미니 스푼',ear_steel_wide:'스틸 와이드',ear_steel_curve:'곡면 스푼',ear_steel_rings:'트리플 링',ear_steel_spring:'스프링 귀이개',ear_steel_helix:'더블 나선',ear_forceps:'가위형 집게',skin_aqua:'아쿠아 흡입기',skin_onyx_round:'오닉스 원형 링',skin_onyx_oval:'오닉스 타원 링',skin_onyx_micro:'미세 정밀 팁',skin_onyx_fine:'슬림 정밀 팁',skin_onyx_hook:'오닉스 곡선 훅',skin_onyx_tweezer:'오닉스 핀셋',skin_basic_loop:'기본 압출 링',skin_basic_tweezer:'기본 핀셋',skin_tweezer:'정밀 핀셋',skin_vacuum:'전동 흡입기',skin_brush:'실리콘 브러시',skin_pack:'코팩',skin_curved:'곡선 핀셋',ear_basic_spoon:'기본 귀이개',ear_basic_tweezer:'기본 핀셋',ear_tweezer:'귀지 핀셋',ear_vacuum:'전동 흡입기',ear_gel:'젤 귀이개',ear_spiral:'나선 귀이개',ear_curved:'곡선 핀셋',beard_basic_tweezer:'기본 핀셋',beard_basic_wax:'기본 왁스',beard_tweezer:'정밀 핀셋',beard_wax:'와이드 왁스'};
 const handChoice={slot:HAND,id:'hand',name:'맨손',hint:'직접 잡고 제거',art:'hand'};
 function choiceOf(item){
  const slot=gearSlot(item),hint=item.mode==='skin'?slot===0?'누르고 밀어서 압출':slot===1?'블랙헤드':skinExtra.find(v=>v.slot===slot)?.hint:item.mode==='ear'?slot===0?'부드러운 귀지':slot===1?'단단한 귀지':slot===2?'가상 잔털':earExtra.find(v=>v.slot===slot)?.hint:slot===0?'붙이고 떼기':slot===1?'한 가닥':'설탕 페이스트';
@@ -929,6 +933,18 @@ function skinDevice(ctx,type,x,y,angle=0,scale=1,grip=1,suction=null){
  }else if(type==='ear-gel'){
   const gel=ctx.createLinearGradient(-10,0,10,0);gel.addColorStop(0,'#9ecbcbbb');gel.addColorStop(.5,'#f3ffffef');gel.addColorStop(1,'#a2d9dbac');
   ctx.fillStyle='#279aa9';rounded(-3,22,6,89,3);ctx.fill();ctx.fillStyle='#e9f8f7';rounded(-5,79,10,45,4);ctx.fill();ctx.fillStyle=gel;rounded(-8,-8,16,36,8);ctx.fill();ctx.strokeStyle='#c7f0ee';ctx.lineWidth=1.4;ctx.stroke();for(let i=0;i<3;i++){ctx.strokeStyle='#f8ffff9c';ctx.beginPath();ctx.moveTo(-5,4+i*7);ctx.lineTo(5,4+i*7);ctx.stroke()}
+ }else if(type.startsWith('gold-')){
+  const gold=ctx.createLinearGradient(-15,0,15,0);gold.addColorStop(0,'#8d5b19');gold.addColorStop(.28,'#fbe5a4');gold.addColorStop(.51,'#c38b2d');gold.addColorStop(.7,'#ffdc78');gold.addColorStop(1,'#9e6517');
+  const close=clamp(grip,0,1),gap=1.8+7*(1-close),pointed=type==='gold-point',slanted=type==='gold-slant',round=type==='gold-round';
+  for(const side of [-1,1]){
+   ctx.save();ctx.scale(side,1);ctx.beginPath();ctx.moveTo(4,126);
+   ctx.bezierCurveTo(14,119,16,59,gap+(pointed?2:7),7);
+   if(pointed){ctx.lineTo(gap,-10)}else if(round){ctx.quadraticCurveTo(gap+6,-11,gap,-6)}else{ctx.lineTo(gap+6,slanted?-5:-10);ctx.lineTo(gap,slanted?-11:-10)}
+   ctx.bezierCurveTo(gap+1,38,3,92,4,126);ctx.closePath();
+   // Teardrop grip cutouts retain the gold outline, like a lightweight precision tool.
+   for(let i=0;i<3;i++){const y=45+i*24;ctx.moveTo(7,y-7);ctx.quadraticCurveTo(12,y+3,10,y+7);ctx.quadraticCurveTo(4,y+9,7,y-7);ctx.closePath()}
+   ctx.fillStyle=gold;ctx.fill('evenodd');ctx.strokeStyle='#9a6b2e';ctx.lineWidth=.9;ctx.stroke();ctx.restore()
+  }
  }else if(type.startsWith('steel-')){
   ctx.strokeStyle='#5f737d';ctx.fillStyle=metal;ctx.lineWidth=1.2;
   if(type==='steel-forceps'){
