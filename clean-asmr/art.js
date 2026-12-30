@@ -31,6 +31,17 @@ const Art=(()=>{
  }
  // Original cel-animated character artwork. Coordinates match the existing game board,
  // allowing the same stage seeds, camera, progress and tool physics in both art modes.
+ // Coordinates here are the same normalized 1000 x 1246 used by toonCharacter.
+ function toonSafeSpot(name,x,y,w,h,pad=18){
+  const X=x/w*1000,Y=y/h*1246,m=pad/w*1000,n=pad/h*1246;
+  if(X<m+30||X>970-m||Y<n+30||Y>1216-n)return false;
+  const near=(cx,cy,rx,ry)=>((X-cx)/(rx+m))**2+((Y-cy)/(ry+n))**2<1;
+  if(name.startsWith('beard-'))return Y>285+n&&!near(500,330,111,58)&&!near(500,505,132,44)&&!near(230,238,102,72)&&!near(770,238,102,72);
+  if(name.startsWith('FOREHEAD'))return Y>318+n&&Y<1110-n;
+  if(name.startsWith('CHIN'))return Y>217+n;
+  if(name.startsWith('CHEEK'))return Y>310+n&&!near(325,570,119,41)&&!near(340,1124,117,43)&&!near(735,262,118,82)&&!near(246,262,100,75);
+  return Y>305+n&&!near(477,663,157,48)&&!near(500,1121,152,59)&&!near(188,235,118,83)&&!near(790,235,118,83);
+ }
  const characterCache=new Map();
  function toonCharacter(name){
   const key=(name==='RIGHT EAR'?'LEFT EAR':name)||'NOSE · MACRO';if(characterCache.has(key))return characterCache.get(key);
@@ -42,8 +53,8 @@ const Art=(()=>{
   function oval(a,b,rx,ry,fill,stroke=null,w=5,rot=0){path(p=>p.ellipse(a,b,rx,ry,rot,0,Math.PI*2),fill,stroke,w)}
   function blush(a,b,rx,ry){oval(a,b,rx,ry,'#f8aa9b');oval(a-12,b-8,rx*.76,ry*.6,'#ffb6a4');for(let i=0;i<3;i++)path(p=>{p.moveTo(a-29+i*19,b+5);p.lineTo(a-19+i*19,b-10)},null,'#e68d91',3)}
   function eye(a,b,scale=1){x.save();x.translate(a,b);x.scale(scale,scale);path(p=>{p.moveTo(-68,5);p.quadraticCurveTo(-8,-62,68,4);p.quadraticCurveTo(5,50,-68,5);p.closePath()},'#fff7ec',ink,6);oval(1,0,31,34,'#63465d',ink,4);oval(3,10,24,22,'#ba8d9e');oval(1,-4,17,23,'#36263d');oval(-11,-13,10,13,'#fff');oval(12,12,5,6,'#fff4dd');path(p=>{p.moveTo(-68,5);p.quadraticCurveTo(-7,-65,68,4);p.moveTo(-62,0);p.lineTo(-77,-11);p.moveTo(60,-3);p.lineTo(72,-16)},null,ink,7);path(p=>{p.moveTo(-78,-40);p.quadraticCurveTo(-7,-82,67,-42)},null,ink,11);x.restore()}
-  function mouth(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-94,0);p.quadraticCurveTo(-45,-25,0,-11);p.quadraticCurveTo(46,-25,94,0);p.quadraticCurveTo(0,78,-94,0);p.closePath()},'#e08c91',ink,5);path(p=>{p.moveTo(-85,0);p.quadraticCurveTo(0,20,85,0)},null,'#a95066',5);path(p=>{p.moveTo(-32,35);p.quadraticCurveTo(0,43,30,34)},null,'#ffd2bc',6);x.restore()}
-  function nose(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-18,-142);p.bezierCurveTo(-18,-81,-103,-21,-85,20);p.quadraticCurveTo(-58,54,0,43);p.quadraticCurveTo(60,56,85,20);p.bezierCurveTo(100,-12,28,-84,24,-143);p.quadraticCurveTo(4,-176,-18,-142)},'#f3a18d');path(p=>{p.moveTo(-5,-155);p.bezierCurveTo(-20,-75,-65,-17,-53,10);p.quadraticCurveTo(-11,43,50,9);p.quadraticCurveTo(53,-22,20,-70);p.quadraticCurveTo(7,-105,-5,-155);p.closePath()},'#ffd9b9');path(p=>{p.moveTo(-78,18);p.quadraticCurveTo(-62,1,-42,22);p.moveTo(40,22);p.quadraticCurveTo(62,1,79,18)},null,ink,7);oval(-11,-17,25,10,light,null,0,-.1);x.restore()}
+  function mouth(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-94,0);p.quadraticCurveTo(-45,-25,0,-11);p.quadraticCurveTo(46,-25,94,0);p.quadraticCurveTo(0,78,-94,0);p.closePath()},'#e59a9d','#c47980',3.5);path(p=>{p.moveTo(-85,0);p.quadraticCurveTo(0,20,85,0)},null,'#aa6574',3.5);path(p=>{p.moveTo(-32,35);p.quadraticCurveTo(0,43,30,34)},null,'#ffd2bc',6);x.restore()}
+  function nose(a,b,s=1){x.save();x.translate(a,b);x.scale(s,s);path(p=>{p.moveTo(-18,-142);p.bezierCurveTo(-18,-81,-103,-21,-85,20);p.quadraticCurveTo(-58,54,0,43);p.quadraticCurveTo(60,56,85,20);p.bezierCurveTo(100,-12,28,-84,24,-143);p.quadraticCurveTo(4,-176,-18,-142)},'#f3a18d');path(p=>{p.moveTo(-5,-155);p.bezierCurveTo(-20,-75,-65,-17,-53,10);p.quadraticCurveTo(-11,43,50,9);p.quadraticCurveTo(53,-22,20,-70);p.quadraticCurveTo(7,-105,-5,-155);p.closePath()},'#ffd9b9');path(p=>{p.moveTo(-78,18);p.quadraticCurveTo(-62,1,-42,22);p.moveTo(40,22);p.quadraticCurveTo(62,1,79,18)},null,'#b87573',5);oval(-11,-17,25,10,light,null,0,-.1);x.restore()}
   x.fillStyle='#f3c2b6';x.fillRect(0,0,1000,1246);
   if(key==='LEFT EAR'){
    // Side of the same character: the concha and ear opening retain the playable coordinates.
@@ -363,6 +374,7 @@ void main(){
    }
   }
  }
- return{clamp,rng,blob,strand,tool,skin,paint,make,toonPhoto,toonCharacter,toonReaction,toonBlob,toonStrand};
+ return{clamp,rng,blob,strand,tool,skin,paint,make,toonPhoto,toonSafeSpot,toonCharacter,toonReaction,toonBlob,toonStrand};
 })();
+
 
