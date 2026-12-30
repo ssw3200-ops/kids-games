@@ -95,6 +95,27 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
  for(const [m,id,stage,type] of [['skin','hand',1,'black'],['skin','skin_basic_loop',1,'sebum'],['skin','skin_aqua',1,'black'],['skin','skin_aqua',1,'sebum'],['skin','skin_onyx_round',1,'sebum'],['skin','skin_onyx_oval',1,'sebum'],['skin','skin_onyx_micro',1,'black'],['skin','skin_onyx_fine',1,'black'],['skin','skin_onyx_hook',1,'black'],['skin','skin_onyx_tweezer',1,'black'],['skin','skin_vacuum',1,'any'],['skin','skin_pack',5,'black'],['ear','hand',1,'any'],['ear','ear_vacuum',1,'soft'],['ear','ear_gel',1,'soft'],['ear','ear_steel_narrow',1,'soft'],['ear','ear_steel_wide',1,'soft'],['ear','ear_steel_curve',1,'soft'],['ear','ear_steel_rings',1,'any'],['ear','ear_steel_spring',1,'any'],['ear','ear_steel_helix',1,'any'],['ear','ear_forceps',1,'black'],['ear','ear_spiral',1,'any'],['beard','beard_gold_flat',1,'any'],['beard','beard_gold_round',1,'any'],['beard','beard_gold_slant',1,'any'],['beard','beard_gold_point',1,'any'],['beard','hand',1,'any'],['beard','beard_basic_wax',3,'any']]){
   const result=await sim(m,id,stage,type);assert(result.started&&result.done&&result.paid&&result.held,JSON.stringify({m,id,result}));if((id==='skin_vacuum'||id==='skin_aqua')||id==='ear_vacuum')assert(result.vacuumCleared,JSON.stringify({m,id,result}))
  }
+ // Verify separately: continuous painted coverage, a single peel, real wide footprint, and camera-only drag.
+ await go('beard');const sugar=await ev(()=>{
+  wallet.points=10000;reset(8);applyGear('beard_wax');applyGear('beard_sugar');
+  const box=c.getBoundingClientRect(),event=(q)=>({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:73,preventDefault(){}});
+  const a=toScreen(targets[0].x,targets[0].y),b=toScreen(targets[1].x,targets[1].y),before=wallet.points;
+  start(event(a));move(event(b));letGo(event(b));const covered=sugarCovered().length,paintOnly=targets.every(t=>!t.done)&&wallet.points===before&&sugarPatch.ready;
+  drawSugarPatch(sugarPatch);start(event(a));move(event({x:a.x+70,y:a.y}));const removed=targets.filter(t=>t.done).length,paid=wallet.points>before;
+  if(held)drawHeld(.04);const after=wallet.points;letGo(event(a));if(held)drop();
+  return {covered,paintOnly,removed,paid,once:wallet.points===after,cleared:!sugarPatch};
+ });assert(sugar.covered>=2&&sugar.paintOnly&&sugar.removed===sugar.covered&&sugar.paid&&sugar.once&&sugar.cleared,JSON.stringify(sugar));
+ const strips=await ev(()=>{reset(15);applyGear('beard_basic_wax');const t=targets[0],a=stripGeometry(t),n=stripTargets(a,t).length;applyGear('beard_wax');const b=stripGeometry(t),m=stripTargets(b,t).length;return {area:b.w*b.h/(a.w*a.h),n,m,wide:b.wide}});
+ assert(strips.area>=3&&strips.wide&&strips.m>=strips.n,JSON.stringify(strips));
+ for(const m of ['skin','beard']){await go(m);const nav=await ev(()=>{
+  reset(3);zoomView();cam={...camTo};camTo=null;zoomView();cam={...camTo};camTo=null;
+  $('#panView').onclick();const old={...cam},box=c.getBoundingClientRect(),ev=(x,y)=>({clientX:box.left+x,clientY:box.top+y,pointerId:74,preventDefault(){}});
+  const before=wallet.points;start(ev(W/2,H/2));move(ev(W/2-45,H/2-70));letGo(ev(W/2-45,H/2-70));const moved=Math.hypot(cam.x-old.x,cam.y-old.y)>1,scale=cam.s===old.s;$('#panView').onclick();returnCamera();return {moved,scale,locked:viewLocked,stable:!camTo,paid:wallet.points!==before,done:targets.some(t=>t.done)};
+ });assert(nav.moved&&nav.scale&&nav.locked&&nav.stable&&!nav.paid&&!nav.done,JSON.stringify(nav))}
+ await go('skin');const speed=await ev(()=>{wallet.points=10000;const times={};for(const id of ['skin_vacuum','skin_aqua']){reset(17);applyGear(id);const t=targets[0],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:80,preventDefault(){}});let n=0;while(grab&&n<60){pull(.02);n++}times[id]=t.done?n*.02:99;if(held)drop()}return times});
+ assert(speed.skin_aqua<speed.skin_vacuum&&speed.skin_vacuum<=.6,JSON.stringify(speed));
+ await ev(()=>{wallet.points=10000;applyGear('skin_basic_loop');applyGear('skin_basic_tweezer');applyGear('skin_vacuum')});
+ for(const [g,yes,no] of [[0,'skin_basic_loop','skin_basic_tweezer'],[1,'skin_basic_tweezer','skin_basic_loop']]){await p.locator('[data-change-group="'+g+'"]').click();assert(await p.locator('#skinChoices [data-equipment-id="'+yes+'"]').isVisible());assert.equal(await p.locator('#skinChoices [data-equipment-id="'+no+'"]').count(),0);assert(await p.locator('#skinChoices [data-equipment-id="skin_vacuum"]').isVisible());await p.locator('#skinPickerClose').click()}
  // Visual modes, stage data growth and no impossible target coordinates.
  await go();await p.locator('[data-visual="toon"]').click();await go();assert.equal(await p.locator('[data-visual="toon"]').getAttribute('aria-pressed'),'true');
  for(const m of modes){await go(m);const data=await ev(()=>{reset(1);const short=targets.reduce((a,b)=>a+b.length,0)/targets.length;reset(17);const long=targets.reduce((a,b)=>a+b.length,0)/targets.length;return {short,long,art:Art.toonCharacter(characterKey(scene)).width}});assert(data.long>data.short&&data.art>0,JSON.stringify(data));await p.screenshot({path:'standalone-ui/toon-'+m+'.png'})}
