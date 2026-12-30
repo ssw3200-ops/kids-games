@@ -68,12 +68,12 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
    else if(id==='ear_vacuum'||id==='skin_vacuum'){}
    else if(mode==='skin'&&(id==='hand'||id==='skin_basic_loop'||id==='skin_brush')){if(i>30)grab.at={x:grab.from.x+Math.sin(i*.2)*76,y:grab.from.y}}
    else grab.at={x:grab.from.x+90,y:grab.from.y-30};
-   pull(.04)
+   pull(.04);if(grab&&(id==='skin_vacuum'||id==='ear_vacuum'))drawGrab(.04)
   }
-  const out={started:true,done:t.done,paid:wallet.points>before,held:!!held,combo:targets.filter(x=>x.done).length};if(held)drop();return out
+  const out={started:true,done:t.done,paid:wallet.points>before,held:!!held,combo:targets.filter(x=>x.done).length};if(held&&(id==='skin_vacuum'||id==='ear_vacuum')){const paid=wallet.points;for(let i=0;i<26&&held;i++)drawHeld(.04);out.vacuumCleared=!held&&wallet.points===paid}if(held)drop();return out
  },{id,stage,which})};
  for(const [m,id,stage,type] of [['skin','hand',1,'black'],['skin','skin_basic_loop',1,'sebum'],['skin','skin_vacuum',1,'any'],['skin','skin_pack',5,'black'],['ear','hand',1,'any'],['ear','ear_vacuum',1,'soft'],['ear','ear_gel',1,'soft'],['ear','ear_spiral',1,'any'],['beard','hand',1,'any'],['beard','beard_basic_wax',3,'any']]){
-  const result=await sim(m,id,stage,type);assert(result.started&&result.done&&result.paid&&result.held,JSON.stringify({m,id,result}))
+  const result=await sim(m,id,stage,type);assert(result.started&&result.done&&result.paid&&result.held,JSON.stringify({m,id,result}));if(id==='skin_vacuum'||id==='ear_vacuum')assert(result.vacuumCleared,JSON.stringify({m,id,result}))
  }
  // Visual modes, stage data growth and no impossible target coordinates.
  await go();await p.locator('[data-visual="toon"]').click();await go();assert.equal(await p.locator('[data-visual="toon"]').getAttribute('aria-pressed'),'true');
