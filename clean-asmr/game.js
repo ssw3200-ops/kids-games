@@ -293,9 +293,9 @@ function start(e){
  }
  let t=nearest(p);
  if(mode==='skin'){
-  if(selected===4&&isNose()&&inPack(p,packGeometry())){const target=targets.find(v=>!v.done&&v.type===1&&inPack(toScreen(v.x,v.y),packGeometry()));if(target){startTarget(target,p,e);return}}
-  const care=nearestCare(p);if(care&&(!t||Math.hypot(toScreen(care.x,care.y).x-p.x,toScreen(care.x,care.y).y-p.y)+2<Math.hypot(toScreen(t.x,t.y).x-p.x,toScreen(t.x,t.y).y-p.y))){startCare(e,p);return}
-  if(!t&&selected===4&&isNose()&&inPack(p,packGeometry()))t=targets.find(v=>!v.done&&v.type===1&&inPack(toScreen(v.x,v.y),packGeometry()))||null;
+  if(packPatch&&selected===4&&inPack(p,packGeometry())){const target=targets.find(v=>!v.done&&v.type===1&&inPack(toScreen(v.x,v.y),packGeometry()));if(target){startTarget(target,p,e);return}}
+  const care=nearestCare(p);if(care&&(!t||Math.hypot(toScreen(care.x,care.y).x-p.x,toScreen(care.x,care.y).y-p.y)<=Math.hypot(toScreen(t.x,t.y).x-p.x,toScreen(t.x,t.y).y-p.y))){startCare(e,p);return}
+  if(selected===4&&isNose()&&inPack(p,packGeometry()))t=targets.find(v=>!v.done&&v.type===1&&inPack(toScreen(v.x,v.y),packGeometry()))||t;
  }
  if(!t){if(photoNav()&&viewLocked){beginViewDrag(e,p);return}hint('눈에 보이는 대상을 선택하세요');return}
  startTarget(t,p,e);
