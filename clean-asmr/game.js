@@ -399,14 +399,15 @@ function linePoints(){ // the part already out, from the tool back to the pore
  const t=grab.t,a=tipAt(),b=rootAt(),n=14,full=t.p*t.length,slack=mode==='beard'?0:Math.sqrt(Math.max(0,full*full-a.d*a.d))*.27,side=t.seed%2?1:-1,sway=side*(slack+Math.sin(t.p*7+t.seed)*Math.min(7,full*.07)*(1-grab.strain)+(t.form==='curl'?Math.min(26,full*.24):0));
  return Array.from({length:n+1},(_,i)=>{const u=i/n,o=Math.sin(u*Math.PI)*sway;return{x:mix(a.x,b.x,u)-Math.sin(t.dir)*o,y:mix(a.y,b.y,u)+Math.cos(t.dir)*o}});
 }
+function missionSpecial(t,h){return mode==='skin'?Number(t.type===1):mode==='ear'?Number(!!t.type&&t.form!=='flake'):Number(mode==='beard'&&!h.strip)}
 function pop(){
  const k=grab,t=k.t,tip=tipAt(),pts=linePoints().map(q=>({...q,ox:q.x-Math.cos(t.dir)*3,oy:q.y-Math.sin(t.dir)*3}));
  t.p=1;t.done=true;t.doneAt=performance.now();
  recoil={x:t.x,y:t.y,dx:Math.cos(t.dir)*k.tent*1.5,dy:Math.sin(t.dir)*k.tent*1.5,reach:k.reach,age:0,press:0};
  held={t,s:cam.s,tip,root:rootAt(),ringBase:pressing()&&!handMode()?ringAt(k):null,ringCup:gearActive()?.id==='skin_cup',ringStyle:gearActive()?.skinArt,ring:pressing()&&!handMode(),hand:handMode(),earArt:earSpecial()?(gearActive()?.skinArt||earExtra.find(v=>v.slot===selected).art):null,pts,seg:t.length/14,id:k.id,from:k.at,at:k.at,angle:k.angle??0,age:0,swing:.5,spin:0,strip:mode==='beard'&&(selected===0||selected===2),sugar:mode==='beard'&&selected===2,skinArt:skinSpecial()?skinExtra.find(v=>v.slot===selected).art:null,packCenter:k.packCenter,batch:k.batch||[]};grab=null;
  c.addEventListener('pointermove',follow);
- const mm=specimenMM(t,t.length);best=Math.max(best,mm);let reward=toolReward(pointsFor(t,mm))+rareBonus(t),count=1;for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();const m=specimenMM(v,v.length);best=Math.max(best,m);reward+=toolReward(pointsFor(v,m))+rareBonus(v);count++}
- const missionReward=missionRemoval(count);reward+=missionReward;earn(reward);finishTutorial();
+ const mm=specimenMM(t,t.length);best=Math.max(best,mm);let reward=toolReward(pointsFor(t,mm))+rareBonus(t),count=1,special=missionSpecial(t,held);for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();const m=specimenMM(v,v.length);best=Math.max(best,m);reward+=toolReward(pointsFor(v,m))+rareBonus(v);count++;special+=missionSpecial(v,held)}
+ const missionReward=missionRemoval(count,special,mode);reward+=missionReward;earn(reward);finishTutorial();
  if(toon())comicPop={x:t.x,y:t.y,at:performance.now(),reward,seed:t.seed};else cleanFlash={x:t.x,y:t.y,at:performance.now(),reward,seed:t.seed};
  strain(0);sound(held.skinArt==='pack'?'waxpop':mode==='ear'?(t.form==='flake'?'crack':'waxpop'):mode==='beard'?(held.strip?'waxpop':'tick'):'pop');buzz(mode==='beard'&&!held.strip?[13,13,8]:[28,18,12]);update();saveStage();hint((held.skinArt==='vacuum'||held.skinArt==='aqua-vacuum'||held.earArt==='ear-vacuum'?'흡입 완료 · '+mm.toFixed(1)+'mm':count>1?count+(mode==='beard'?'가닥 제거':'개 제거'):mm.toFixed(1)+'mm 제거')+' · +'+reward+'P'+(missionReward?' (미션 +'+missionReward+'P)':''));
 }
@@ -475,8 +476,8 @@ try{
   wallet.lastGear=data.lastGear&&typeof data.lastGear==='object'?data.lastGear:{};
   wallet.completedRounds=data.completedRounds&&typeof data.completedRounds==='object'?data.completedRounds:{};
   wallet.tutorialSeen=data.tutorialSeen&&typeof data.tutorialSeen==='object'?data.tutorialSeen:{};
-  if(data.daily&&typeof data.daily.day==='string'){wallet.daily={day:data.daily.day,count:clamp(Math.floor(Number(data.daily.count)||0),0,10),paid:data.daily.paid===true,rounds:clamp(Math.floor(Number(data.daily.rounds)||0),0,3),roundPaid:data.daily.roundPaid===true}}
-  if(data.weekly&&typeof data.weekly.week==='string'){wallet.weekly={week:data.weekly.week,count:clamp(Math.floor(Number(data.weekly.count)||0),0,100),paid:data.weekly.paid===true,rounds:clamp(Math.floor(Number(data.weekly.rounds)||0),0,10),roundPaid:data.weekly.roundPaid===true}}
+  if(data.daily&&typeof data.daily.day==='string'){wallet.daily={day:data.daily.day,count:clamp(Math.floor(Number(data.daily.count)||0),0,10),paid:data.daily.paid===true,rounds:clamp(Math.floor(Number(data.daily.rounds)||0),0,3),roundPaid:data.daily.roundPaid===true,byMode:data.daily.byMode&&typeof data.daily.byMode==='object'?data.daily.byMode:{}}}
+  if(data.weekly&&typeof data.weekly.week==='string'){wallet.weekly={week:data.weekly.week,count:clamp(Math.floor(Number(data.weekly.count)||0),0,100),paid:data.weekly.paid===true,rounds:clamp(Math.floor(Number(data.weekly.rounds)||0),0,10),roundPaid:data.weekly.roundPaid===true,byMode:data.weekly.byMode&&typeof data.weekly.byMode==='object'?data.weekly.byMode:{}}}
   if(data.progression!==2){
    // Keep tools previously free for established players, not fresh empty wallets.
    const established=wallet.points>0||wallet.owned.length>0||['skin','ear','beard'].some(m=>localStorage.getItem('seailab.cleanAsmr.'+m));
@@ -518,31 +519,62 @@ function toolReward(base,item=equippedTool()){return base+toolBonus(item)}
 function equipGroup(g){if(g!==0&&g!==1)return;wallet.activeGroup[mode]=g;renderTools();walletSave();}
 const DAILY_GOAL=10,DAILY_REWARD=20;
 const MISSION_RULES={daily:[{key:'count',paid:'paid',goal:DAILY_GOAL,reward:DAILY_REWARD,title:'10개 제거하기',detail:'모든 게임의 제거 횟수 합산'},{key:'rounds',paid:'roundPaid',goal:3,reward:45,title:'스테이지 3개 완료',detail:'모든 게임의 완료 스테이지 합산'}],weekly:[{key:'count',paid:'paid',goal:100,reward:150,title:'100개 제거하기',detail:'모든 게임의 제거 횟수 합산'},{key:'rounds',paid:'roundPaid',goal:10,reward:180,title:'스테이지 10개 완료',detail:'모든 게임의 완료 스테이지 합산'}]};
-let missionTab='daily';
+const MISSION_MODES=['skin','ear','beard'],MISSION_MODE_NAMES={common:'공통',skin:'피지',ear:'귀지',beard:'수염'};
+const modeMissionRules=(noun,special,goals,rewards)=>[
+ {key:'count',paid:'paid',goal:goals[0],reward:rewards[0],title:noun+' '+goals[0]+(noun==='수염'?'가닥':'개')+' 제거',detail:noun+' 게임에서 제거한 개수'},
+ {key:'special',paid:'specialPaid',goal:goals[1],reward:rewards[1],title:special+' '+goals[1]+(noun==='수염'?'가닥':'개')+' 제거',detail:noun==='수염'?'맨손 또는 핀셋으로 한 가닥씩 제거':special+'만 별도 집계'},
+ {key:'rounds',paid:'roundPaid',goal:goals[2],reward:rewards[2],title:'스테이지 '+goals[2]+'개 완료',detail:noun+' 게임에서 완료한 스테이지'}
+];
+const GENRE_MISSIONS={
+ daily:{skin:modeMissionRules('피지','블랙헤드',[35,15,4],[45,40,60]),ear:modeMissionRules('귀지','단단한 귀지',[30,12,4],[45,40,60]),beard:modeMissionRules('수염','정밀 수염',[60,25,4],[45,40,60])},
+ weekly:{skin:modeMissionRules('피지','블랙헤드',[200,90,18],[230,200,280]),ear:modeMissionRules('귀지','단단한 귀지',[180,70,18],[230,200,280]),beard:modeMissionRules('수염','정밀 수염',[350,140,18],[230,200,280])}
+};
+let missionTab='daily',missionMode='common';
+function missionRules(period,m='common'){return m==='common'?MISSION_RULES[period]:GENRE_MISSIONS[period][m]}
+function missionState(period,m='common'){
+ const state=wallet[period];if(m==='common')return state;
+ if(!state.byMode||typeof state.byMode!=='object')state.byMode={};
+ if(!state.byMode[m]||typeof state.byMode[m]!=='object')state.byMode[m]={};
+ return state.byMode[m];
+}
+
 function dateKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function localDay(d=new Date()){return dateKey(d)}
 function localWeek(d=new Date()){const monday=new Date(d.getFullYear(),d.getMonth(),d.getDate());monday.setDate(monday.getDate()-(monday.getDay()+6)%7);return dateKey(monday)}
 function refreshDaily(){const day=localDay();if(wallet.daily.day!==day)wallet.daily={day,count:0,paid:false,rounds:0,roundPaid:false};}
 function refreshWeekly(){const week=localWeek();if(wallet.weekly.week!==week)wallet.weekly={week,count:0,paid:false,rounds:0,roundPaid:false};}
-function progressMission(period,index,count){const rule=MISSION_RULES[period][index],state=wallet[period];if(state[rule.paid])return 0;state[rule.key]=Math.min(rule.goal,(Number(state[rule.key])||0)+Math.max(0,Math.floor(Number(count)||0)));if(state[rule.key]<rule.goal)return 0;state[rule.paid]=true;return rule.reward}
+function progressMission(period,index,count,m='common'){const rule=missionRules(period,m)[index],state=missionState(period,m);if(state[rule.paid])return 0;state[rule.key]=Math.min(rule.goal,(Number(state[rule.key])||0)+Math.max(0,Math.floor(Number(count)||0)));if(state[rule.key]<rule.goal)return 0;state[rule.paid]=true;return rule.reward}
 function dailyBonus(count){refreshDaily();return progressMission('daily',0,count)}
-function missionRemoval(count){refreshWeekly();return dailyBonus(count)+progressMission('weekly',0,count)}
-function missionRound(){refreshDaily();refreshWeekly();return progressMission('daily',1,1)+progressMission('weekly',1,1)}
-function missionCompleted(period){return MISSION_RULES[period].filter(r=>wallet[period][r.paid]).length}
+function missionRemoval(count,special=0,m=null){
+ refreshWeekly();let reward=dailyBonus(count)+progressMission('weekly',0,count);
+ if(MISSION_MODES.includes(m))for(const period of ['daily','weekly'])reward+=progressMission(period,0,count,m)+progressMission(period,1,Math.min(count,special),m);
+ return reward
+}
+function missionRound(m=null){
+ refreshDaily();refreshWeekly();let reward=progressMission('daily',1,1)+progressMission('weekly',1,1);
+ if(MISSION_MODES.includes(m))for(const period of ['daily','weekly'])reward+=progressMission(period,2,1,m);
+ return reward
+}
+function missionCompleted(period,m='common'){const state=missionState(period,m);return missionRules(period,m).filter(r=>state[r.paid]===true).length}
+function missionTotal(period){return ['common',...MISSION_MODES].reduce((n,m)=>n+missionRules(period,m).length,0)}
+function allMissionCompleted(period){return ['common',...MISSION_MODES].reduce((n,m)=>n+missionCompleted(period,m),0)}
+
 function syncDaily(){
  refreshDaily();refreshWeekly();
- const progress=$('#dailyProgress');if(progress)progress.textContent=missionCompleted('daily')+' / 2 완료';const fill=$('#dailyFill');if(fill)fill.style.width=(missionCompleted('daily')/2*100)+'%';
- const missionButton=$('#gameMission');if(missionButton){missionButton.classList.toggle('missions-done',missionCompleted('daily')===2);missionButton.setAttribute('aria-label','미션 · 오늘 '+missionCompleted('daily')+' / 2 완료')}
+ const all=allMissionCompleted('daily'),total=missionTotal('daily'),progress=$('#dailyProgress');if(progress)progress.textContent=all+' / '+total+' 완료';const fill=$('#dailyFill');if(fill)fill.style.width=(all/total*100)+'%';
+ const missionButton=$('#gameMission');if(missionButton){const done=missionCompleted('daily',mode),limit=missionRules('daily',mode).length;missionButton.classList.toggle('missions-done',done===limit);missionButton.setAttribute('aria-label','미션 · 오늘 '+done+' / '+limit+' 완료')}
  if(!$('#missionView').hidden)renderMissions();
 }
 function walletSave(){syncDaily();try{localStorage.setItem(WALLET_KEY,JSON.stringify(wallet))}catch{}document.querySelectorAll('.wallet-points').forEach(v=>v.textContent=wallet.points.toLocaleString('en-US'))}
 function renderMissions(){
- const period=missionTab,rules=MISSION_RULES[period],state=wallet[period];
+ const period=missionTab,rules=missionRules(period,missionMode),state=missionState(period,missionMode);
  $('#missionPeriod').textContent=period==='daily'?'매일 자정 초기화':'매주 월요일 자정 초기화';
- $('#missionSummary').textContent=missionCompleted(period)+' / '+rules.length+' 완료';
+ $('#missionSummary').textContent=missionCompleted(period,missionMode)+' / '+rules.length+' 완료';
  const earned=rules.reduce((sum,r)=>sum+(state[r.paid]?r.reward:0),0);
  $('#missionEarned').textContent=earned+'P / '+rules.reduce((sum,r)=>sum+r.reward,0)+'P';
  for(const name of ['daily','weekly'])$('#mission'+(name==='daily'?'Daily':'Weekly')).setAttribute('aria-pressed',String(name===period));
+ document.querySelectorAll('[data-mission-mode]').forEach(btn=>{btn.setAttribute('aria-pressed',String(btn.dataset.missionMode===missionMode));const b=btn.querySelector('small');if(b)b.textContent=missionCompleted(period,btn.dataset.missionMode)+'/'+missionRules(period,btn.dataset.missionMode).length});
+ $('#missionCard3').hidden=rules.length<3;
  rules.forEach((r,i)=>{const n=i+1,v=state[r.paid]?r.goal:Math.min(r.goal,Number(state[r.key])||0);
   $('#missionTitle'+n).textContent=r.title;$('#missionDetail'+n).textContent=r.detail;
   $('#missionReward'+n).textContent='+'+r.reward+'P';$('#missionCount'+n).textContent=v+' / '+r.goal;
@@ -552,11 +584,11 @@ function renderMissions(){
 }
 function openMissions(){
  if(isPlaying){letGo();if(held)drop();if(grab||hairGrab||rupture||rollAnim)return;closeSkinPicker()}
- missionTab='daily';$('#missionView').hidden=false;walletSave();$('#closeMission').focus({preventScroll:true})
+ missionTab='daily';missionMode=isPlaying?mode:'common';$('#missionView').hidden=false;walletSave();$('#closeMission').focus({preventScroll:true})
 }
 function closeMissions(){$('#missionView').hidden=true;$(isPlaying?'#gameMission':'#menuMission').focus()}
 function roundBonus(m,l){return l===1?({skin:35,ear:35,beard:12}[m]):m==='beard'?8+Math.min(l,10):12+Math.min(l,10)}
-function grantRound(){if((Number(wallet.completedRounds[mode])||0)>=level)return 0;wallet.completedRounds[mode]=level;roundAward=roundBonus(mode,level);roundMissionAward=missionRound();earn(roundAward+roundMissionAward);return roundAward;}
+function grantRound(){if((Number(wallet.completedRounds[mode])||0)>=level)return 0;wallet.completedRounds[mode]=level;roundAward=roundBonus(mode,level);roundMissionAward=missionRound(mode);earn(roundAward+roundMissionAward);return roundAward;}
 function rareBonus(t){return t.rare?(mode==='beard'?6:12):0}
 function syncTutorial(){
  tutorialActive=level===1&&!wallet.tutorialSeen[mode]&&!targets.some(t=>t.done);
@@ -608,13 +640,13 @@ function renderTools(){
  });
  document.querySelectorAll('[data-change-group]').forEach(v=>v.onclick=()=>openSkinPicker(Number(v.dataset.changeGroup)));
 }
-function applyGear(id){
- const item=GEAR.find(i=>i.id===id);if(!item)return false;
+function applyGear(id,group=null){
+ const item=GEAR.find(i=>i.id===id);if(!item||group!==null&&!groupsFor(item).includes(group))return false;
  if(!owned(id)){if(item.requires&&!owned(item.requires)||wallet.points<item.price)return false;wallet.points-=item.price;wallet.owned.push(id)}
  if(gearSlot(item)!==undefined){
-  const m=item.mode,allowed=groupsFor(item),g=allowed.includes(groupNow(m))?groupNow(m):allowed[0],slots=loadout(m);
+  const m=item.mode,allowed=groupsFor(item),g=group!==null?group:allowed.includes(groupNow(m))?groupNow(m):allowed[0],slots=loadout(m);
   // Shared equipment can be equipped to the other category via its own picker.
-  slots[g]=id;for(const other of allowed)if(!slots[other])slots[other]=id;wallet.loadout[m]=slots;wallet.activeGroup[m]=g;wallet.lastGear[m]=id;
+  slots[g]=id;if(group===null)for(const other of allowed)if(!slots[other])slots[other]=id;wallet.loadout[m]=slots;wallet.activeGroup[m]=g;wallet.lastGear[m]=id;
   if(item.tool!==undefined)wallet.equipped[m+'_'+item.tool]=id;
  }
  if(mode==='ear'&&isPlaying)Canal.setLight(lightTier());if(isPlaying){renderTools();if(tutorialActive)syncTutorial();hint(gameInstruction())}walletSave();return true;
@@ -625,19 +657,19 @@ const SHOP_TYPES={skin:'피지',ear:'귀지',beard:'수염'};
 let shopFilter=mode;
 const shopText=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
 function shopArt(item){const i=item.atlas??GEAR.indexOf(item),a=shopText('div','gear-art'+(item.id==='beard_sugar'?' sugar-art':''));a.style.setProperty('--gear-pos',(i%3*50)+'% '+(Math.floor(i/3)*50)+'%');if(item.skinArt){a.style.backgroundImage='url('+skinIcon(item.skinArt)+')';a.style.backgroundSize='cover';a.style.backgroundPosition='center'}a.setAttribute('role','img');a.setAttribute('aria-label',item.name+' 장비 일러스트');return a}
-function gearStatus(item){
- const have=owned(item.id),equip=have&&gearSlot(item)!==undefined&&loadout(item.mode).includes(item.id);
+function gearStatus(item,group=null){
+ const have=owned(item.id),equip=have&&gearSlot(item)!==undefined&&(group===null?loadout(item.mode).includes(item.id):loadout(item.mode)[group]===item.id);
  const blocked=!!item.requires&&!owned(item.requires),missing=Math.max(0,item.price-wallet.points);
  return {have,equip,blocked,missing,available:!have&&!blocked&&missing===0};
 }
-function shopAction(item,s,featured=false){
+function shopAction(item,s,featured=false,group=null){
  const btn=shopText('button','shop-action'+(s.have?' is-owned':''));
- btn.type='button';btn.dataset.gearId=item.id;
+ btn.type='button';btn.dataset.gearId=item.id;if(group!==null)btn.dataset.shopGroup=String(group);
  const packUnavailable=item.id==='skin_pack'&&mode==='skin'&&!isNose();
  btn.textContent=s.have?(packUnavailable?'코 라운드 전용':gearSlot(item)===undefined?'해금 완료':s.equip?'장착 중':'장착'):s.blocked?'선행 장비 필요':s.missing>0?(featured?'포인트 모으기':'포인트 부족'):'구매하기';
  btn.disabled=s.have?(packUnavailable||gearSlot(item)===undefined||s.equip):s.blocked||s.missing>0;
  btn.setAttribute('aria-label',item.name+' '+btn.textContent);
- btn.onclick=()=>{if(applyGear(item.id)){const msg=$('#shopMessage');msg.textContent=s.have?'장비 설정을 변경했어요.':item.name+' 획득 완료!'+(packUnavailable?' 코 라운드에서 사용할 수 있어요.':'');renderShop();window.clearTimeout(shopMessageTimer);shopMessageTimer=window.setTimeout(()=>{msg.textContent=''},3200)}};
+ btn.onclick=()=>{if(applyGear(item.id,group)){const msg=$('#shopMessage');msg.textContent=s.have?'장비 설정을 변경했어요.':item.name+' 획득 완료!'+(packUnavailable?' 코 라운드에서 사용할 수 있어요.':'');renderShop();window.clearTimeout(shopMessageTimer);shopMessageTimer=window.setTimeout(()=>{msg.textContent=''},3200)}};
  return btn;
 }
 let shopMessageTimer=0;
@@ -654,25 +686,39 @@ function renderShopFeature(items){
  else copy.append(shopAction(item,s,true));
  box.append(copy,shopArt(item));
 }
+function shopCard(item,group=null){
+ const s=gearStatus(item,group),card=shopText('article','shop-card'+(s.have?' has-item':''));
+ card.dataset.gear=item.id;if(group!==null)card.dataset.shopGroup=String(group);
+ const art=shopArt(item),shared=groupsFor(item).length===2,label=s.equip?'장착 중':s.have?'보유 중':shared?'공용 장비':item.requires?'업그레이드':'';if(label)art.append(shopText('span','gear-tag'+(s.have?' owned':''),label));
+ const info=shopText('div','shop-info'),name=shopText('strong','',item.name),desc=shopText('small','',item.desc+(gearSlot(item)!==undefined?' · 제거당 +'+toolBonus(item)+'P · 저항 '+Math.round((1-toolEase(item))*100)+'% 감소':''));
+ const priceLine=shopText('div','shop-price-line');const price=shopText('span','shop-price',s.have?'보유':String(item.price));if(!s.have)price.append(shopText('span','',' P'));
+ const req=GEAR.find(g=>g.id===item.requires);
+ const state=shopText('span','shop-state'+(s.available?' ready':''),s.equip?'장착 중':s.have?'구매 완료':s.blocked?(req?req.name+' 필요':'선행 장비 필요'):s.missing>0?s.missing+'P 부족':'구매 가능');
+ priceLine.append(price,state);info.append(name,desc,priceLine,shopAction(item,s,false,group));
+ card.append(art,info);return card
+}
+function shopColumns(items,m){
+ return [0,1].map(g=>items.filter(item=>item.mode===m&&groupsFor(item).includes(g)).sort((a,b)=>a.price-b.price))
+}
 function renderShop(){
  walletSave();
- const list=$('#shopList'),items=GEAR.filter(item=>shopFilter==='all'||(shopFilter==='owned'?owned(item.id):item.mode===shopFilter));
+ const list=$('#shopList'),items=GEAR.filter(item=>shopFilter==='all'||(shopFilter==='owned'?owned(item.id):item.mode===shopFilter)),grouped=!!GROUPS[shopFilter];
  $('#shopOwnedCount').textContent=items.filter(g=>owned(g.id)).length+' / '+items.length;
  $('#shopCategory').textContent=SHOP_CATEGORIES[shopFilter];$('#shopCount').textContent=items.length+'종';
  document.querySelectorAll('[data-shop-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.shopFilter===shopFilter)));
- renderShopFeature(items);
- list.replaceChildren();
+ if(grouped){$('#shopFeature').hidden=true;$('#shopFeature').replaceChildren()}else renderShopFeature(items);
+ list.replaceChildren();list.classList.toggle('shop-grouped',grouped);
  if(!items.length){list.append(shopText('div','shop-empty','아직 보유한 장비가 없어요. 플레이하면서 포인트를 모아 첫 장비를 획득해 보세요!'));return}
- for(const item of items){
-  const s=gearStatus(item),card=shopText('article','shop-card'+(s.have?' has-item':''));
-  card.dataset.gear=item.id;const art=shopArt(item);art.append(shopText('span','gear-tag'+(s.have?' owned':''),s.equip?'장착 중':s.have?'보유 중':SHOP_TYPES[item.mode]+(item.requires?' · 업그레이드':'')));
-  const info=shopText('div','shop-info'),name=shopText('strong','',item.name),desc=shopText('small','',item.desc+(gearSlot(item)!==undefined?' · 제거당 +'+toolBonus(item)+'P · 저항 '+Math.round((1-toolEase(item))*100)+'% 감소':''));
-  const priceLine=shopText('div','shop-price-line');const price=shopText('span','shop-price',s.have?'보유':String(item.price));if(!s.have)price.append(shopText('span','',' P'));
-  const req=GEAR.find(g=>g.id===item.requires);
-  const state=shopText('span','shop-state'+(s.available?' ready':''),s.equip?'장착 중':s.have?'구매 완료':s.blocked?(req?req.name+' 필요':'선행 장비 필요'):s.missing>0?s.missing+'P 부족':'구매 가능');
-  priceLine.append(price,state);info.append(name,desc,priceLine,shopAction(item,s));
-  card.append(art,info);list.append(card);
+ if(!grouped){for(const item of items)list.append(shopCard(item));return}
+ const columns=shopColumns(items,shopFilter);
+ for(let g=0;g<2;g++){
+  const section=shopText('section','shop-group');section.dataset.shopColumn=String(g);
+  const heading=shopText('header','shop-group-head'),title=shopText('h3','',GROUPS[shopFilter][g]),n=shopText('small','',columns[g].length+'종');
+  heading.append(title,n);section.append(heading);
+  const cards=shopText('div','shop-group-cards');for(const item of columns[g])cards.append(shopCard(item,g));section.append(cards);list.append(section)
  }
+ const utility=items.filter(item=>!groupsFor(item).length);
+ if(utility.length){const section=shopText('section','shop-utility');const heading=shopText('header','shop-group-head');heading.append(shopText('h3','','공용 조명'),shopText('small','',utility.length+'종'));section.append(heading);const cards=shopText('div','shop-group-cards');for(const item of utility.sort((a,b)=>a.price-b.price))cards.append(shopCard(item));section.append(cards);list.append(section)}
 }
 function openShop(){
  if(!isPlaying)return;letGo();if(held)drop();if(grab||hairGrab||rupture||rollAnim)return;closeSkinPicker();
@@ -687,6 +733,7 @@ $('#closeMission').onclick=closeMissions;
 $('#missionView').onclick=e=>{if(e.target===$('#missionView'))closeMissions()};
 $('#missionDaily').onclick=()=>{missionTab='daily';walletSave()};
 $('#missionWeekly').onclick=()=>{missionTab='weekly';walletSave()};
+document.querySelectorAll('[data-mission-mode]').forEach(btn=>btn.onclick=()=>{missionMode=btn.dataset.missionMode;walletSave()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)walletSave()});
 if(typeof setInterval==='function')setInterval(()=>{if(wallet.daily.day!==localDay()||wallet.weekly.week!==localWeek())walletSave()},30000);
 walletSave();
