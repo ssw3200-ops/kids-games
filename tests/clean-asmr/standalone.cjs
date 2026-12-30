@@ -7,8 +7,12 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
  const p=await b.newPage({viewport:{width:432,height:768},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  const errs=[];p.on('pageerror',e=>errs.push(e.message));fs.mkdirSync('standalone-ui',{recursive:true});
  const modes=['skin','ear','beard'],counts={skin:16,ear:19,beard:9};
- const go=async(m='')=>{await p.goto(url+(m?'?mode='+m:''));await p.locator('#boot').waitFor({state:'hidden'});};
+ const go=async(m='',beta=false)=>{await p.goto(url+(m?'?mode='+m:''));await p.locator('#boot').waitFor({state:'hidden'});if(!beta)await p.evaluate(()=>{openTest=false;if(isPlaying){renderTools();walletSave()}});};
  const ev=(fn,arg)=>p.evaluate(fn,arg);
+ await go('',true);assert(await p.locator('.test-note').isVisible());assert.equal(await ev(()=>GEAR.filter(item=>owned(item.id)).length),44);
+ for(const m of modes){await go(m,true);const free=await ev(()=>{const before=wallet.points,stored=wallet.owned.length;const list=GEAR.filter(g=>g.mode===mode);return {n:list.length,all:list.every(g=>applyGear(g.id)),points:wallet.points===before,records:wallet.owned.length===stored}});assert(free.all&&free.points&&free.records&&free.n===counts[m],JSON.stringify(free))}
+ // Reset the beta's temporary equipment selection before checking normal purchase logic.
+ await ev(()=>{wallet.loadout={};wallet.activeGroup={};wallet.lastGear={};wallet.activeGear={};wallet.equipped={};walletSave()});
  await go();assert.match(await p.locator('.menu-brand h1').innerText(),/쏙싹/);
  assert.equal(await p.locator('#menuShop').count(),0);assert.equal(await p.locator('a[href="../"]').count(),0);
  assert(await p.locator('#dailyProgress').isVisible());await p.screenshot({path:'standalone-ui/home.png'});
@@ -116,8 +120,21 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
  assert(speed.skin_aqua<speed.skin_vacuum&&speed.skin_vacuum<=.6,JSON.stringify(speed));
  await ev(()=>{wallet.points=10000;applyGear('skin_basic_loop');applyGear('skin_basic_tweezer');applyGear('skin_vacuum')});
  for(const [g,yes,no] of [[0,'skin_basic_loop','skin_basic_tweezer'],[1,'skin_basic_tweezer','skin_basic_loop']]){await p.locator('[data-change-group="'+g+'"]').click();assert(await p.locator('#skinChoices [data-equipment-id="'+yes+'"]').isVisible());assert.equal(await p.locator('#skinChoices [data-equipment-id="'+no+'"]').count(),0);assert(await p.locator('#skinChoices [data-equipment-id="skin_vacuum"]').isVisible());await p.locator('#skinPickerClose').click()}
+ // A single pointer must explore, contact, extract, and resume without a second tap.
+ await go('ear');const oneTouch=await ev(()=>{
+  wallet.points=10000;wallet.loadout.ear=[null,null];reset(1);enter();diveAge=1;travel(.016,performance.now());
+  const t=targets.find(t=>t.seen>.4&&t.near<3.2&&t.x>15&&t.x<W-15&&t.y>15&&t.y<H-15),q=toScreen(t.x,t.y);
+  const blank=[{x:W*.5,y:H*.9},{x:W*.1,y:H*.5},{x:W*.9,y:H*.5},{x:W*.5,y:H*.1}].find(p=>!earContact(p)),box=c.getBoundingClientRect(),e=p=>({clientX:box.left+p.x,clientY:box.top+p.y,pointerId:91,preventDefault(){}});
+  const before=wallet.points;start(e(blank));const exploring=!!explore&&!grab;move(e(q));const attached=!!grab&&grab.t===t,stable=cam.s===1&&!camTo;
+  for(let i=0;i<100&&grab;i++){move(e({x:q.x+85,y:q.y+55}));pull(.04)}const success=t.done&&wallet.points>before;
+  for(let i=0;i<25&&held;i++)drawHeld(.04);const continuous=!!explore;letGo(e(q));return{exploring,attached,stable,success,continuous,released:!explore&&!earPointer};
+ });assert(Object.values(oneTouch).every(Boolean),JSON.stringify(oneTouch));
+ // Skin region variety, stable target counts, and a guaranteed nose blackhead cluster.
+ await go('skin',true);const skinScenes=await ev(()=>{const data=[];for(const visual of ['real','toon']){preferences.visual=visual;for(let lv=1;lv<=40;lv++){reset(lv);data.push({visual,lv,region:scene.region,total,blackheads:targets.filter(t=>t.type===1).length,nose:isNose()})}}return data});assert.equal(new Set(skinScenes.map(x=>x.region)).size,8);assert(skinScenes.every(x=>x.total===Math.min(8+x.lv*2,24)&&(!x.nose||x.blackheads>=5)));
+ await ev(()=>{preferences.visual='real';reset(1);savePreferences()});
  // Visual modes, stage data growth and no impossible target coordinates.
  await go();await p.locator('[data-visual="toon"]').click();await go();assert.equal(await p.locator('[data-visual="toon"]').getAttribute('aria-pressed'),'true');
+ for(const m of ['skin','beard']){await go(m);const unsafe=await ev(()=>{let n=0;for(let lv=1;lv<=40;lv++){reset(lv);const [pw,ph]=photoSize();for(const t of targets)if(!Art.toonSafeSpot(characterKey(scene),scene.flip?pw-t.x:t.x,t.y,pw,ph,Math.max(15,t.r+12)))n++}return n});assert.equal(unsafe,0);assert(await p.locator('#toonLegend').isVisible())}
  for(const m of modes){await go(m);const data=await ev(()=>{reset(1);const short=targets.reduce((a,b)=>a+b.length,0)/targets.length;reset(17);const long=targets.reduce((a,b)=>a+b.length,0)/targets.length;return {short,long,art:Art.toonCharacter(characterKey(scene)).width}});assert(data.long>data.short&&data.art>0,JSON.stringify(data));await p.screenshot({path:'standalone-ui/toon-'+m+'.png'})}
  assert.deepEqual(errs,[]);console.log('PASS: 18 responsive layouts, tutorial, 44 gear mode shops, touch squeeze, first-stage economy, daily/rare, purchases/restore and gestures.');
  await b.close();server.close()

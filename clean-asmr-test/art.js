@@ -40,7 +40,7 @@ const Art=(()=>{
   if(name.startsWith('FOREHEAD'))return Y>318+n&&Y<1110-n;
   if(name.startsWith('CHIN'))return Y>217+n;
   if(name.startsWith('CHEEK'))return Y>310+n&&!near(325,570,119,41)&&!near(340,1124,117,43)&&!near(735,262,118,82)&&!near(246,262,100,75);
-  return Y>305+n&&!near(477,663,157,48)&&!near(500,1121,152,59)&&!near(188,235,118,83)&&!near(790,235,118,83);
+  return Y>305+n&&!near(370,663,43,23)&&!near(584,663,43,23)&&!near(500,1121,152,59)&&!near(188,235,118,83)&&!near(790,235,118,83);
  }
  const characterCache=new Map();
  function toonCharacter(name){
