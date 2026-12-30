@@ -228,30 +228,66 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 @media(max-width:350px){#gameView .game-score{gap:5px;padding:5px 6px}#gameView .score-value small{display:none}#gameView .game-score strong{font-size:19px}.level-value{padding-left:5px}.level-value b{font-size:16px}#gameView .loadout-card{grid-template-columns:minmax(0,1fr) 44px}#gameView .loadout-card .tool-change{width:44px}#gameView .loadout-card .tool .tool-art{width:27px;height:27px;flex-basis:27px}}
 @media(orientation:landscape) and (max-height:600px){#gameView .skin-loadout{grid-template-columns:1fr;gap:5px}#gameView .loadout-card .tool{min-height:48px}#gameView .game-score{flex-direction:column;gap:2px;padding:4px 6px;justify-content:center;flex:1}.level-value{padding:0;border:0;gap:4px}.level-value b{font-size:12px}.score-value{gap:2px}#gameView .game-score strong{font-size:16px}}
 .skin-choice:disabled{opacity:.5}
+
+/* Compact mission access, without narrowing the actual game canvas. */
+#gameView>header .game-mission{display:grid;place-items:center;flex-shrink:0;width:48px;height:48px;min-height:48px;padding:0;border:1px solid #b4d6cd65;border-radius:13px;font-size:13px;font-weight:800;background:#26493e;color:#e3f0e0}
+#gameView>header .game-mission.missions-done{border-color:#d6c68b;color:#f4da99}
+#gameView>header .home-control,#closeShop,#closeSettings,#closeMission{display:grid;place-items:center;padding:0;line-height:1}
+#gameView>header .home-control svg,#closeShop svg,#closeSettings svg,#closeMission svg{display:block;flex:none}
+.shop-topbar .shop-x,#closeSettings{width:44px;height:44px;flex:0 0 44px}
+.daily-mission{width:100%;text-align:left}.daily-mission .daily-preview-copy{margin:0}.daily-mission .daily-right{margin:0}.daily-mission .daily-track{margin-top:6px}
+.mission-overlay{position:fixed;inset:0;z-index:24;display:grid;place-items:center;background:#071611bd;padding:12px;overflow:auto;overscroll-behavior:contain}
+.mission-overlay[hidden]{display:none}
+.mission-sheet{width:min(100%,460px);max-height:calc(100dvh - 24px);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px;border:1px solid #a6c1aa66;border-radius:22px;background:linear-gradient(155deg,#29483b,#162c26);box-shadow:0 18px 55px #0008}
+.mission-head{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center}
+.mission-head h2{font-size:22px;margin:0}.mission-head button{width:44px;height:44px;border-radius:12px;background:#ffffff0d}
+.mission-balance{text-align:right}.mission-balance small{display:block;font-size:11px;color:#bfd0c1}.mission-balance strong{color:#f4d696;font-size:18px;white-space:nowrap}
+.mission-tabs{display:flex;gap:5px;padding:4px;border-radius:12px;background:#10241e}
+.mission-tabs button{flex:1;min-height:43px;border:0;border-radius:9px;background:transparent;color:#b8ccbf;font-weight:750;font-size:14px}
+.mission-tabs button[aria-pressed=true]{background:#dde9d7;color:#203c2d}
+.mission-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 2px}
+.mission-summary>div{display:flex;flex-direction:column;gap:5px}.mission-summary>div:last-child{text-align:right}
+.mission-summary span{font-size:11px;color:#b0c6b9}.mission-summary strong{font-size:16px;color:#e7f0e0}.mission-summary>div:last-child strong{color:#f1d49a}
+.mission-list{display:grid;gap:9px}.mission-card{border:1px solid #a9c4ae3d;background:#284339;border-radius:15px;padding:14px;min-width:0}
+.mission-card.complete{border-color:#d4bc7975;background:#354738}
+.mission-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.mission-card h3{margin:0;font-size:16px}.mission-card p{margin:4px 0 0;color:#b6cabb;font-size:11px}
+.mission-reward{font-size:17px;color:#f4d393;white-space:nowrap}.mission-progress-copy{display:flex;justify-content:space-between;font-size:12px;color:#becec0;margin:14px 0 6px}.mission-progress-copy b{font-variant-numeric:tabular-nums;color:#f0f4e8}.mission-card.complete .mission-progress-copy span{color:#f0d394;font-weight:750}
+.mission-track{height:7px;background:#122a21;border-radius:9px;overflow:hidden}.mission-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#92c6a9,#ead29a);border-radius:9px}
+.mission-note{font-size:11px;line-height:1.5;text-align:center;margin:0;color:#b3c7b9}
+@media(max-width:390px){#gameView .game-top-actions{gap:4px}#gameView>header.play-top{gap:4px}#gameView>header .game-shop{min-width:45px;padding:6px;font-size:12px}#gameView>header .game-mission{width:45px;font-size:12px}#gameView .score-value small{display:none}#gameView .game-score{gap:5px;padding:5px 6px}#gameView .game-score strong{font-size:17px}.level-value{padding-left:5px}.level-value b{font-size:15px}}
+@media(orientation:landscape) and (max-height:600px){
+ #gameView>header.play-top{display:grid;grid-template-columns:48px minmax(0,1fr);gap:4px}
+ #gameView .game-top-actions{display:contents}
+ #gameView .game-score{grid-column:2;grid-row:1;flex-direction:row;justify-content:space-between;min-height:48px;padding:4px 6px;gap:3px}
+ #gameView .game-score strong{font-size:14px}.level-value{flex-direction:column;gap:0}.level-value b{font-size:13px}
+ #gameView>header .game-mission{grid-column:1;grid-row:2;width:48px;min-height:44px;height:44px}
+ #gameView>header .game-shop{grid-column:2;grid-row:2;min-height:48px;width:100%}
+ .mission-sheet{gap:9px;padding:12px}.mission-list{grid-template-columns:repeat(2,minmax(0,1fr))}.mission-card{padding:10px}.mission-card h3{font-size:14px}.mission-card p{font-size:10px}.mission-card-top{align-items:flex-start}.mission-reward{font-size:14px}
+}
 </style></head>
 <body><div class="boot" id="boot" role="status"><div class="boot-content"><div class="boot-symbol">✦</div><h1>쏙싹 ASMR</h1><p>게임을 준비하고 있어요</p><div class="boot-line"><i></i></div><p>세아이랩</p></div></div><main id="menu" class="menu" hidden>
  <div class="menu-top"><div class="menu-actions"><button id="menuSettings">환경설정</button></div></div>
  <div class="menu-brand"><h1>쏙싹 ASMR</h1><p>천천히, 시원하게 쏙!</p></div>
- <div class="daily-mission"><div><strong>오늘의 미션</strong><span>10개 제거하기</span></div><div class="daily-right"><b id="dailyProgress">0 / 10 · +20P</b><div class="daily-track"><i id="dailyFill"></i></div></div></div><section class="visual-selector" aria-label="그래픽 모드"><button type="button" data-visual="real" aria-pressed="true"><span class="style-thumb real-thumb"></span><span><strong>현실 모드</strong><small>디테일한 손맛</small></span></button><button type="button" data-visual="toon" aria-pressed="false"><span class="style-thumb toon-thumb"></span><span><strong>애니메이션</strong><small>만화 캐릭터 · 쏙! 이펙트</small></span></button></section>
+ <button type="button" class="daily-mission" id="menuMission"><span class="daily-preview-copy"><strong>미션</strong><span>일일 · 주간 미션 확인</span></span><span class="daily-right"><b id="dailyProgress">0 / 2 완료</b><span class="daily-track"><i id="dailyFill"></i></span></span></button><section class="visual-selector" aria-label="그래픽 모드"><button type="button" data-visual="real" aria-pressed="true"><span class="style-thumb real-thumb"></span><span><strong>현실 모드</strong><small>디테일한 손맛</small></span></button><button type="button" data-visual="toon" aria-pressed="false"><span class="style-thumb toon-thumb"></span><span><strong>애니메이션</strong><small>만화 캐릭터 · 쏙! 이펙트</small></span></button></section>
  <a class="mode-card" href="?mode=skin"><img src="art/nose.webp" alt=""><div class="mode-card-info"><div><strong>피지 뽑기</strong><span>모공 속 피지와 블랙헤드</span></div><b>›</b></div></a>
  <a class="mode-card ear" href="?mode=ear"><img src="art/ear.webp" alt=""><div class="mode-card-info"><div><strong>귀지 뽑기</strong><span>귓속 탐색과 귀지 제거</span></div><b>›</b></div></a>
  <a class="mode-card beard" href="?mode=beard"><img src="art/beard-sparse.webp" alt=""><div class="mode-card-info"><div><strong>수염 제모</strong><span>손끝과 다양한 장비로 뽑는 수염</span></div><b>›</b></div></a>
  <p class="menu-foot">가상 ASMR 게임 · 실제 피부나 귀에 따라 하지 마세요.</p>
 </main><main id="gameView" class="app" hidden>
-<header class="play-top"><a class="home-control" href="./" aria-label="홈으로 돌아가기"><span aria-hidden="true">⌂</span></a><h1 id="title" class="sr">피지 뽑기</h1><div class="game-top-actions"><div class="game-score" aria-label="보유 포인트"><div class="score-value"><small>SCORE</small><strong><span class="wallet-points">0</span><i>P</i></strong></div><div class="level-value" aria-label="현재 레벨"><small>LV</small><b id="level">01</b></div></div><button id="gameShop" class="game-shop" type="button" aria-label="현재 게임 장비 상점">상점</button></div></header>
+<header class="play-top"><a class="home-control" href="./" aria-label="홈으로 돌아가기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5v9.5a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></a><h1 id="title" class="sr">피지 뽑기</h1><div class="game-top-actions"><div class="game-score" aria-label="보유 포인트"><div class="score-value"><small>SCORE</small><strong><span class="wallet-points">0</span><i>P</i></strong></div><div class="level-value" aria-label="현재 레벨"><small>LV</small><b id="level">01</b></div></div><button id="gameMission" class="game-mission" type="button" aria-label="미션">미션</button><button id="gameShop" class="game-shop" type="button" aria-label="현재 게임 장비 상점">상점</button></div></header>
 <section class="stage"><canvas id="skin" aria-hidden="true"></canvas><canvas id="scene" aria-label="쏙싹 ASMR 게임 화면"></canvas><aside id="tutorialPanel" class="tutorial-panel" hidden><div><strong id="tutorialTitle">첫 플레이</strong><p id="tutorialCopy"></p></div><button id="tutorialDismiss" type="button">닫기</button></aside><div class="modal" id="modal" hidden><div class="sheet"><div class="big">✦</div><h2>깨끗해졌어요!</h2><p id="result"></p><strong id="roundBonus" class="round-bonus"></strong><button id="resultShop" class="result-shop" hidden>장비 구매하기</button><button id="next">다음 스테이지</button></div></div></section>
 <p class="status" id="hint" aria-live="polite"></p><div class="tools" id="tools"></div>
 <div class="round-status"><span id="difficulty">입문</span><span id="specialStage" class="special-stage" hidden>★ 스페셜</span><div class="progress" aria-hidden="true"><i id="progress"></i></div><span id="counter" class="counter">0 / 0</span></div>
 </main>
 <section id="settingsView" class="collection-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
- <div class="settings-shell"><header class="settings-head"><button id="closeSettings" aria-label="환경설정 닫기">‹</button><h2 id="settingsTitle">환경설정</h2></header>
+ <div class="settings-shell"><header class="settings-head"><button id="closeSettings" aria-label="환경설정 닫기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="settingsTitle">환경설정</h2></header>
  <div class="settings-list"><button class="setting-row" id="soundToggle" role="switch" aria-checked="true"><span class="setting-symbol" aria-hidden="true">♪</span><span class="setting-copy"><strong>소리</strong><small>ASMR 및 효과음</small></span><span class="switch-track" aria-hidden="true"><i></i></span></button>
  <button class="setting-row" id="vibrationToggle" role="switch" aria-checked="true"><span class="setting-symbol vibration-symbol" aria-hidden="true">≋</span><span class="setting-copy"><strong>진동</strong><small>당기거나 뽑을 때의 진동</small></span><span class="switch-track" aria-hidden="true"><i></i></span></button></div>
  <p class="settings-note">설정은 이 기기에 자동으로 저장됩니다.</p><button id="doneSettings" class="settings-done">완료</button></div>
 </section>
 <section id="shopView" class="collection-dialog shop-dialog" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
  <div class="shop-shell">
-  <header class="shop-topbar"><button class="shop-x" id="closeShop" aria-label="상점 닫기">‹</button><h2 id="shopTitle">장비 상점</h2><div class="shop-balance" aria-label="보유 포인트"><span class="shop-coin" aria-hidden="true">P</span><div><small>보유 포인트</small><strong><span class="wallet-points">0</span> P</strong></div></div></header>
+  <header class="shop-topbar"><button class="shop-x" id="closeShop" aria-label="상점 닫기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="shopTitle">장비 상점</h2><div class="shop-balance" aria-label="보유 포인트"><span class="shop-coin" aria-hidden="true">P</span><div><small>보유 포인트</small><strong><span class="wallet-points">0</span> P</strong></div></div></header>
   <div class="shop-summary"><span>내 장비 <strong id="shopOwnedCount">0 / 26</strong></span><span>게임에서 모은 포인트로 구입</span></div>
   <div id="shopFeature" class="shop-feature" hidden></div>
 
@@ -261,10 +297,11 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
   <p class="shop-foot">게임 포인트만 사용하며 현금 결제는 없습니다.</p>
  </div>
 </section>
+<section id="missionView" class="mission-overlay" role="dialog" aria-modal="true" aria-labelledby="missionHeading" hidden><div class="mission-sheet"><header class="mission-head"><button id="closeMission" type="button" aria-label="미션 닫기"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><h2 id="missionHeading">미션</h2><div class="mission-balance"><small>보유 포인트</small><strong><span class="wallet-points">0</span> P</strong></div></header><div class="mission-tabs" aria-label="미션 종류"><button type="button" id="missionDaily" aria-pressed="true">일일 미션</button><button type="button" id="missionWeekly" aria-pressed="false">주간 미션</button></div><div class="mission-summary"><div><span id="missionPeriod"></span><strong id="missionSummary"></strong></div><div><span>받은 보상</span><strong id="missionEarned"></strong></div></div><div class="mission-list"><article class="mission-card" id="missionCard1"><div class="mission-card-top"><div><h3 id="missionTitle1"></h3><p id="missionDetail1"></p></div><strong class="mission-reward" id="missionReward1"></strong></div><div class="mission-progress-copy"><span id="missionState1">진행 중</span><b id="missionCount1"></b></div><div class="mission-track" id="missionBar1" role="progressbar" aria-labelledby="missionTitle1" aria-valuemin="0" aria-valuenow="0" aria-valuemax="10"><i id="missionFill1"></i></div></article><article class="mission-card" id="missionCard2"><div class="mission-card-top"><div><h3 id="missionTitle2"></h3><p id="missionDetail2"></p></div><strong class="mission-reward" id="missionReward2"></strong></div><div class="mission-progress-copy"><span id="missionState2">진행 중</span><b id="missionCount2"></b></div><div class="mission-track" id="missionBar2" role="progressbar" aria-labelledby="missionTitle2" aria-valuemin="0" aria-valuenow="0" aria-valuemax="10"><i id="missionFill2"></i></div></article></div><p class="mission-note">세 게임의 진행률이 합산되며, 목표를 달성하면 포인트가 자동 지급됩니다.</p></div></section>
 <section id="skinPicker" class="skin-picker" role="dialog" aria-modal="true" aria-labelledby="skinPickerTitle" hidden><div class="skin-picker-sheet"><div class="skin-picker-head"><h2 id="skinPickerTitle">장비 선택</h2><button id="skinPickerClose" type="button">닫기</button></div><div id="skinChoices"></div></div></section>
 <script src="art.js?v=20261230-14"></script>
 <script src="canal.js?v=4"></script>
-<script src="game.js?v=20261230-vacuum3"></script></body></html>
+<script src="game.js?v=20261230-missions-ring4"></script></body></html>
 
 
 
