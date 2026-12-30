@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
  const url='http://127.0.0.1:'+server.address().port+'/',b=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  const p=await b.newPage({viewport:{width:432,height:768},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  const errs=[];p.on('pageerror',e=>errs.push(e.message));fs.mkdirSync('standalone-ui',{recursive:true});
- const modes=['skin','ear','beard'],counts={skin:9,ear:12,beard:5};
+ const modes=['skin','ear','beard'],counts={skin:16,ear:19,beard:5};
  const go=async(m='')=>{await p.goto(url+(m?'?mode='+m:''));await p.locator('#boot').waitFor({state:'hidden'});};
  const ev=(fn,arg)=>p.evaluate(fn,arg);
  await go();assert.match(await p.locator('.menu-brand h1').innerText(),/쏙싹/);
@@ -48,6 +48,9 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
  // Independent compatible loadouts and monotonic upgrade rewards.
  const loadouts=await ev(()=>{wallet.points=10000;wallet.owned=[];wallet.loadout={};wallet.equipped={};wallet.lastGear={};wallet.activeGear={};reset(1);applyGear('skin_basic_loop');applyGear('skin_curved');const both=loadout().slice();equipGroup(0);const lo=toolReward(4),ease=toolEase();equipGroup(1);const hi=toolReward(4),easy=toolEase();const before=wallet.points;applyGear('skin_curved');return {both,lo,hi,ease,easy,once:wallet.points===before,groups:equipmentChoices(0).map(x=>x.id)}});
  assert.deepEqual(loadouts.both,['skin_basic_loop','skin_curved']);assert(loadouts.hi>loadouts.lo&&loadouts.lo>4&&loadouts.easy<loadouts.ease&&loadouts.ease<1&&loadouts.once);assert(!loadouts.groups.includes('skin_curved'));await ev(()=>{wallet.loadout.skin=[null,null];wallet.points=0;wallet.owned=[];wallet.activeGear={};wallet.lastGear={};wallet.equipped={};walletSave()});
+ // New kit assets are distinct, shop prices are charged only once, and shared suction fits both groups.
+ const kits=await ev(()=>{const items=GEAR.filter(v=>v.id==='skin_aqua'||v.id.startsWith('skin_onyx')||v.id.startsWith('ear_steel')||v.id==='ear_forceps');const unique=new Set(items.map(v=>skinIcon(v.skinArt))).size;wallet.points=10000;wallet.loadout.skin=[null,null];const before=wallet.points;applyGear('skin_aqua');const both=loadout().slice(),after=wallet.points;applyGear('skin_aqua');const saved=wallet.points===after;const aqua=GEAR.find(v=>v.id==='skin_aqua'),vacuum=GEAR.find(v=>v.id==='skin_vacuum');const compatible=items.every(v=>groupsFor(v).length>0);wallet.owned=[];wallet.loadout={};wallet.activeGear={};wallet.lastGear={};wallet.equipped={};wallet.points=0;walletSave();return {count:items.length,unique,delta:before-after,both,saved,compatible,upgrade:toolEase(aqua)<toolEase(vacuum)&&toolBonus(aqua)>toolBonus(vacuum)}});
+ assert.deepEqual(kits,{count:14,unique:14,delta:850,both:['skin_aqua','skin_aqua'],saved:true,compatible:true,upgrade:true});
  // Real Chromium touch: held pressure exposes only part of the plug, sweeping finishes it.
  await go('skin');const finger=await ev(()=>{wallet.loadout.skin=[null,null];reset(1);const i=targets.findIndex(v=>v.type===0),t=targets[i],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();return {i,x:box.left+q.x,y:box.top+q.y,dir:q.x<W/2?1:-1,before:wallet.points}});
  const touch=await p.context().newCDPSession(p);await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:finger.x,y:finger.y}]});
@@ -70,20 +73,20 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
   if(!grab)return {started:false};
   for(let i=0;i<260&&grab;i++){if(id==='skin_pack'){if(grab.attached)grab.at={x:grab.peelFrom.x+110,y:grab.peelFrom.y}}
    else if(id==='ear_gel'){if(grab.attached)grab.at={x:grab.peelFrom.x+110,y:grab.peelFrom.y}}
-   else if(id==='ear_spiral')grab.at={x:grab.from.x+35*Math.cos(i*.15),y:grab.from.y+35*Math.sin(i*.15)};
-   else if(id==='ear_vacuum'||id==='skin_vacuum'){}
-   else if(mode==='skin'&&(id==='hand'||id==='skin_basic_loop'||id==='skin_brush')){if(i>30)grab.at={x:grab.from.x+Math.sin(i*.2)*76,y:grab.from.y}}
-   else grab.at={x:grab.from.x+90,y:grab.from.y-30};
-   pull(.04);if(grab&&(id==='skin_vacuum'||id==='ear_vacuum'))drawGrab(.04)
+   else if((id==='ear_spiral'||['ear_steel_rings','ear_steel_spring','ear_steel_helix'].includes(id)))grab.at={x:grab.from.x+35*Math.cos(i*.15),y:grab.from.y+35*Math.sin(i*.15)};
+   else if(id==='ear_vacuum'||(id==='skin_vacuum'||id==='skin_aqua')){}
+   else if(mode==='skin'&&(id==='hand'||id==='skin_basic_loop'||id==='skin_onyx_round'||id==='skin_onyx_oval'||id==='skin_brush')){if(i>30)grab.at={x:grab.from.x+Math.sin(i*.2)*76,y:grab.from.y}}
+   else if(mode==='skin')grab.at={x:grab.from.x+Math.min(220,i*3),y:grab.from.y-Math.min(65,i)};else grab.at={x:grab.from.x+90,y:grab.from.y-30};
+   pull(.04);if(grab&&(id.startsWith('skin_onyx')||id.startsWith('ear_steel')||id==='ear_forceps'||id==='skin_vacuum'||id==='skin_aqua'||id==='ear_vacuum'))drawGrab(.04)
   }
-  const out={started:true,done:t.done,paid:wallet.points>before,held:!!held,combo:targets.filter(x=>x.done).length};if(held&&(id==='skin_vacuum'||id==='ear_vacuum')){const paid=wallet.points;for(let i=0;i<26&&held;i++)drawHeld(.04);out.vacuumCleared=!held&&wallet.points===paid}if(held)drop();return out
+  const out={started:true,done:t.done,paid:wallet.points>before,held:!!held,combo:targets.filter(x=>x.done).length};if(held&&((id==='skin_vacuum'||id==='skin_aqua')||id==='ear_vacuum')){const paid=wallet.points;for(let i=0;i<26&&held;i++)drawHeld(.04);out.vacuumCleared=!held&&wallet.points===paid}if(held)drop();return out
  },{id,stage,which})};
- for(const [m,id,stage,type] of [['skin','hand',1,'black'],['skin','skin_basic_loop',1,'sebum'],['skin','skin_vacuum',1,'any'],['skin','skin_pack',5,'black'],['ear','hand',1,'any'],['ear','ear_vacuum',1,'soft'],['ear','ear_gel',1,'soft'],['ear','ear_spiral',1,'any'],['beard','hand',1,'any'],['beard','beard_basic_wax',3,'any']]){
-  const result=await sim(m,id,stage,type);assert(result.started&&result.done&&result.paid&&result.held,JSON.stringify({m,id,result}));if(id==='skin_vacuum'||id==='ear_vacuum')assert(result.vacuumCleared,JSON.stringify({m,id,result}))
+ for(const [m,id,stage,type] of [['skin','hand',1,'black'],['skin','skin_basic_loop',1,'sebum'],['skin','skin_aqua',1,'black'],['skin','skin_aqua',1,'sebum'],['skin','skin_onyx_round',1,'sebum'],['skin','skin_onyx_oval',1,'sebum'],['skin','skin_onyx_micro',1,'black'],['skin','skin_onyx_fine',1,'black'],['skin','skin_onyx_hook',1,'black'],['skin','skin_onyx_tweezer',1,'black'],['skin','skin_vacuum',1,'any'],['skin','skin_pack',5,'black'],['ear','hand',1,'any'],['ear','ear_vacuum',1,'soft'],['ear','ear_gel',1,'soft'],['ear','ear_steel_narrow',1,'soft'],['ear','ear_steel_wide',1,'soft'],['ear','ear_steel_curve',1,'soft'],['ear','ear_steel_rings',1,'any'],['ear','ear_steel_spring',1,'any'],['ear','ear_steel_helix',1,'any'],['ear','ear_forceps',1,'black'],['ear','ear_spiral',1,'any'],['beard','hand',1,'any'],['beard','beard_basic_wax',3,'any']]){
+  const result=await sim(m,id,stage,type);assert(result.started&&result.done&&result.paid&&result.held,JSON.stringify({m,id,result}));if((id==='skin_vacuum'||id==='skin_aqua')||id==='ear_vacuum')assert(result.vacuumCleared,JSON.stringify({m,id,result}))
  }
  // Visual modes, stage data growth and no impossible target coordinates.
  await go();await p.locator('[data-visual="toon"]').click();await go();assert.equal(await p.locator('[data-visual="toon"]').getAttribute('aria-pressed'),'true');
  for(const m of modes){await go(m);const data=await ev(()=>{reset(1);const short=targets.reduce((a,b)=>a+b.length,0)/targets.length;reset(17);const long=targets.reduce((a,b)=>a+b.length,0)/targets.length;return {short,long,art:Art.toonCharacter(characterKey(scene)).width}});assert(data.long>data.short&&data.art>0,JSON.stringify(data));await p.screenshot({path:'standalone-ui/toon-'+m+'.png'})}
- assert.deepEqual(errs,[]);console.log('PASS: 18 responsive layouts, tutorial, 26 gear mode shops, touch squeeze, first-stage economy, daily/rare, purchases/restore and gestures.');
+ assert.deepEqual(errs,[]);console.log('PASS: 18 responsive layouts, tutorial, 40 gear mode shops, touch squeeze, first-stage economy, daily/rare, purchases/restore and gestures.');
  await b.close();server.close()
 })().catch(e=>{console.error(e);server.close();process.exit(1)});
