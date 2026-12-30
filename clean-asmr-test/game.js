@@ -28,8 +28,8 @@ const scenes={
 const requestedMode=new URLSearchParams(location.search).get('mode'),isPlaying=['skin','ear','beard'].includes(requestedMode);
 $('#menu').hidden=isPlaying;$('#gameView').hidden=!isPlaying;
 const SETTINGS_KEY='seailab.cleanAsmr.test.settings.v1';
-let preferences={sound:true,vibration:true,visual:'real'};
-try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');if(v){preferences={sound:v.sound!==false,vibration:v.vibration!==false,visual:v.visual==='toon'?'toon':'real'}}}catch{}
+let preferences={sound:true,vibration:true,visual:'real',volume:70,vibrationStrength:70,autoZoom:false};
+try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');if(v){preferences={sound:v.sound!==false,vibration:v.vibration!==false,visual:v.visual==='toon'?'toon':'real',volume:Number.isFinite(v.volume)?clamp(v.volume,0,100):70,vibrationStrength:Number.isFinite(v.vibrationStrength)?clamp(v.vibrationStrength,0,100):70,autoZoom:v.autoZoom===true}}}catch{}
 let mode=isPlaying?requestedMode:'skin',level=1,scene=scenes.skin[0],targets=[],total=0,selected=0,muted=!preferences.sound,lastHint='',doneAt=0,best=0;
 const toon=()=>preferences.visual==='toon';
 const characterKey=s=>s.src.startsWith('beard-')?s.src:s.name;
@@ -68,7 +68,7 @@ function returnCamera(){if(!photoNav()||!viewLocked)camTo=home()}
 function returnWhole(){if(photoNav()){viewLocked=false;camTo=home()}}
 function beginViewDrag(e,p){camTo=null;viewLocked=true;viewDrag={id:e.pointerId,p,cam:{...cam}};try{c.setPointerCapture(e.pointerId)}catch{}}
 function resetPhotoInput(){photoTouches.clear();pinch=pendingPhoto=sugarBeforeTouch=null;pinchLatch=false;viewDrag=null}
-function photoTouchAllowed(){return photoNav()&&$('#skinPicker').hidden&&$('#modal').hidden&&$('#shopView').hidden&&$('#missionView').hidden}
+function photoTouchAllowed(){return photoNav()&&$('#skinPicker').hidden&&$('#modal').hidden&&$('#shopView').hidden&&$('#missionView').hidden&&$('#settingsView').hidden}
 function touchPair(){return [...photoTouches.values()].slice(0,2)}
 function startPinch(){
  const pair=touchPair();if(pair.length<2)return;
@@ -116,11 +116,23 @@ new ResizeObserver(resize).observe(stage);
 
 // ---- progress ----
 const saveKey=()=>'seailab.cleanAsmr.test.'+mode;
-function saveStage(){try{const done=targets.flatMap((t,i)=>t.done?[i]:[]),cared=targets.flatMap((t,i)=>t.cared?[i]:[]),partial=targets.flatMap((t,i)=>!t.done&&(t.p>0||t.broken)?[[i,t.p,t.length,t.broken||0,t.rolls||0]]:[]);const finished=done.length===total&&(mode!=='skin'||careSkipped||cared.length===total);localStorage.setItem(saveKey(),JSON.stringify(finished?{level:level+1,done:[]}:{level,count:total,done,cared,partial,hairs:mode==='ear'?Canal.removedHairs:[]}))}catch{}}
+const TX_KEY='seailab.cleanAsmr.test.pending.v1';let rewardTransaction=false;
+function recoverTransaction(){try{const tx=JSON.parse(localStorage.getItem(TX_KEY)||'null');if(tx&&tx.stage&&tx.wallet&&['skin','ear','beard'].includes(tx.mode)){localStorage.setItem('seailab.cleanAsmr.test.'+tx.mode,JSON.stringify(tx.stage));localStorage.setItem('seailab.cleanAsmr.test.wallet.v1',JSON.stringify(tx.wallet));localStorage.removeItem(TX_KEY)}}catch{}}
+recoverTransaction();
+function stageData(){const done=targets.flatMap((t,i)=>t.done?[i]:[]),cared=targets.flatMap((t,i)=>t.cared?[i]:[]),partial=targets.flatMap((t,i)=>!t.done&&(t.p>0||t.broken)?[[i,t.p,t.length,t.broken||0,t.rolls||0]]:[]),finished=done.length===total&&(mode!=='skin'||careSkipped||cared.length===total);
+ const records=mode==='ear'?null:targets.map(t=>({seed:t.seed,type:t.type,form:t.form,length:t.length,angle:t.angle,r:t.r,rare:!!t.rare,x:t.x,y:t.y,layouts:{...t.layouts,[preferences.visual]:[t.x,t.y]},careP:t.careP||0}));
+ return finished?{level:level+1,done:[],schema:2}:{schema:2,visual:preferences.visual,level,count:total,done,cared,partial,records,best,hairs:mode==='ear'?Canal.removedHairs:[]}}
+function saveStage(){if(!isPlaying||!total)return;try{const data=stageData();if(rewardTransaction){localStorage.setItem(TX_KEY,JSON.stringify({mode,stage:data,wallet}));localStorage.setItem(saveKey(),JSON.stringify(data));localStorage.setItem(WALLET_KEY,JSON.stringify(wallet));localStorage.removeItem(TX_KEY)}else localStorage.setItem(saveKey(),JSON.stringify(data));}catch{}finally{rewardTransaction=false}}
+function restoreRecords(saved){if(mode==='ear'||!Array.isArray(saved.records)||saved.records.length!==total)return;const available=targets.slice(),next=[];
+ for(const r of saved.records){if(!r||!Number.isFinite(r.seed)||!Number.isFinite(r.length)||!Number.isFinite(r.r)||![0,1].includes(r.type))return;let i=available.findIndex(t=>t.type===r.type);if(i<0)i=0;const t=available.splice(i,1)[0],layout=r.layouts?.[preferences.visual]||(saved.visual===preferences.visual?[r.x,r.y]:null);
+  const pos=layout?.length===2&&layout.every(Number.isFinite)?layout:[t.x,t.y];next.push({...t,x:pos[0],y:pos[1],layouts:{...r.layouts,[preferences.visual]:pos},seed:r.seed,type:r.type,form:typeof r.form==='string'?r.form:t.form,length:clamp(r.length,12,260),angle:Number.isFinite(r.angle)?r.angle:t.angle,r:clamp(r.r,1,55),rare:!!r.rare,careP:clamp(Number(r.careP)||0,0,1)})}
+ targets=next;
+}
 function resume(){
  let saved=null;try{saved=JSON.parse(localStorage.getItem(saveKey())||'null')}catch{}
- const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok?saved.level:1,ok&&mode==='beard'&&(saved.done?.length||saved.partial?.length)?(Number.isSafeInteger(saved.count)?saved.count:Math.min(8+saved.level*2,24)):null);
- if(ok&&Array.isArray(saved.done)&&(saved.done.length<total||mode==='skin')){saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.doneAt=-1e9}});if(mode==='skin'&&Array.isArray(saved.cared))saved.cared.forEach(i=>{const t=targets[i];if(t?.done){t.cared=true;t.careP=1}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=targets[a[0]];if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],12,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(saved.hairs);update()}
+ const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok?saved.level:1,ok&&mode==='beard'&&(saved.done?.length||saved.partial?.length||saved.records?.length)?(Number.isSafeInteger(saved.count)?saved.count:Math.min(8+saved.level*2,24)):null);
+ if(ok&&Array.isArray(saved.done)&&(saved.done.length<total||mode==='skin')){restoreRecords(saved);saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.p=1;t.doneAt=-1e9}});if(mode==='skin'&&Array.isArray(saved.cared))saved.cared.forEach(i=>{const t=targets[i];if(t?.done){t.cared=true;t.careP=1}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=targets[a[0]];if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],12,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(saved.hairs);best=Math.max(0,Number(saved.best)||0);cam=home();dirty=true;update();syncTutorial()}
+ if(isPlaying&&total)saveStage();
 }
 // Lengths are visual simulation pixels, not clinical measurements.
 function growth(stage){return clamp((Math.max(1,stage)-1)/15,0,1)}
@@ -176,11 +188,11 @@ function wake(){
   return audio;
  }catch{return null}
 }
-function strain(x){if(!rub||!audio)return;const t=audio.currentTime;rub.v.gain.setTargetAtTime(muted?0:x*.5,t,.04);rub.f.frequency.setTargetAtTime(380+x*1500,t,.05)}
+function strain(x){if(!rub||!audio)return;const t=audio.currentTime;rub.v.gain.setTargetAtTime(muted?0:x*.5*preferences.volume/100,t,.04);rub.f.frequency.setTargetAtTime(380+x*1500,t,.05)}
 function sound(kind,power=1){
- const a=wake();if(!a)return;const t=a.currentTime;
- const burst=(len,freq,vol,type='lowpass',at=0)=>{const n=Math.floor(a.sampleRate*len),bu=a.createBuffer(1,n,a.sampleRate),d=bu.getChannelData(0);let o=0;for(let i=0;i<n;i++){o=.5*o+.5*(Math.random()*2-1);d[i]=o*Math.exp(-i/(n*.2))}const s=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain();s.buffer=bu;f.type=type;f.frequency.value=freq;v.gain.value=vol;s.connect(f).connect(v).connect(a.destination);s.start(t+at)};
- const tone=(from,to,len,vol,at=0)=>{const o=a.createOscillator(),v=a.createGain();o.frequency.setValueAtTime(from,t+at);o.frequency.exponentialRampToValueAtTime(to,t+at+len*.7);v.gain.setValueAtTime(.0001,t+at);v.gain.exponentialRampToValueAtTime(vol,t+at+.006);v.gain.exponentialRampToValueAtTime(.0001,t+at+len);o.connect(v).connect(a.destination);o.start(t+at);o.stop(t+at+len+.02)};
+ const a=wake();if(!a||preferences.volume===0)return;const t=a.currentTime,gain=preferences.volume/100;
+ const burst=(len,freq,vol,type='lowpass',at=0)=>{const n=Math.floor(a.sampleRate*len),bu=a.createBuffer(1,n,a.sampleRate),d=bu.getChannelData(0);let o=0;for(let i=0;i<n;i++){o=.5*o+.5*(Math.random()*2-1);d[i]=o*Math.exp(-i/(n*.2))}const s=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain();s.buffer=bu;f.type=type;f.frequency.value=freq;v.gain.value=vol*gain;s.connect(f).connect(v).connect(a.destination);s.start(t+at)};
+ const tone=(from,to,len,vol,at=0)=>{const o=a.createOscillator(),v=a.createGain();o.frequency.setValueAtTime(from,t+at);o.frequency.exponentialRampToValueAtTime(to,t+at+len*.7);v.gain.setValueAtTime(.0001,t+at);v.gain.exponentialRampToValueAtTime(Math.max(.0001,vol*gain),t+at+.006);v.gain.exponentialRampToValueAtTime(.0001,t+at+len);o.connect(v).connect(a.destination);o.start(t+at);o.stop(t+at+len+.02)};
  if(kind==='grip'){burst(.05,2600,.3,'bandpass');tone(2400,1700,.05,.03)}
  if(kind==='tick'){burst(.045,900+Math.random()*900,.5*power,'bandpass');tone(190+Math.random()*60,110,.05,.1*power)}
  if(kind==='pop'){tone(150,560,.085,.4);tone(330,80,.16,.22,.07);burst(.16,1500,.7);burst(.09,3200,.25,'bandpass',.05)}
@@ -191,8 +203,13 @@ function sound(kind,power=1){
  if(kind==='snap'){burst(.09,3400,.6,'bandpass');tone(270,65,.07,.22)}
  if(kind==='found'){tone(880,1320,.16,.05);tone(1320,1760,.22,.035,.08)}
  if(kind==='drop')burst(.05,500,.35);
+ if(kind==='suction'){burst(.22,780,.38,'bandpass');tone(125,270,.15,.12);burst(.11,1300,.32,'bandpass',.09)}
+ if(kind==='gel'){burst(.20,620,.36);tone(180,80,.16,.10);burst(.06,2400,.18,'bandpass',.12)}
+ if(kind==='peel'){burst(.27,1800,.46,'bandpass');burst(.12,3200,.25,'bandpass',.11);tone(140,75,.14,.12)}
+ if(kind==='pluck'){tone(350,100,.08,.20);burst(.055,2200,.40,'bandpass')}
+
 }
-const buzz=x=>{if(!preferences.vibration)return;try{if(window.NativeHaptics?.vibrate){window.NativeHaptics.vibrate(JSON.stringify(Array.isArray(x)?x:[x]));return}navigator.vibrate?.(x)}catch{}};
+const buzz=x=>{if(!preferences.vibration||!preferences.vibrationStrength)return;const k=preferences.vibrationStrength/100;try{if(window.NativeHaptics?.vibrateWithStrength){window.NativeHaptics.vibrateWithStrength(JSON.stringify(Array.isArray(x)?x:[x]),preferences.vibrationStrength);return}x=Array.isArray(x)?x.map((v,i)=>i%2?v:Math.round(v*k)):Math.round(x*k);if(window.NativeHaptics?.vibrate){window.NativeHaptics.vibrate(JSON.stringify(Array.isArray(x)?x:[x]));return}navigator.vibrate?.(x)}catch{}};
 function stopBuzz(){try{if(window.NativeHaptics?.cancel)window.NativeHaptics.cancel();else navigator.vibrate?.(0)}catch{}}
 
 // ---- sprites ----
@@ -276,11 +293,11 @@ function tryEarContact(a,b){if(!explore||grab||held||hairGrab||rollAnim)return f
 }
 function nearestCare(p){let best=null,distance=Infinity;for(const t of targets){if(!t.done||t.cared)continue;const q=toScreen(t.x,t.y),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<Math.max(14,t.r*cam.s*1.55+5)&&d<distance){best=t;distance=d}}return best}
 function startCare(e,p){camTo=null;careSession={id:e.pointerId,at:p,prev:p};try{c.setPointerCapture(e.pointerId)}catch{}hint('진정 젤을 바르고 모공을 케어하세요');sound('grip',.55)}
-function careStep(dt){const k=careSession;if(!k)return;let changed=false;for(const t of targets){if(!t.done||t.cared)continue;const q=toScreen(t.x,t.y),radius=Math.max(15,t.r*cam.s*1.5+6),dist=segmentDistance(q,k.prev,k.at);if(dist>radius)continue;const travel=Math.hypot(k.at.x-k.prev.x,k.at.y-k.prev.y);t.careP=clamp((t.careP||0)+dt*3.5+Math.min(.7,travel/35),0,1);dirty=true;if(t.careP>=1){t.cared=true;changed=true;careFlash={x:t.x,y:t.y,at:performance.now()};earn(2);sound('tick',.65);buzz(8)}}k.prev={...k.at};if(changed){syncCare();saveStage();hint('모공 케어 완료 · +2P');if(carePhase&&targets.every(t=>t.cared)){carePhase=false;syncCare();returnWhole();doneAt=performance.now()+450}}}
+function careStep(dt){const k=careSession;if(!k)return;let changed=false;for(const t of targets){if(!t.done||t.cared)continue;const q=toScreen(t.x,t.y),radius=Math.max(15,t.r*cam.s*1.5+6),dist=segmentDistance(q,k.prev,k.at);if(dist>radius)continue;const travel=Math.hypot(k.at.x-k.prev.x,k.at.y-k.prev.y);t.careP=clamp((t.careP||0)+dt*3.5+Math.min(.7,travel/35),0,1);dirty=true;if(t.careP>=1){t.cared=true;rewardTransaction=true;changed=true;careFlash={x:t.x,y:t.y,at:performance.now()};earn(2);sound('tick',.65);buzz(8)}}k.prev={...k.at};if(changed){syncCare();saveStage();hint('모공 케어 완료 · +2P');if(carePhase&&targets.every(t=>t.cared)){carePhase=false;syncCare();returnWhole();doneAt=performance.now()+450}}}
 function packGeometry(){const z=(toon()?scene.toonZones:scene.zones)[0],q=toScreen(z[0],z[1]),w=Math.min(W-12,Math.max(105,(toon()?440:660)*cam.s)),h=Math.min(H-12,Math.max(72,(toon()?240:340)*cam.s));return{x:clamp(q.x,w/2+3,W-w/2-3),y:clamp(q.y,h/2+3,H-h/2-3),w,h}}
 function inPack(p,shape){return Math.abs(p.x-shape.x)<=shape.w*.5&&Math.abs(p.y-shape.y)<=shape.h*.51}
 function start(e){
- if(!$('#skinPicker').hidden||grab||viewDrag||sugarGesture||careSession||explore||rupture||rollAnim||hairGrab||e.isPrimary===false||!$('#modal').hidden||!$('#shopView').hidden||!$('#missionView').hidden)return;e.preventDefault();wake();idleFrom=performance.now();
+ if(!$('#settingsView').hidden||!$('#skinPicker').hidden||grab||viewDrag||sugarGesture||careSession||explore||rupture||rollAnim||hairGrab||e.isPrimary===false||!$('#modal').hidden||!$('#shopView').hidden||!$('#missionView').hidden)return;e.preventDefault();wake();idleFrom=performance.now();
  if(held)drop();
  const p=point(e);if(phase==='dive')return;if(phase==='outer'){dive();return}
  if(mode==='beard'&&selected===2){startSugar(e,p);return}
@@ -293,11 +310,12 @@ function start(e){
  }
  let t=nearest(p);
  if(mode==='skin'){
+  if(packPatch&&selected===4&&!inPack(p,packGeometry())&&nearestCare(p)){hint('코팩을 먼저 떼어낸 뒤 열린 모공을 케어하세요');return}
   if(packPatch&&selected===4&&inPack(p,packGeometry())){const target=targets.find(v=>!v.done&&v.type===1&&inPack(toScreen(v.x,v.y),packGeometry()));if(target){startTarget(target,p,e);return}}
   const care=nearestCare(p);if(care&&(!t||Math.hypot(toScreen(care.x,care.y).x-p.x,toScreen(care.x,care.y).y-p.y)<=Math.hypot(toScreen(t.x,t.y).x-p.x,toScreen(t.x,t.y).y-p.y))){startCare(e,p);return}
   if(selected===4&&isNose()&&inPack(p,packGeometry()))t=targets.find(v=>!v.done&&v.type===1&&inPack(toScreen(v.x,v.y),packGeometry()))||t;
  }
- if(!t){if(photoNav()&&viewLocked){beginViewDrag(e,p);return}hint('눈에 보이는 대상을 선택하세요');return}
+ if(!t){if(photoNav()&&viewLocked&&!handMode()){beginViewDrag(e,p);return}hint(handMode()?'대상을 눌러 제거하세요 · 화면 이동은 두 손가락으로':'눈에 보이는 대상을 선택하세요');return}
  startTarget(t,p,e);
 }
 function startTarget(t,p,e){
@@ -310,8 +328,9 @@ function startTarget(t,p,e){
  // Move the close-up so the target sits clear of the fingertip, which ends up on the tool's handle.
  const base=home(),strip=(mode==='beard'&&(selected===0||selected===2))||(mode==='skin'&&selected===4),s=strip?cam.s:mode==='ear'?clamp(31/t.r,1.15,3.2):Math.max(viewLocked?(camTo||cam).s:0,base.s,clamp(25/t.r,base.s*1.4,1.15));
  const spot={x:clamp(p.x,Math.min(72,W*.24),W-Math.min(72,W*.24)),y:skinSuction()?clamp(Math.max(p.y,Math.min(H*.66,260)),72,H-45):clamp(p.y-36,72,H-72)};
- if(photoNav()&&!strip)viewLocked=true;
- camTo=strip||phase==='canal'?null:boundedCamera({s,x:t.x-(spot.x-W/2)/s,y:t.y-(spot.y-H/2)/s});
+ const steadyHand=photoNav()&&handMode()&&!preferences.autoZoom;
+ if(photoNav()&&!strip&&!steadyHand)viewLocked=true;
+ camTo=steadyHand||strip||phase==='canal'?null:boundedCamera({s,x:t.x-(spot.x-W/2)/s,y:t.y-(spot.y-H/2)/s});
  grab={t,startP:t.p,batch:[],id:e.pointerId,from:p,at:p,age:0,d:0,dx:0,dy:0,vx:0,vy:0,slack:0,slip:false,loose:0,turn:0,tent:0,knot:1,angle:null,reach:60/(phase==='canal'?cam.s:s),strain:0,fast:0};
  if(mode==='beard'&&selected===0){grab.stripShape=stripGeometry(t);grab.batch=stripTargets(grab.stripShape,t)}
  if(earSpecial()){grab.action=0;grab.attached=false;grab.lastAngle=null}
@@ -338,7 +357,7 @@ function letGo(e){
  returnCamera();strain(0);idleFrom=performance.now();
 }
 c.addEventListener('pointerdown',pointerDown);c.addEventListener('pointermove',pointerMove);c.addEventListener('pointerup',pointerEnd);c.addEventListener('pointercancel',pointerEnd);c.addEventListener('lostpointercapture',pointerEnd);c.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('blur',cancelInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelInput()});
+window.addEventListener('blur',()=>{cancelInput();saveStage()});window.addEventListener('pagehide',()=>{cancelInput();saveStage()});document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelInput();saveStage()}});
 
 function pull(dt){
  const k=grab,t=k.t;k.age+=dt;
@@ -508,9 +527,9 @@ function pop(){
  held={t,s:cam.s,tip,root:rootAt(),ringBase:pressing()&&!handMode()?ringAt(k):null,ringCup:gearActive()?.id==='skin_cup',ringStyle:gearActive()?.skinArt,ring:pressing()&&!handMode(),hand:handMode(),earArt:earSpecial()?(gearActive()?.skinArt||earExtra.find(v=>v.slot===selected).art):null,pts,seg:t.length/14,id:k.id,from:k.at,at:k.at,angle:skinSuction()?Math.PI:k.angle??0,age:0,swing:.5,spin:0,strip:mode==='beard'&&(selected===0||selected===2),sugar:mode==='beard'&&selected===2,skinArt:skinSpecial()?skinExtra.find(v=>v.slot===selected).art:null,packCenter:k.packCenter,stripShape:k.stripShape,sugarPatch:k.sugarPatch,batch:k.batch||[]};grab=null;
  c.addEventListener('pointermove',follow);
  const mm=specimenMM(t,t.length);best=Math.max(best,mm);let reward=toolReward(pointsFor(t,mm))+rareBonus(t),count=1,special=missionSpecial(t,held);for(const v of held.batch||[]){if(v.done)continue;v.p=1;v.done=true;v.doneAt=performance.now();const m=specimenMM(v,v.length);best=Math.max(best,m);reward+=toolReward(pointsFor(v,m))+rareBonus(v);count++;special+=missionSpecial(v,held)}
- const missionReward=missionRemoval(count,special,mode);reward+=missionReward;earn(reward);finishTutorial();
+ rewardTransaction=true;const missionReward=missionRemoval(count,special,mode);reward+=missionReward;earn(reward);finishTutorial();
  if(toon())comicPop={x:t.x,y:t.y,at:performance.now(),reward,seed:t.seed};else cleanFlash={x:t.x,y:t.y,at:performance.now(),reward,seed:t.seed};
- strain(0);sound(held.skinArt==='pack'?'waxpop':mode==='ear'?(t.form==='flake'?'crack':'waxpop'):mode==='beard'?(held.strip?'waxpop':'tick'):'pop');buzz(mode==='beard'&&!held.strip?[13,13,8]:[28,18,12]);update();saveStage();hint((held.skinArt==='vacuum'||held.skinArt==='aqua-vacuum'||held.earArt==='ear-vacuum'?'흡입 완료 · '+mm.toFixed(1)+'mm':count>1?count+(mode==='beard'?'가닥 제거':'개 제거'):mm.toFixed(1)+'mm 제거')+' · +'+reward+'P'+(missionReward?' (미션 +'+missionReward+'P)':''));
+ strain(0);sound(held.skinArt==='pack'?'peel':held.skinArt==='vacuum'||held.skinArt==='aqua-vacuum'||held.earArt==='ear-vacuum'?'suction':held.earArt==='ear-gel'?'gel':mode==='ear'?(t.form==='flake'?'crack':'waxpop'):mode==='beard'?(held.sugar?'gel':held.strip?'peel':'pluck'):'pop');buzz(mode==='beard'&&!held.strip?[13,13,8]:[28,18,12]);update();saveStage();hint((held.skinArt==='vacuum'||held.skinArt==='aqua-vacuum'||held.earArt==='ear-vacuum'?'흡입 완료 · '+mm.toFixed(1)+'mm':count>1?count+(mode==='beard'?'가닥 제거':'개 제거'):mm.toFixed(1)+'mm 제거')+' · +'+reward+'P'+(missionReward?' (미션 +'+missionReward+'P)':''));
 }
 function follow(e){if(held&&!held.released&&e.pointerId===held.id)held.at=point(e)}
 function drop(){
@@ -591,7 +610,9 @@ try{
  }
 }catch{}
 // Public beta: temporary free access, while actual purchase records remain intact.
-let openTest=true;
+let openTest=window.ASMR_RELEASE_CHANNEL!=='production';
+try{if(window.NativeHaptics?.releaseChannel?.()==='production')openTest=false}catch{}
+if(!openTest){document.querySelectorAll('.test-note,.test-game-note').forEach(e=>e.hidden=true);const n=$('#shopBetaNote');if(n)n.textContent='게임 포인트로 장비를 해금하세요'}
 const owned=id=>wallet.owned.includes(id)||(openTest&&GEAR.some(g=>g.id===id)),lightTier=()=>owned('ear_lamp2')?2:owned('ear_lamp1')?1:0;
 const gearSlot=item=>item.tool??item.slot;
 const modeGear=(m=mode)=>GEAR.filter(v=>v.mode===m&&gearSlot(v)!==undefined&&owned(v.id));
@@ -668,7 +689,7 @@ function syncDaily(){
  const missionButton=$('#gameMission');if(missionButton){const done=missionCompleted('daily',mode),limit=missionRules('daily',mode).length;missionButton.classList.toggle('missions-done',done===limit);missionButton.setAttribute('aria-label','미션 · 오늘 '+done+' / '+limit+' 완료')}
  if(!$('#missionView').hidden)renderMissions();
 }
-function walletSave(){syncDaily();try{localStorage.setItem(WALLET_KEY,JSON.stringify(wallet))}catch{}document.querySelectorAll('.wallet-points').forEach(v=>v.textContent=wallet.points.toLocaleString('en-US'))}
+function walletSave(){syncDaily();try{if(!rewardTransaction)localStorage.setItem(WALLET_KEY,JSON.stringify(wallet))}catch{}document.querySelectorAll('.wallet-points').forEach(v=>v.textContent=wallet.points.toLocaleString('en-US'))}
 function renderMissions(){
  const period=missionTab,rules=missionRules(period,missionMode),state=missionState(period,missionMode);
  $('#missionPeriod').textContent=period==='daily'?'매일 자정 초기화':'매주 월요일 자정 초기화';
@@ -699,7 +720,7 @@ function syncTutorial(){
  $('#tutorialTitle').textContent='첫 플레이';
  $('#tutorialCopy').textContent=activeItem()&&mode!=='ear'?gameInstruction():mode==='skin'?'피지를 꾹 누르고 좌우로 움직여 짜세요.':mode==='ear'?'귀를 터치해 들어간 뒤 가상 귀지를 잡고 당기세요.':'수염을 톡 눌러 잡고 천천히 당기세요.';
 }
-function finishTutorial(){if(!tutorialActive)return;tutorialActive=false;wallet.tutorialSeen[mode]=true;const p=$('#tutorialPanel');if(p)p.hidden=true;walletSave()}
+function finishTutorial(){if(!tutorialActive){$('#tutorialPanel').hidden=true;return;}tutorialActive=false;wallet.tutorialSeen[mode]=true;const p=$('#tutorialPanel');if(p)p.hidden=true;walletSave()}
 
 function earn(points){wallet.points=clamp(wallet.points+Math.max(0,Math.floor(points)),0,9999999);walletSave()}
 function pointsFor(t,mm=specimenMM(t,t.length)){const m=Number.isFinite(mm)?Math.max(.1,mm):.1;return mode==='beard'?1+Math.floor(m*.65):mode==='ear'?2+Math.ceil(m*1.25):2+Math.ceil(m*1.4)}
@@ -759,7 +780,15 @@ const SHOP_CATEGORIES={all:'모든 장비',skin:'피지 장비',ear:'귀지 장�
 const SHOP_TYPES={skin:'피지',ear:'귀지',beard:'수염'};
 let shopFilter=mode;
 const shopText=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
-function shopArt(item){const i=item.atlas??GEAR.indexOf(item),a=shopText('div','gear-art'+(item.id==='beard_sugar'?' sugar-art':''));a.style.setProperty('--gear-pos',(i%3*50)+'% '+(Math.floor(i/3)*50)+'%');if(item.skinArt){a.style.backgroundImage='url('+skinIcon(item.skinArt)+')';a.style.backgroundSize='cover';a.style.backgroundPosition='center'}a.setAttribute('role','img');a.setAttribute('aria-label',item.name+' 장비 일러스트');return a}
+const legacyGearIcons={};
+function gearIcon(item){if(item.skinArt)return skinIcon(item.skinArt);if(item.id==='beard_sugar')return null;if(legacyGearIcons[item.id])return legacyGearIcons[item.id];const img=document.createElement('canvas');img.width=img.height=160;const ctx=img.getContext('2d'),bg=ctx.createRadialGradient(78,67,4,80,80,114);bg.addColorStop(0,'#3a5c51');bg.addColorStop(1,'#0b2822');ctx.fillStyle=bg;ctx.fillRect(0,0,160,160);const slot=gearSlot(item),premium=!item.basic,metal=ctx.createLinearGradient(50,20,110,130);metal.addColorStop(0,premium?'#b9d9d3':'#a4b4b7');metal.addColorStop(.5,'#ffffff');metal.addColorStop(1,premium?'#619c94':'#61767b');ctx.lineCap='round';ctx.strokeStyle=metal;ctx.fillStyle=metal;
+ if(slot===undefined){ctx.lineWidth=premium?14:9;ctx.beginPath();ctx.moveTo(65,125);ctx.lineTo(91,56);ctx.stroke();const beam=ctx.createRadialGradient(95,41,2,95,41,item.id.includes('2')?48:32);beam.addColorStop(0,'#fff7b7');beam.addColorStop(1,'#fff7b700');ctx.fillStyle=beam;ctx.fillRect(36,0,124,100);ctx.fillStyle='#fff6bd';ctx.beginPath();ctx.arc(94,43,item.id.includes('2')?17:12,0,TAU);ctx.fill()}
+ else if(item.mode==='beard'&&slot===0){ctx.save();ctx.translate(80,80);ctx.rotate(-.22);ctx.fillStyle='#f5dfb9';ctx.fillRect(premium?-51:-34,-54,premium?102:68,108);ctx.fillStyle='#dba96c';ctx.fillRect(premium?-43:-27,-42,premium?86:54,78);ctx.restore()}
+ else if(slot===0){ctx.lineWidth=premium?11:7;ctx.beginPath();ctx.moveTo(73,139);ctx.lineTo(91,55);ctx.stroke();ctx.lineWidth=premium?5:3;ctx.beginPath();ctx.ellipse(94,40,item.mode==='ear'?10:15,item.mode==='ear'?18:13,.2,0,TAU);item.mode==='ear'?ctx.fill():ctx.stroke()}
+ else if(slot===2){Art.tool(ctx,'tweezers',78,24,-.17,.44,.5,false);ctx.fillStyle='#ddb66a';ctx.fillRect(65,78,12,40)}
+ else{ctx.lineWidth=premium?9:6;for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(80+side*2,138);ctx.quadraticCurveTo(80+side*(premium?20:13),70,80+side*(item.mode==='ear'?4:7),23);ctx.stroke()}if(item.mode==='beard'){ctx.fillStyle='#e0bb78';ctx.fillRect(74,98,12,28)}}
+ return legacyGearIcons[item.id]=img.toDataURL('image/png')}
+function shopArt(item){const a=shopText('div','gear-art'+(item.id==='beard_sugar'?' sugar-art':'')),icon=gearIcon(item);if(icon){a.style.backgroundImage='url('+icon+')';a.style.backgroundSize='cover';a.style.backgroundPosition='center'}a.setAttribute('role','img');a.setAttribute('aria-label',item.name+' 장비 일러스트');return a}
 function gearStatus(item,group=null){
  const have=owned(item.id),equip=have&&gearSlot(item)!==undefined&&(group===null?loadout(item.mode).includes(item.id):loadout(item.mode)[group]===item.id);
  const blocked=!!item.requires&&!owned(item.requires),missing=have?0:Math.max(0,item.price-wallet.points);
@@ -848,13 +877,22 @@ function syncPreferences(){
  $('#vibrationToggle').setAttribute('aria-checked',String(preferences.vibration));
  document.querySelectorAll('[data-visual]').forEach(v=>v.setAttribute('aria-pressed',String(v.dataset.visual===preferences.visual)));
  document.documentElement.classList.toggle('toon-mode',toon());
+ $('#volumeLevel').value=preferences.volume;$('#volumeValue').textContent=preferences.volume+'%';$('#vibrationLevel').value=preferences.vibrationStrength;$('#vibrationValue').textContent=preferences.vibrationStrength+'%';$('#autoZoomToggle').setAttribute('aria-checked',String(preferences.autoZoom));
 }
-$('#menuSettings').onclick=()=>{$('#settingsView').hidden=false;syncPreferences();$('#closeSettings').focus()};
-function closeSettings(){$('#settingsView').hidden=true;$('#menuSettings').focus()}
+function openSettings(){$('#gameHelp').hidden=!isPlaying;if(isPlaying){cancelInput();saveStage();strain(0)}$('#settingsView').hidden=false;syncPreferences();$('#closeSettings').focus()}
+$('#menuSettings').onclick=$('#gameSettings').onclick=openSettings;
+function closeSettings(){$('#settingsView').hidden=true;$(isPlaying?'#gameSettings':'#menuSettings').focus()}
+$('#volumeLevel').oninput=e=>{preferences.volume=clamp(Number(e.target.value),0,100);savePreferences();syncPreferences();strain(0)};
+$('#volumeLevel').onchange=()=>sound('grip',.5);
+$('#vibrationLevel').oninput=e=>{preferences.vibrationStrength=clamp(Number(e.target.value),0,100);savePreferences();syncPreferences()};
+$('#vibrationLevel').onchange=()=>buzz(28);
+$('#autoZoomToggle').onclick=()=>{preferences.autoZoom=!preferences.autoZoom;savePreferences();syncPreferences()};
+$('#gameHelp').onclick=()=>{if(!isPlaying)return;closeSettings();$('#tutorialPanel').hidden=false;$('#tutorialTitle').textContent='조작 방법';$('#tutorialCopy').textContent=gameInstruction();};
+
 $('#closeSettings').onclick=$('#doneSettings').onclick=closeSettings;
 $('#soundToggle').onclick=()=>{preferences.sound=!preferences.sound;muted=!preferences.sound;savePreferences();syncPreferences();if(muted)strain(0);else sound('grip')};
 $('#vibrationToggle').onclick=()=>{preferences.vibration=!preferences.vibration;savePreferences();syncPreferences();if(preferences.vibration)buzz(18);else stopBuzz()};
-document.querySelectorAll('[data-visual]').forEach(v=>v.onclick=()=>{preferences.visual=v.dataset.visual==='toon'?'toon':'real';savePreferences();syncPreferences();});
+document.querySelectorAll('[data-visual]').forEach(v=>v.onclick=()=>{if(isPlaying)saveStage();preferences.visual=v.dataset.visual==='toon'?'toon':'real';savePreferences();syncPreferences();if(isPlaying)resume();});
 syncPreferences();
 if(!isPlaying){
  const thumb=$('.toon-thumb');
@@ -888,14 +926,14 @@ function drawWax(t){ // earwax that peels off with sticky threads
 function dive(){phase='dive';diveAge=0;sound('grip');wake();hint('라이트를 켜고 들어갑니다…')}
 function enter(){
  phase='canal';diveAge=0;fitSkin();const next=targets.filter(t=>!t.done).reduce((m,t)=>Math.min(m,t.z),1e9);Canal.z=clamp(next-Canal.NEAR-1.1,0,Canal.end);
- cam=home();camTo=null;earCursor={x:W/2,y:H*.65};earPointer=null;lamp={x:W/2,y:H/2};rest.angle=null;blocked=0;idleFrom=performance.now();sound('tick',.6);hint('화면을 누른 채 귀이개 끝을 귀지에 맞추고 당기세요');
+ cam=home();camTo=null;earCursor={x:W/2,y:H*.65};earPointer=null;lamp={x:W/2,y:H/2};rest.angle=null;blocked=0;idleFrom=performance.now();sound('tick',.6);hint(earInstruction());
  if(toon())skin.photo(Art.toonCharacter('LEFT EAR'));else photo('nose').then(im=>{if(phase==='canal')skin.photo(im)}).catch(()=>{});
 }
 function travel(dt,now){ // move along the canal and place every piece of wax on screen
  if(explore){
   explore.age+=dt;const next=targets.filter(t=>!t.done).reduce((m,t)=>Math.min(m,t.z),1e9),stop=Math.min(next,Canal.end+.6)-Canal.NEAR,room=stop-Canal.z;
   if(explore.age>.18&&room>0){Canal.z+=Math.min(room,dt*.68*clamp((explore.age-.18)*2.5,0,1)*clamp(room*2.2,.18,1));strain(.1);blocked=0;hint('귓속으로 들어가는 중…')}
-  else if(room<=.02){strain(0);blocked+=dt;const t=targets.find(t=>!t.done&&t.z===next);hint(t&&t.found?'귀이개 끝을 귀지에 대고 그대로 당기세요':'근처에 귀지가 있어요. 귀이개를 움직여 보세요')}
+  else if(room<=.02){strain(0);blocked+=dt;const t=targets.find(t=>!t.done&&t.z===next);hint(t&&t.found?earInstruction():handMode()?'근처에 귀지가 있어요. 손끝을 움직여 보세요':'근처에 귀지가 있어요. 장비를 움직여 보세요')}
  }
  Canal.view(W,H,grab||held||hairGrab||rollAnim?0:dt);
  const aim=hairGrab?hairGrab.at:grab?{x:grab.t.x,y:grab.t.y}:held?{x:held.t.x,y:held.t.y}:earCursor||{x:W/2,y:H*.5},k=1-Math.exp(-dt*(explore||grab?11:3));
@@ -953,7 +991,7 @@ function drawSugarPatch(patch,offset={x:0,y:0},removed=false,hairs=[]){
 }
 function drawHairGrab(dt){
  const h=hairGrab,p=Canal.hairScreen(h.index);if(!p){hairGrab=null;return}h.age+=dt;const q=p.map(v=>toScreen(v.x,v.y)),start=q[3],dx=h.at.x-h.from.x,dy=h.at.y-h.from.y,d=Math.hypot(dx,dy),tip={x:start.x+dx*.7,y:start.y+dy*.7};drawHairLine(g,[tip,q[2],q[1],q[0]],1.8,false);drawTool(tip,h.at,h,1,dt);
- if(d>=48*toolEase()&&h.age>.15){if(Canal.removeHair(h.index)){const reward=toolReward(1)+missionRemoval(1);earn(reward);saveStage();sound('tick');buzz(12);hint('가상 귓털 제거 +'+reward+'P');if(toon())comicPop={x:(tip.x-W/2)/cam.s+cam.x,y:(tip.y-H/2)/cam.s+cam.y,at:performance.now(),reward,seed:h.index}}hairGrab=null;if(earPointer?.id===h.id)beginEarExplore(earPointer.at,earPointer.id,earPointer.offset);strain(0)}
+ if(d>=48*toolEase()&&h.age>.15){if(Canal.removeHair(h.index)){rewardTransaction=true;const reward=toolReward(1)+missionRemoval(1);earn(reward);saveStage();sound('tick');buzz(12);hint('가상 귓털 제거 +'+reward+'P');if(toon())comicPop={x:(tip.x-W/2)/cam.s+cam.x,y:(tip.y-H/2)/cam.s+cam.y,at:performance.now(),reward,seed:h.index}}hairGrab=null;if(earPointer?.id===h.id)beginEarExplore(earPointer.at,earPointer.id,earPointer.offset);strain(0)}
 }
 function cutFace(q,r,angle){
  g.save();g.translate(q.x,q.y);g.rotate(angle);const f=g.createRadialGradient(-r*.12,-r*.12,1,0,0,r*.72);f.addColorStop(0,'#f8efd8');f.addColorStop(.7,'#d8bf95');f.addColorStop(1,'#a77c56');g.fillStyle=f;g.beginPath();g.ellipse(0,0,r*.43,r*.23,0,0,TAU);g.fill();g.restore();
@@ -1383,7 +1421,7 @@ function draw(now){
  requestAnimationFrame(draw);
 }
 $('#skinPickerClose').onclick=closeSkinPicker;$('#skinPicker').onclick=e=>{if(e.target===$('#skinPicker'))closeSkinPicker()};
-document.querySelectorAll('[data-mode]').forEach(v=>v.onclick=()=>{mode=v.dataset.mode;try{history.replaceState(null,'','?mode='+mode)}catch{}resume()});
+document.querySelectorAll('[data-mode]').forEach(v=>v.onclick=()=>{saveStage();mode=v.dataset.mode;try{history.replaceState(null,'','?mode='+mode)}catch{}resume()});
 $('#next').onclick=()=>{reset(level+1);saveStage()};$('#tutorialDismiss').onclick=finishTutorial;$('#resultShop').onclick=openShop;
 if(isPlaying){resize();resume();requestAnimationFrame(draw)}
 // Show a real loading screen only while initial photo assets are being prepared.

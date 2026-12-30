@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("typeof window.closeAppOverlay === 'function' && window.closeAppOverlay()", closed -> {
             if ("true".equals(closed) || web == null || isFinishing()) return;
             String u=web.getUrl();
+            if(u!=null&&Uri.parse(u).getPath()!=null&&Uri.parse(u).getPath().endsWith("privacy.html")&&web.canGoBack()){web.goBack();return;}
             if(u!=null&&getMode(u)!=null){web.loadUrl(START);return;}
             finish();
         });
@@ -100,7 +101,10 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();active=true;if(web!=null)web.onResume();}
     @Override protected void onDestroy(){if(web!=null){web.removeJavascriptInterface("NativeHaptics");web.destroy();web=null;}super.onDestroy();}
     private class HapticBridge {
-        @JavascriptInterface public void vibrate(String pattern) {
+        @JavascriptInterface public String releaseChannel(){return BuildConfig.SSOK_PRODUCTION ? "production" : "beta";}
+        @JavascriptInterface public void vibrateWithStrength(String pattern, int strength){vibratePattern(pattern,Math.max(1,Math.min(255,Math.round(strength*2.55f))));}
+        @JavascriptInterface public void vibrate(String pattern){vibratePattern(pattern,VibrationEffect.DEFAULT_AMPLITUDE);}
+        private void vibratePattern(String pattern,int amplitude){
             if(pattern==null||pattern.length()>120)return;
             try {
                 JSONArray arr=new JSONArray(pattern);
@@ -111,8 +115,9 @@ public class MainActivity extends Activity {
                 for(int j=0;j<n;j++){wave[j+1]=Math.min(250,Math.max(0,arr.getInt(j)));sum+=wave[j+1];}
                 if(sum==0||sum>1000)return;
                 runOnUiThread(()->{if(active&&vibrator!=null&&vibrator.hasVibrator()){
-                    if(n==1)vibrator.vibrate(VibrationEffect.createOneShot(wave[1],VibrationEffect.DEFAULT_AMPLITUDE));
-                    else vibrator.vibrate(VibrationEffect.createWaveform(wave,-1));
+                    if(n==1)vibrator.vibrate(VibrationEffect.createOneShot(wave[1],amplitude));
+                    else if(amplitude==VibrationEffect.DEFAULT_AMPLITUDE||!vibrator.hasAmplitudeControl())vibrator.vibrate(VibrationEffect.createWaveform(wave,-1));
+                    else {int[] amplitudes=new int[wave.length];for(int i=1;i<amplitudes.length;i+=2)amplitudes[i]=amplitude;vibrator.vibrate(VibrationEffect.createWaveform(wave,amplitudes,-1));}
                 }});
             }catch(Exception ignored){}
         }
