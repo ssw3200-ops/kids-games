@@ -26,7 +26,7 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
    const box=await ev(()=>{const rect=s=>{const a=document.querySelector(s).getBoundingClientRect();return {x:a.x,y:a.y,w:a.width,h:a.height,r:a.right,b:a.bottom}};return {home:rect('.home-control'),shop:rect('#gameShop'),score:rect('.game-score'),stage:rect('.stage'),width:innerWidth,height:innerHeight,scroll:document.documentElement.scrollWidth,tools:document.querySelectorAll('[data-tool]').length}});
    assert(box.home.w>=48&&box.home.h>=48,JSON.stringify(box));assert(box.shop.h>=48);assert(box.home.r<=box.score.x+1&&box.score.r<=box.shop.x+1,JSON.stringify(box));assert(box.scroll<=box.width+1);
    if(size.width>size.height){assert(box.stage.w>=size.width*.60&&box.stage.h>=size.height*.90,JSON.stringify(box))}else{assert(box.stage.w>=size.width-16&&box.stage.h>=size.height*.69,JSON.stringify(box))}
-   assert.equal(await ev(()=>selected),9);assert.equal(box.tools,1);
+   assert.equal(await ev(()=>selected),9);assert.equal(box.tools,2);assert.equal(await p.locator(".game-score #level").innerText(),"01");
    assert(await p.locator('#tutorialPanel').isVisible());
    await p.locator('#gameShop').click();assert.equal(await p.locator('#shopList .shop-card').count(),counts[m]);assert.equal(await p.locator('[data-shop-filter]').count(),0);
    assert(await ev(()=>shopFilter===mode));await p.locator('#closeShop').click();
@@ -39,22 +39,25 @@ const server=http.createServer((req,res)=>{let p=path.join(root,new URL(req.url,
  for(const m of modes){await go(m);const result=await ev(()=>{reset(1);const affordable=roundBonus(mode,1)>=Math.min(...GEAR.filter(x=>x.mode===mode&&x.basic).map(x=>x.price)),before=wallet.points;targets.forEach(t=>t.done=true);update();const award=wallet.points-before;update();return {affordable,award,expected:roundBonus(mode,1),once:wallet.points-before===award}});assert(result.affordable&&result.once&&result.award===result.expected,JSON.stringify(result))}
  // Fresh wallet, daily payout and round milestone deterministic.
  await go('skin');const daily=await ev(()=>{wallet.daily={day:localDay(),count:0,paid:false};const a=dailyBonus(9),b=dailyBonus(1),c=dailyBonus(4);reset(5);const first=targets.find(t=>t.rare)?.seed;reset(5);return {a,b,c,paid:wallet.daily.paid,count:wallet.daily.count,rare:targets.filter(t=>t.rare).length,stable:first===targets.find(t=>t.rare)?.seed,bonus:rareBonus(targets.find(t=>t.rare))}});assert.deepEqual(daily,{a:0,b:20,c:0,paid:true,count:10,rare:1,stable:true,bonus:12});
+ // Independent compatible loadouts and monotonic upgrade rewards.
+ const loadouts=await ev(()=>{wallet.points=10000;wallet.owned=[];wallet.loadout={};wallet.equipped={};wallet.lastGear={};wallet.activeGear={};reset(1);applyGear('skin_basic_loop');applyGear('skin_curved');const both=loadout().slice();equipGroup(0);const lo=toolReward(4),ease=toolEase();equipGroup(1);const hi=toolReward(4),easy=toolEase();const before=wallet.points;applyGear('skin_curved');return {both,lo,hi,ease,easy,once:wallet.points===before,groups:equipmentChoices(0).map(x=>x.id)}});
+ assert.deepEqual(loadouts.both,['skin_basic_loop','skin_curved']);assert(loadouts.hi>loadouts.lo&&loadouts.lo>4&&loadouts.easy<loadouts.ease&&loadouts.ease<1&&loadouts.once);assert(!loadouts.groups.includes('skin_curved'));await ev(()=>{wallet.loadout.skin=[null,null];wallet.points=0;wallet.owned=[];wallet.activeGear={};wallet.lastGear={};wallet.equipped={};walletSave()});
  // Real Chromium touch: held pressure exposes only part of the plug, sweeping finishes it.
- await go('skin');const finger=await ev(()=>{wallet.activeGear.skin=null;reset(1);const i=targets.findIndex(v=>v.type===0),t=targets[i],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();return {i,x:box.left+q.x,y:box.top+q.y,dir:q.x<W/2?1:-1,before:wallet.points}});
+ await go('skin');const finger=await ev(()=>{wallet.loadout.skin=[null,null];reset(1);const i=targets.findIndex(v=>v.type===0),t=targets[i],q=toScreen(t.x,t.y),box=c.getBoundingClientRect();return {i,x:box.left+q.x,y:box.top+q.y,dir:q.x<W/2?1:-1,before:wallet.points}});
  const touch=await p.context().newCDPSession(p);await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:finger.x,y:finger.y}]});
  await p.waitForFunction(({i})=>grab?.t===targets[i]&&targets[i].p===.32,finger,{timeout:30000});
  assert(await ev(({i,before})=>!targets[i].done&&wallet.points===before,finger));
  for(let i=1;i<=25;i++){await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:finger.x+finger.dir*i*4,y:finger.y}]});await p.waitForTimeout(170);if(await ev(({i})=>targets[i].done,finger))break}
  assert(await ev(({i,before})=>targets[i].done&&wallet.points>before,finger));await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForFunction(()=>!held,null,{timeout:12000});await touch.detach();assert(await ev(()=>wallet.tutorialSeen.skin===true));
  // Purchases, dependencies, equip, picker, reload, and per-mode shop inventory.
- await go('beard');await ev(()=>{wallet.points=2000;wallet.owned=[];wallet.activeGear={};wallet.lastGear={};renderTools()});
+ await go('beard');await ev(()=>{wallet.points=2000;wallet.owned=[];wallet.activeGear={};wallet.lastGear={};wallet.loadout={};wallet.activeGroup={};renderTools()});
  const buy=await ev(()=>{const before=wallet.points,blocked=!applyGear('beard_sugar'),wax=applyGear('beard_wax'),sugar=applyGear('beard_sugar'),after=wallet.points;applyGear('beard_sugar');return {blocked,wax,sugar,after,delta:before-after,once:wallet.points===after,selected}});
  assert.deepEqual(buy,{blocked:true,wax:true,sugar:true,after:900,delta:1100,once:true,selected:2});
- await p.locator('[data-gear-choice="beard_sugar"] .tool-change').click();assert(await p.locator('#skinPicker').isVisible());assert.equal(await p.locator('#skinChoices button').count(),3);await p.locator('#skinPickerClose').click();
+ await p.locator('[data-change-group="1"]').click();assert(await p.locator('#skinPicker').isVisible());assert.equal(await p.locator('#skinChoices button').count(),3);await p.locator('#skinPickerClose').click();
  await go('beard');assert.equal(await ev(()=>selected),2);assert(await p.locator('[data-gear-choice="beard_sugar"]').isVisible());
  // Complete actual gestures (deterministic frame steps for mechanics, not physical phone input).
  const sim=async(m,id,stage,which='any')=>{await go(m);return ev(({id,stage,which})=>{
-  wallet.points=10000;reset(stage);if(id!=='hand')applyGear(id);else{wallet.activeGear[mode]=null;renderTools()}if(mode==='ear'){enter();diveAge=1;travel(.016,performance.now())}
+  wallet.points=10000;wallet.loadout[mode]=[null,null];reset(stage);if(id!=='hand')applyGear(id);else{wallet.loadout[mode]=[null,null];renderTools()}if(mode==='ear'){enter();diveAge=1;travel(.016,performance.now())}
   const candidates=targets.filter(t=>!t.done&&(mode!=='ear'||t.seen>.4&&t.z>Canal.z+.5&&t.z<Canal.z+3.4));
   const t=which==='soft'?candidates.find(t=>!t.type||t.form==='flake'):which==='black'?candidates.find(t=>t.type):which==='sebum'?candidates.find(t=>!t.type):candidates[0];if(!t)return {started:false};
   const q=toScreen(t.x,t.y),box=c.getBoundingClientRect(),before=wallet.points;start({clientX:box.left+q.x,clientY:box.top+q.y,pointerId:41,preventDefault(){}});

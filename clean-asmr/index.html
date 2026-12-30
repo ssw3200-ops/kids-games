@@ -208,6 +208,26 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
  #gameView .sheet{max-height:100%;overflow:auto;padding:13px;max-width:280px}.sheet .big{font-size:25px}.sheet h2{font-size:20px}.sheet p{font-size:12px;line-height:1.35;margin:6px 0}.sheet button{padding:9px}
  .menu .daily-mission{grid-column:1/-1}
 }
+/* Independently equipped tool categories and compact live level. */
+#gameView .skin-loadout{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.loadout-card{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:stretch;min-width:0;border:1px solid #b6d3bf35;border-radius:13px;background:#21352e;overflow:hidden}
+.loadout-card.current{border-color:#e1cc94;background:#2e493b}
+#gameView .loadout-card .tool{min-height:62px;min-width:0;padding:5px 4px;gap:4px;border:0;background:none;border-radius:0;box-shadow:none;overflow:hidden}
+#gameView .loadout-card .tool.active::after{display:none}
+#gameView .loadout-card .tool .tool-art{width:32px;height:32px;flex-basis:32px;border-radius:8px}
+#gameView .loadout-card .tool-copy{min-width:0;flex:1;line-height:1.25;font-size:12px}
+#gameView .loadout-card .tool-copy span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#gameView .loadout-card .tool-copy small{font-size:10px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gameView .loadout-card.current .tool-copy small:first-child{color:#eed29b}
+#gameView .loadout-card .tool-change{width:44px;height:100%;border:0;border-left:1px solid #adccae2c;border-radius:0;background:#102921;color:#e5d3a1;font-size:11px;font-weight:750;padding:0}
+#gameView .game-score{gap:8px;padding:5px 8px;min-width:0}
+.score-value,.level-value{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.level-value{padding-left:8px;border-left:1px solid #d6c68b45;color:#e3efdd}
+.level-value b{font-size:18px;font-variant-numeric:tabular-nums}
+#gameView .game-score .level-value small{display:inline;color:#a9c7b7;letter-spacing:0}
+@media(max-width:350px){#gameView .game-score{gap:5px;padding:5px 6px}#gameView .score-value small{display:none}#gameView .game-score strong{font-size:19px}.level-value{padding-left:5px}.level-value b{font-size:16px}#gameView .loadout-card{grid-template-columns:minmax(0,1fr) 44px}#gameView .loadout-card .tool-change{width:44px}#gameView .loadout-card .tool .tool-art{width:27px;height:27px;flex-basis:27px}}
+@media(orientation:landscape) and (max-height:600px){#gameView .skin-loadout{grid-template-columns:1fr;gap:5px}#gameView .loadout-card .tool{min-height:48px}#gameView .game-score{flex-direction:column;gap:2px;padding:4px 6px;justify-content:center;flex:1}.level-value{padding:0;border:0;gap:4px}.level-value b{font-size:12px}.score-value{gap:2px}#gameView .game-score strong{font-size:16px}}
+.skin-choice:disabled{opacity:.5}
 </style></head>
 <body><div class="boot" id="boot" role="status"><div class="boot-content"><div class="boot-symbol">✦</div><h1>쏙싹 ASMR</h1><p>게임을 준비하고 있어요</p><div class="boot-line"><i></i></div><p>세아이랩</p></div></div><main id="menu" class="menu" hidden>
  <div class="menu-top"><div class="menu-actions"><button id="menuSettings">환경설정</button></div></div>
@@ -218,10 +238,10 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
  <a class="mode-card beard" href="?mode=beard"><img src="art/beard-sparse.webp" alt=""><div class="mode-card-info"><div><strong>수염 제모</strong><span>손끝과 다양한 장비로 뽑는 수염</span></div><b>›</b></div></a>
  <p class="menu-foot">가상 ASMR 게임 · 실제 피부나 귀에 따라 하지 마세요.</p>
 </main><main id="gameView" class="app" hidden>
-<header class="play-top"><a class="home-control" href="./" aria-label="홈으로 돌아가기"><span aria-hidden="true">⌂</span></a><h1 id="title" class="sr">피지 뽑기</h1><div class="game-top-actions"><div class="game-score" aria-label="보유 포인트"><small>SCORE</small><strong><span class="wallet-points">0</span><i>P</i></strong></div><button id="gameShop" class="game-shop" type="button" aria-label="현재 게임 장비 상점">상점</button></div></header>
+<header class="play-top"><a class="home-control" href="./" aria-label="홈으로 돌아가기"><span aria-hidden="true">⌂</span></a><h1 id="title" class="sr">피지 뽑기</h1><div class="game-top-actions"><div class="game-score" aria-label="보유 포인트"><div class="score-value"><small>SCORE</small><strong><span class="wallet-points">0</span><i>P</i></strong></div><div class="level-value" aria-label="현재 레벨"><small>LV</small><b id="level">01</b></div></div><button id="gameShop" class="game-shop" type="button" aria-label="현재 게임 장비 상점">상점</button></div></header>
 <section class="stage"><canvas id="skin" aria-hidden="true"></canvas><canvas id="scene" aria-label="쏙싹 ASMR 게임 화면"></canvas><aside id="tutorialPanel" class="tutorial-panel" hidden><div><strong id="tutorialTitle">첫 플레이</strong><p id="tutorialCopy"></p></div><button id="tutorialDismiss" type="button">닫기</button></aside><div class="modal" id="modal" hidden><div class="sheet"><div class="big">✦</div><h2>깨끗해졌어요!</h2><p id="result"></p><strong id="roundBonus" class="round-bonus"></strong><button id="resultShop" class="result-shop" hidden>장비 구매하기</button><button id="next">다음 스테이지</button></div></div></section>
 <p class="status" id="hint" aria-live="polite"></p><div class="tools" id="tools"></div>
-<div class="round-status"><span>STAGE <strong id="level">01</strong></span><span id="specialStage" class="special-stage" hidden>★ 스페셜</span><div class="progress" aria-hidden="true"><i id="progress"></i></div><span id="counter" class="counter">0 / 0</span></div>
+<div class="round-status"><span id="difficulty">입문</span><span id="specialStage" class="special-stage" hidden>★ 스페셜</span><div class="progress" aria-hidden="true"><i id="progress"></i></div><span id="counter" class="counter">0 / 0</span></div>
 </main>
 <section id="settingsView" class="collection-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
  <div class="settings-shell"><header class="settings-head"><button id="closeSettings" aria-label="환경설정 닫기">‹</button><h2 id="settingsTitle">환경설정</h2></header>
@@ -244,7 +264,7 @@ header button#collection{width:auto;padding:0 13px;font-size:13px;font-weight:75
 <section id="skinPicker" class="skin-picker" role="dialog" aria-modal="true" aria-labelledby="skinPickerTitle" hidden><div class="skin-picker-sheet"><div class="skin-picker-head"><h2 id="skinPickerTitle">장비 선택</h2><button id="skinPickerClose" type="button">닫기</button></div><div id="skinChoices"></div></div></section>
 <script src="art.js?v=20261230-14"></script>
 <script src="canal.js?v=4"></script>
-<script src="game.js?v=20261230-hand1"></script></body></html>
+<script src="game.js?v=20261230-loadout2"></script></body></html>
 
 
 
