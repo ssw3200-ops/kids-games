@@ -8,11 +8,17 @@ const Canal=(()=>{
  const mid=z=>[A[0]*Math.sin(A[1]*z+A[2]),B[0]*Math.sin(B[1]*z+B[2])];
  const wide=(z,a)=>1+.09*Math.sin(z*1.7+A[3])+.07*Math.sin(2*a+z*.9)+.05*Math.sin(3*a-z*1.3+B[3])+.45*Math.exp(-z*1.6);
  const onWall=(z,a,inset)=>{const m=mid(z),r=wide(z,a)-inset;return[m[0]+Math.cos(a)*r,m[1]+Math.sin(a)*r,z]};
- function build(rand,level,n){
+ function build(rand,level,n,pattern='legacy'){
   const s=()=>rand()<.5?-1:1;A=[s()*(.28+rand()*.25),.34+rand()*.12,rand()*6.28,rand()*6.28];B=[s()*(.20+rand()*.23),.32+rand()*.12,rand()*6.28,rand()*6.28];
   z=0;clock=0;cone=clamp(.32-level*.003,.27,.32);power=.72;removedHairs.clear();
   const spots=[];let d=2.6,last=rand()*6.28;
-  for(let i=0;i<n;i++){last+=1.8+rand()*1.7;const size=.15+rand()*.09;spots.push({z:d,phi:last,size,pos:onWall(d,last,size*.3)});d+=i%4===3?.32+rand()*.09:.12+rand()*.12}
+  for(let i=0;i<n;i++){
+   const step=1.8+rand()*1.7;last+=pattern==='cluster'?(i%4===0?Math.PI*.9:.55+step*.16):step;
+   const base=.15+rand()*.09,size=pattern==='flake'?base*.82:pattern==='mixed'&&i%4===0?base*1.38:pattern==='soft'?base*1.1:base;
+   spots.push({z:d,phi:last,size,pos:onWall(d,last,size*.3)});
+   const gap=i%4===3?.32+rand()*.09:.12+rand()*.12;
+   d+=pattern==='deep'?(i%4===3?gap*1.48:gap*.93):pattern==='cluster'?(i%4===3?gap*1.45:gap*.8):gap;
+  }
   end=d+.7;
   hairs=Array.from({length:46},()=>{const hz=.45+rand()*rand()*2.4,a=rand()*6.28,l=.22+rand()*.38,t=a+(rand()-.5)*1.2;return[0,.4,.75,1].map(u=>{const p=onWall(hz-u*l*.7,a+(t-a)*u*u*.6,l*u*.85);return p})});
   dust=Array.from({length:26},()=>({x:rand(),y:rand(),v:.01+rand()*.03,r:.5+rand()*1.1}));

@@ -35,6 +35,27 @@ try{const v=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'null');if(v){prefere
 let mode=isPlaying?requestedMode:'skin',level=1,scene=scenes.skin[0],targets=[],total=0,selected=0,muted=!preferences.sound,lastHint='',doneAt=0,best=0;
 const toon=()=>preferences.visual==='toon';
 const characterKey=s=>s.src.startsWith('beard-')?s.src:s.name;
+// Stable stage profiles: the same customer and pattern survive a reload or art-style change.
+const patternSets={
+ skin:[['균형 분포','scatter'],['모공 밀집','cluster'],['넓은 범위','spread'],['두 구역 집중','double'],['대형 피지 혼합','mixed'],['모공 라인','arc'],['잔피지 밀집','fine']],
+ ear:[['고른 귀지','scatter'],['건성 조각','flake'],['습성 귀지','soft'],['한쪽 벽 집중','cluster'],['돌돌 말린 귀지','roll'],['크고 작은 혼합','mixed'],['깊은 구역 집중','deep']],
+ beard:[['짧은 수염','fine'],['볼·턱 밀집','cluster'],['긴 수염 혼합','mixed'],['부분 군집','double'],['뻣뻣한 수염','coarse'],['수염 라인','arc'],['가는 털 분포','spread']]
+};
+let roundPattern=patternSets.skin[0],customer=null,legacyRound=false,arrivalUntil=0;
+function getRoundPattern(m,l){const a=patternSets[m];return a[(l-1+Math.floor((l-1)/a.length)*2)%a.length]}
+function profileText(v){if(!v)return '';return [Number.isFinite(v.age)?v.age+'세':v.age,v.gender,v.build].filter(Boolean).join(' · ')}
+function avatarPosition(v){return (v.avatar%4)*100/3+'% '+Math.floor(v.avatar/4)*100+'%'}
+function hideArrival(){const a=$('#arrivalCard');if(a)a.hidden=true;arrivalUntil=0}
+function updateCustomerLabels(){const a=$('#customerProfile'),b=$('#roundPattern');if(a){a.hidden=!customer;a.textContent=profileText(customer);a.title=profileText(customer)}if(b){b.hidden=legacyRound;b.textContent=roundPattern[0];b.title=roundPattern[0]}const arrival=$('#arrivalCard');if(arrival){arrival.hidden=!customer;arrivalUntil=customer?performance.now()+2400:0;if(customer){$('#arrivalAvatar').style.backgroundPosition=avatarPosition(customer);$('#arrivalName').textContent=customer.name+' 고객님';$('#arrivalDetails').textContent=profileText(customer)}}}
+function patternPoint(z,rand,kind,index,tries){
+ const [cx,cy,rx,ry]=z;let a=rand()*TAU,d=Math.sqrt(rand());
+ // Relax constraints as crowded zones fill; never spill over the scene's valid ellipse.
+ if(tries<2200){if(kind==='cluster'||kind==='fine')d*=.60+rand()*.17;
+ else if(kind==='double'){a=(index%2?Math.PI:0)+Math.PI*(rand()-.5)*.9;d=.25+rand()*.55}
+ else if(kind==='arc'){a=(index%2?Math.PI:0)+Math.PI*(rand()-.5)*.48;d=.50+rand()*.47}
+ else if(kind==='spread')d=.48+rand()*.49;}
+ return [cx+Math.cos(a)*d*rx,cy+Math.sin(a)*d*ry];
+}
 function savePreferences(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(preferences))}catch{}}
 document.documentElement.classList.toggle('toon-mode',toon());
 let W=360,H=480,dpr=1,cam={x:0,y:0,s:.3},camTo=null,dirty=true,last=0,idleFrom=0;
@@ -84,6 +105,7 @@ function updatePinch(){
 }
 function commitPhotoTouch(){if(!pendingPhoto||pinchLatch)return;const p=pendingPhoto;pendingPhoto=null;if(photoTouches.has(p.event.pointerId)&&photoTouchAllowed())start(p.event)}
 function pointerDown(e){
+ hideArrival();
  if(e.pointerType!=='touch'||!photoNav()){start(e);return}if(!photoTouchAllowed())return;e.preventDefault();const p=point(e);photoTouches.set(e.pointerId,p);try{c.setPointerCapture(e.pointerId)}catch{}
  if(photoTouches.size>=2){if(!pinch)startPinch();return}
  if(pinchLatch)return;
@@ -123,7 +145,7 @@ function recoverTransaction(){try{const tx=JSON.parse(localStorage.getItem(TX_KE
 recoverTransaction();
 function stageData(){const done=targets.flatMap((t,i)=>t.done?[i]:[]),cared=targets.flatMap((t,i)=>t.cared?[i]:[]),partial=targets.flatMap((t,i)=>!t.done&&(t.p>0||t.broken)?[[i,t.p,t.length,t.broken||0,t.rolls||0]]:[]),finished=done.length===total&&(mode!=='skin'||cared.length===total);
  const records=mode==='ear'?null:targets.map(t=>({seed:t.seed,type:t.type,form:t.form,length:t.length,angle:t.angle,r:t.r,rare:!!t.rare,x:t.x,y:t.y,layouts:{...t.layouts,[preferences.visual]:[t.x,t.y]},careP:t.careP||0}));
- return finished?{level:level+1,done:[],schema:2}:{schema:2,visual:preferences.visual,level,count:total,done,cared,partial,records,best,hairs:mode==='ear'?Canal.removedHairs:[]}}
+ return finished?{level:level+1,done:[],schema:3}:{schema:3,layoutVersion:legacyRound?1:2,visual:preferences.visual,level,count:total,done,cared,partial,records,best,hairs:mode==='ear'?Canal.removedHairs:[]}}
 function saveStage(){if(!isPlaying||!total)return;if(sandbox){rewardTransaction=false;return}if(activity==='customer'){if(localDay()!==sessionDay){rewardTransaction=false;return}try{const entry=customerEntry();entry.stage=stageData();localStorage.setItem(WALLET_KEY,JSON.stringify(wallet))}catch{}finally{rewardTransaction=false}return}try{const data=stageData();if(rewardTransaction){localStorage.setItem(TX_KEY,JSON.stringify({mode,stage:data,wallet}));localStorage.setItem(saveKey(),JSON.stringify(data));localStorage.setItem(WALLET_KEY,JSON.stringify(wallet));localStorage.removeItem(TX_KEY)}else localStorage.setItem(saveKey(),JSON.stringify(data));}catch{}finally{rewardTransaction=false}}
 function restoreRecords(saved){if(mode==='ear'||!Array.isArray(saved.records)||saved.records.length!==total)return;const available=targets.slice(),next=[];
  for(const r of saved.records){if(!r||!Number.isFinite(r.seed)||!Number.isFinite(r.length)||!Number.isFinite(r.r)||![0,1].includes(r.type))return;let i=available.findIndex(t=>t.type===r.type);if(i<0)i=0;const t=available.splice(i,1)[0],layout=r.layouts?.[preferences.visual]||(saved.visual===preferences.visual?[r.x,r.y]:null);
@@ -132,7 +154,7 @@ function restoreRecords(saved){if(mode==='ear'||!Array.isArray(saved.records)||s
 }
 function resume(){
  let saved=null;try{saved=ordinary?JSON.parse(localStorage.getItem(saveKey())||'null'):activity==='customer'?customerEntry().stage:null}catch{}
- const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;reset(ok&&ordinary?saved.level:activity==='customer'?customerLevel(mode):sandbox?requestedLevel:1,ok&&mode==='beard'&&(saved.done?.length||saved.partial?.length||saved.records?.length)?(Number.isSafeInteger(saved.count)?saved.count:Math.min(8+saved.level*2,24)):null);
+ const ok=Number.isSafeInteger(saved?.level)&&saved.level>0;const keepOld=ok&&(saved.layoutVersion===1||(saved.schema!==3&&(saved.records?.length||saved.done?.length||saved.partial?.length||saved.hairs?.length)));reset(ok&&ordinary?saved.level:activity==='customer'?customerLevel(mode):sandbox?requestedLevel:1,ok&&mode==='beard'&&(saved.done?.length||saved.partial?.length||saved.records?.length)?(Number.isSafeInteger(saved.count)?saved.count:Math.min(8+saved.level*2,24)):null,!!keepOld);
  if(activity==='customer'&&customerEntry().paid){targets.forEach(t=>{t.done=t.cared=true;t.p=t.careP=1});cam=home();dirty=true;update();return}
  if(ok&&Array.isArray(saved.done)&&(saved.done.length<total||mode==='skin')){restoreRecords(saved);roundInitial=targets.map(t=>({...t}));saved.done.forEach(i=>{const t=targets[i];if(t&&!t.done){t.done=true;t.p=1;t.doneAt=-1e9}});if(mode==='skin'&&Array.isArray(saved.cared))saved.cared.forEach(i=>{const t=targets[i];if(t?.done){t.cared=true;t.careP=1}});if(Array.isArray(saved.partial))saved.partial.forEach(a=>{const t=targets[a[0]];if(t&&!t.done&&Number.isFinite(a[1])&&Number.isFinite(a[2])){t.p=clamp(a[1],0,.99);t.length=clamp(a[2],12,260);t.broken=clamp(Number(a[3])||0,0,999);t.rolls=clamp(Number(a[4])||0,0,1)}});if(mode==='ear')Canal.restoreHairs(saved.hairs);best=Math.max(0,Number(saved.best)||0);cam=home();dirty=true;update();syncTutorial()}
  if(isPlaying&&total)saveStage();
@@ -140,17 +162,18 @@ function resume(){
 // Lengths are visual simulation pixels, not clinical measurements.
 function growth(stage){return clamp((Math.max(1,stage)-1)/15,0,1)}
 function stageLength(base,mode,type,stage,seed){const v=growth(stage),scale=mode==='skin'?type?mix(.36,1,v):mix(.29,1,v):mode==='ear'?mix(.48,1,v):mix(.28,.92,v);return Math.round(clamp(base*scale*(1+.09*v*(seed%4))*(1+.14*clamp((stage-15)/15,0,1)),12,235))}
-function reset(newLevel=1,countOverride=null){
- level=newLevel;combo=0;comparisonReady=false;comparisonPhoto=null;roundInitial=[];earCursor=earPointer=null;viewLocked=false;resetPhotoInput();viewDrag=sugarPatch=sugarGesture=packPatch=careFlash=null;carePhase=false;grab=held=recoil=explore=rupture=rollAnim=hairGrab=comicPop=cleanFlash=null;roundAward=roundMissionAward=0;c.removeEventListener('pointermove',follow);doneAt=0;best=0;selected=mode==='beard'?1:0;idleFrom=performance.now();
- const ear=mode==='ear',rand=rng(8903+level*953+(ear?420:0));
+function reset(newLevel=1,countOverride=null,keepOld=false){
+ level=newLevel;legacyRound=keepOld;roundPattern=getRoundPattern(mode,level);customer=legacyRound?null:Art.customerProfile?.(mode,level)||null;combo=0;comparisonReady=false;comparisonPhoto=null;roundInitial=[];earCursor=earPointer=null;viewLocked=false;resetPhotoInput();viewDrag=sugarPatch=sugarGesture=packPatch=careFlash=null;carePhase=false;grab=held=recoil=explore=rupture=rollAnim=hairGrab=comicPop=cleanFlash=null;roundAward=roundMissionAward=0;c.removeEventListener('pointermove',follow);doneAt=0;best=0;selected=mode==='beard'?1:0;idleFrom=performance.now();
+ const ear=mode==='ear',rand=rng(8903+level*953+(ear?420:0)),pattern=legacyRound?'legacy':roundPattern[1];
  scene=scenes[mode][(level-1)%scenes[mode].length];const n=activity==='trial'?6:mode==='beard'?clamp(countOverride??Math.round(Math.min(8+level*2,24)*scene.density),5,34):Math.min(8+level*2,24);targets=[];phase=ear?'outer':'photo';fitSkin();
  const unit=scene.view[2]/360,zones=(mode==='skin'&&toon()&&scene.toonZones)||scene.zones||[],area=zones.map(z=>z[2]*z[3]),sum=area.reduce((a,b)=>a+b,0),noseRound=mode==='skin'&&scene.name.startsWith('NOSE'),blackQuota=noseRound?Math.max(5,Math.round(n*.58)):0;
  const add=(x,y,r,type,extra)=>targets.push({x,y,r,type,seed:Math.floor(rand()*1e8),angle:rand()*TAU,length:0,p:0,dir:Math.PI/2,done:false,doneAt:0,cared:false,careP:0,...extra});
- if(ear)Canal.build(rand,level,n).forEach((q,i)=>{const long=i===n-1||i%6===4;add(0,0,1,long||rand()>.53?1:0,long?{...q,canal:true,length:120+rand()*55}:{...q,length:62+rand()*34})});
+ if(ear)Canal.build(rand,level,n,pattern).forEach((q,i)=>{const long=i===n-1||i%6===4,hard=long||rand()>(pattern==='soft'?.82:pattern==='flake'?.20:.53);add(0,0,1,hard?1:0,long?{...q,canal:true,length:120+rand()*55}:{...q,length:62+rand()*34})});
  for(let tries=0;targets.length<n&&tries<6000;tries++){
   let k=0,pick=rand()*sum;while(pick>area[k]&&k<area.length-1)pick-=area[k++];if(noseRound)k=targets.length<blackQuota?0:1+Math.floor(rand()*(zones.length-1));
-  const z=zones[k],a=rand()*TAU,d=Math.sqrt(rand()),x=z[0]+Math.cos(a)*d*z[2],y=z[1]+Math.sin(a)*d*z[3];
-  const type=mode==='beard'?1:noseRound?Number(targets.length<blackQuota):rand()<.64?0:1,r=(mode==='beard'?3+rand()*2:type?3.8+rand()*2.8:5+rand()*3.6)*unit,gap=(mode==='beard'?8:noseRound?5:15)*unit;
+  if(!noseRound&&zones.length>1&&pattern!=='legacy'&&tries<2000){if(pattern==='cluster'||pattern==='fine')k=(level+Math.floor(targets.length/Math.max(1,n*.72)))%zones.length;else if(pattern==='double')k=(level+targets.length%2)%zones.length;else if(pattern==='spread')k=targets.length%zones.length;}
+  const z=zones[k],[x,y]=patternPoint(z,rand,pattern,targets.length,tries);
+  const type=mode==='beard'?1:noseRound?Number(targets.length<blackQuota):rand()<(pattern==='fine'?.83:pattern==='mixed'?.43:.64)?0:1,r=(mode==='beard'?3+rand()*2:type?3.8+rand()*2.8:5+rand()*3.6)*unit*(pattern==='fine'?.82:pattern==='mixed'&&targets.length%4===0?1.29:1),gap=(mode==='beard'?8:noseRound?5:15)*unit;
   if(mode==='skin'&&toon()){const [pw,ph]=photoSize();if(!Art.toonSafeSpot(characterKey(scene),scene.flip?pw-x:x,y,pw,ph,Math.max(15,r+12)))continue}if(targets.some(t=>Math.hypot(t.x-x,t.y-y)<t.r+r+(tries>4000?0:gap)))continue;
   add(x,y,r,type,{length:mode==='beard'?65+rand()*52:type?70+rand()*55:105+rand()*85});
  }
@@ -161,18 +184,24 @@ function reset(newLevel=1,countOverride=null){
    placed.push(t);
   }
  }
- for(const t of targets){t.length=stageLength(t.length,mode,t.type,level,t.seed);t.broken=0;t.rolls=0;t.form=mode==='ear'?(t.type?t.seed%3===0?'flake':'chunk':'soft'):mode==='skin'?(t.type?(t.seed%3===0?'tapered':t.seed%3===1?'plug':'rounded'):t.seed%4===0?'curl':t.seed%4===1?'thick':'filament'):(t.seed%3===0?'curly':t.seed%3===1?'coarse':'fine');}if(ear)Canal.setLight(lightTier());
+ for(const t of targets){t.length=stageLength(t.length,mode,t.type,level,t.seed);t.broken=0;t.rolls=0;t.form=mode==='ear'?(t.type?t.seed%3===0?'flake':'chunk':'soft'):mode==='skin'?(t.type?(t.seed%3===0?'tapered':t.seed%3===1?'plug':'rounded'):t.seed%4===0?'curl':t.seed%4===1?'thick':'filament'):(t.seed%3===0?'curly':t.seed%3===1?'coarse':'fine');}if(!legacyRound)for(const [i,t] of targets.entries()){
+  if(pattern==='mixed'&&i%4===0)t.length=Math.min(235,Math.round(t.length*1.37));
+  if(pattern==='fine'){t.length=Math.max(12,Math.round(t.length*.78));if(mode==='beard')t.form='fine'}
+  if(mode==='beard'&&pattern==='coarse'){t.form='coarse';t.length=Math.min(235,Math.round(t.length*1.16))}
+  if(mode==='ear'&&pattern==='flake'&&t.type)t.form='flake';
+  if(mode==='ear'&&pattern==='roll'&&!t.type)t.form='soft';
+ }if(ear)Canal.setLight(lightTier());
  if(level%5===0&&targets.length){const rare=targets[targets.length-1];rare.rare=true;rare.length=Math.min(235,Math.round(rare.length*1.55+12));}
  if(ordinary&&level%10===0){for(const t of targets.slice(-Math.min(level%20===0?5:3,targets.length))){t.rare=true;t.length=Math.min(235,Math.round(t.length*1.35+22));t.form=mode==='skin'?(t.type?'plug':'thick'):mode==='ear'?'chunk':'coarse';if(mode==='ear'){t.type=1}}}
  roundInitial=targets.map(t=>({...t}));
  total=targets.length;
  $('#specialStage').hidden=level%5!==0||!ordinary;$('#specialStage').textContent=level%20===0?'★ 마스터 도전':level%10===0?'★ 대형 연속 도전':'★ 스페셜';$('#skinRegion').hidden=mode!=='skin';$('#skinRegion').textContent=mode==='skin'?scene.region:'';
- $('#title').textContent=configs[mode].title;$('#level').textContent=String(level).padStart(2,'0');const difficultyLabel=level>=16?'전문가':level>=9?'고급':level>=4?'보통':'입문';$('#level').setAttribute('title',difficultyLabel);$('#difficulty').textContent=difficultyLabel;if(skinCanvas.style)skinCanvas.style.filter=['none','saturate(.92) sepia(.05)','saturate(1.10) brightness(.97)','saturate(.88) brightness(1.04)'][Math.floor((level-1)/scenes[mode].length)%4];$('#modal').hidden=true;$('#careCount').hidden=true;document.title=configs[mode].title+' · 세아이랩';
+ updateCustomerLabels();$('#title').textContent=configs[mode].title;$('#level').textContent=String(level).padStart(2,'0');const difficultyLabel=level>=16?'전문가':level>=9?'고급':level>=4?'보통':'입문';$('#level').setAttribute('title',difficultyLabel);$('#difficulty').textContent=difficultyLabel;if(skinCanvas.style)skinCanvas.style.filter='none';$('#modal').hidden=true;$('#careCount').hidden=true;document.title=configs[mode].title+' · 세아이랩';
  document.querySelectorAll('[data-mode]').forEach(v=>v.classList.toggle('active',v.dataset.mode===mode));
  
  if(activity==='trial'&&trialId){const item=GEAR.find(v=>v.id===trialId&&v.mode===mode);if(item){if(gearSlot(item)!==undefined){wallet.loadout[mode]=[0,1].map(g=>groupsFor(item).includes(g)?item.id:null);wallet.activeGroup[mode]=groupsFor(item)[0]}else wallet.owned.push(item.id)}}renderTools();walletSave();
  cam=home();camTo=null;dirty=true;syncView();update();syncTutorial();hint(ear?'귓구멍을 눌러 안으로 들어가세요':gameInstruction());
- const want=scene;if(toon()){comparisonPhoto=Art.toonCharacter(characterKey(scene));skin.photo(comparisonPhoto);dirty=true;}else photo(scene.src).then(im=>{if(scene===want){skin.photo(im);comparisonPhoto=im;dirty=true}}).catch(()=>{if(scene===want)hint('그림을 불러오지 못했어요. 새로고침해 주세요')});
+ const want=scene,wantedLevel=level,wantedCustomer=customer,current=()=>scene===want&&level===wantedLevel&&customer===wantedCustomer&&phase!=='canal';if(toon()){comparisonPhoto=Art.toonCharacter(characterKey(scene),customer);skin.photo(comparisonPhoto);dirty=true;}else photo(scene.src).then(im=>{if(current()){comparisonPhoto=customer&&Art.customerPhoto?Art.customerPhoto(im,characterKey(scene),customer):im;skin.photo(comparisonPhoto);dirty=true}}).catch(()=>{if(current())hint('그림을 불러오지 못했어요. 새로고침해 주세요')});
 }
 function hint(s){if(lastHint!==s){$('#hint').textContent=s;lastHint=s}}
 function update(){const count=targets.filter(t=>t.done).length;$('#counter').textContent=count+' / '+total;$('#progress').style.width=(total?count/total*100:0)+'%';if(mode==='skin')syncCare();if(count===total&&total){if(ordinary)grantRound();if(mode==='skin'&&targets.some(t=>!t.cared)){carePhase=true;doneAt=0;syncCare();if(!held)hint('진정 크림으로 자동 케어 중…')}else{carePhase=false;syncCare();if(activity==='customer')grantRound();if(ordinary){const rec=recordFor();if(mode==='skin')rec.care=Math.max(Number(rec.care)||0,Math.round(targets.filter(t=>t.cared).length/total*100))}doneAt=performance.now()+1500}}}
@@ -800,7 +829,7 @@ const SHOP_TYPES={skin:'피지',ear:'귀지',beard:'수염'};
 let shopFilter=mode;
 const shopText=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
 const legacyGearIcons={};
-function gearIcon(item){if(item.skinArt)return skinIcon(item.skinArt);if(item.id==='beard_sugar')return null;if(legacyGearIcons[item.id])return legacyGearIcons[item.id];const img=document.createElement('canvas');img.width=img.height=160;const ctx=img.getContext('2d'),bg=ctx.createRadialGradient(78,67,4,80,80,114);bg.addColorStop(0,'#3a5c51');bg.addColorStop(1,'#0b2822');ctx.fillStyle=bg;ctx.fillRect(0,0,160,160);const slot=gearSlot(item),premium=!item.basic,metal=ctx.createLinearGradient(50,20,110,130);metal.addColorStop(0,premium?'#b9d9d3':'#a4b4b7');metal.addColorStop(.5,'#ffffff');metal.addColorStop(1,premium?'#619c94':'#61767b');ctx.lineCap='round';ctx.strokeStyle=metal;ctx.fillStyle=metal;
+function gearIcon(item){if(item.skinArt)return skinIcon(item.skinArt);if(item.id==='beard_sugar')return null;if(legacyGearIcons[item.id])return legacyGearIcons[item.id];const img=document.createElement('canvas');img.width=img.height=160;const ctx=img.getContext('2d'),bg=ctx.createRadialGradient(78,67,4,80,80,114);bg.addColorStop(0,'#edf2e9');bg.addColorStop(1,'#a7bdb5');ctx.fillStyle=bg;ctx.fillRect(0,0,160,160);ctx.shadowColor='#36574a45';ctx.shadowBlur=3;ctx.shadowOffsetY=2;const slot=gearSlot(item),premium=!item.basic,metal=ctx.createLinearGradient(50,20,110,130);metal.addColorStop(0,premium?'#b9d9d3':'#a4b4b7');metal.addColorStop(.5,'#ffffff');metal.addColorStop(1,premium?'#619c94':'#61767b');ctx.lineCap='round';ctx.strokeStyle=metal;ctx.fillStyle=metal;
  if(slot===undefined){ctx.lineWidth=premium?14:9;ctx.beginPath();ctx.moveTo(65,125);ctx.lineTo(91,56);ctx.stroke();const beam=ctx.createRadialGradient(95,41,2,95,41,item.id.includes('2')?48:32);beam.addColorStop(0,'#fff7b7');beam.addColorStop(1,'#fff7b700');ctx.fillStyle=beam;ctx.fillRect(36,0,124,100);ctx.fillStyle='#fff6bd';ctx.beginPath();ctx.arc(94,43,item.id.includes('2')?17:12,0,TAU);ctx.fill()}
  else if(item.mode==='beard'&&slot===0){ctx.save();ctx.translate(80,80);ctx.rotate(-.22);ctx.fillStyle='#f5dfb9';ctx.fillRect(premium?-51:-34,-54,premium?102:68,108);ctx.fillStyle='#dba96c';ctx.fillRect(premium?-43:-27,-42,premium?86:54,78);ctx.restore()}
  else if(slot===0){ctx.lineWidth=premium?11:7;ctx.beginPath();ctx.moveTo(73,139);ctx.lineTo(91,55);ctx.stroke();ctx.lineWidth=premium?5:3;ctx.beginPath();ctx.ellipse(94,40,item.mode==='ear'?10:15,item.mode==='ear'?18:13,.2,0,TAU);item.mode==='ear'?ctx.fill():ctx.stroke()}
@@ -947,7 +976,7 @@ function dive(){phase='dive';diveAge=0;sound('grip');wake();hint('라이트를 �
 function enter(){
  phase='canal';diveAge=0;fitSkin();const next=targets.filter(t=>!t.done).reduce((m,t)=>Math.min(m,t.z),1e9);Canal.z=clamp(next-Canal.NEAR-1.1,0,Canal.end);
  cam=home();camTo=null;earCursor={x:W/2,y:H*.65};earPointer=null;lamp={x:W/2,y:H/2};rest.angle=null;blocked=0;idleFrom=performance.now();sound('tick',.6);hint(earInstruction());
- if(toon())skin.photo(Art.toonCharacter('LEFT EAR'));else photo('nose').then(im=>{if(phase==='canal')skin.photo(im)}).catch(()=>{});
+ if(toon())skin.photo(Art.toonCharacter('LEFT EAR',customer));else photo('nose').then(im=>{if(phase==='canal')skin.photo(customer&&Art.customerPhoto?Art.customerPhoto(im,'CANAL',customer):im)}).catch(()=>{});
 }
 function travel(dt,now){ // move along the canal and place every piece of wax on screen
  if(explore){
@@ -1238,7 +1267,7 @@ function paintPack(ctx,x,y,w,h,progress=0,removed=false,count=0,dir=1){
  ctx.restore();
 }
 function skinIcon(type){
- const cacheKey=type==='hand'?type+':'+(toon()?'toon':'real'):type;if(skinIcons[cacheKey])return skinIcons[cacheKey];const img=document.createElement('canvas');img.width=160;img.height=160;const ctx=img.getContext('2d'),bg=ctx.createRadialGradient(78,67,4,80,80,114);bg.addColorStop(0,'#3a5c51');bg.addColorStop(1,'#0b2822');ctx.fillStyle=bg;ctx.fillRect(0,0,160,160);if(type==='pack')paintPack(ctx,80,80,122,66,0);else if(type==='hand')skinDevice(ctx,type,76,27,0,.84,.78);else skinDevice(ctx,type,65,24,-.25,.86,.3);return skinIcons[cacheKey]=img.toDataURL('image/png')
+ const cacheKey=type==='hand'?type+':'+(toon()?'toon':'real'):type;if(skinIcons[cacheKey])return skinIcons[cacheKey];const img=document.createElement('canvas');img.width=160;img.height=160;const ctx=img.getContext('2d'),bg=ctx.createRadialGradient(78,67,4,80,80,114);bg.addColorStop(0,'#edf2e9');bg.addColorStop(1,'#a7bdb5');ctx.fillStyle=bg;ctx.fillRect(0,0,160,160);ctx.shadowColor='#36574a45';ctx.shadowBlur=3;ctx.shadowOffsetY=2;if(type==='pack')paintPack(ctx,80,80,122,66,0);else if(type==='hand')skinDevice(ctx,type,76,27,0,.84,.78);else skinDevice(ctx,type,65,24,-.25,.86,.3);return skinIcons[cacheKey]=img.toDataURL('image/png')
 }
 function skinVacuumScale(root){return clamp((root.y-5)/151,1.15,1.38)}
 function drawVacuum(type,mouth,angle,scale,t,p,age=0,active=false){
@@ -1424,6 +1453,7 @@ function drawCarePores(now){
 }
 function heal(t,now){return mode==='skin'?1-(t.careP||0):clamp(1-(now-t.doneAt)/6000,0,1)}
 function draw(now){
+ if(arrivalUntil&&now>=arrivalUntil)hideArrival();
  const dt=Math.min((now-last)/1000||.016,.04);last=now;if(pendingPhoto&&now-pendingPhoto.at>=95)commitPhotoTouch();careStep(dt);
  if(camTo){const k=1-Math.exp(-dt*13);cam.x+=(camTo.x-cam.x)*k;cam.y+=(camTo.y-cam.y)*k;cam.s*=Math.pow(camTo.s/cam.s,k);if(Math.abs(cam.s/camTo.s-1)<.002&&Math.hypot(cam.x-camTo.x,cam.y-camTo.y)*cam.s<.4){cam={...camTo};camTo=null}dirty=true;}
  if(phase==='canal')travel(dt,now);
@@ -1467,7 +1497,7 @@ function recordFor(m=mode){if(!wallet.records[m]||typeof wallet.records[m]!=='ob
 function recordRemoval(list,n){const rec=recordFor();combo+=n;rec.removed=(Number(rec.removed)||0)+n;rec.combo=Math.max(Number(rec.combo)||0,combo);rec.batch=Math.max(Number(rec.batch)||0,n)}
 function renderSalon(){
  const host=$('#customerList');host.replaceChildren();const day=customerDay(),names=['피부 관리','귀 청소','수염 정리'],pics=['nose-front','ear','beard-sparse'];let count=0;
- ['skin','ear','beard'].forEach((m,i)=>{const e=customerEntry(m),l=customerLevel(m),a=shopText('a','salon-card');a.href='?mode='+m+'&activity=customer';if(e.paid){count++;a.classList.add('salon-done');a.removeAttribute?.('href');a.setAttribute('aria-disabled','true')}const im=document.createElement('img');im.src='art/'+pics[i]+'.webp';im.alt='';const copy=shopText('div','salon-copy');copy.append(shopText('strong','',names[i]),shopText('small','',m==='skin'?scenes.skin[(l-1)%8].region+' · 제거 및 케어':m==='ear'?'가상 귀지 정리':'가상 수염 정리'),shopText('span','salon-reward',e.paid?'✓ 관리 완료':(e.stage?'이어서 관리 · ':'')+'+'+customerReward(m)+'P'));a.append(im,copy);host.append(a)});
+ ['skin','ear','beard'].forEach((m,i)=>{const e=customerEntry(m),l=customerLevel(m),a=shopText('a','salon-card');a.href='?mode='+m+'&activity=customer';if(e.paid){count++;a.classList.add('salon-done');a.removeAttribute?.('href');a.setAttribute('aria-disabled','true')}const im=document.createElement('img');im.src='art/'+pics[i]+'.webp';im.alt='';const copy=shopText('div','salon-copy');const guest=Art.customerProfile?.(m,l);copy.append(shopText('strong','',names[i]),shopText('small','',profileText(guest)||names[i]),shopText('small','',m==='skin'?scenes.skin[(l-1)%8].region+' · 제거 및 케어':m==='ear'?'가상 귀지 정리':'가상 수염 정리'),shopText('span','salon-reward',e.paid?'✓ 관리 완료':(e.stage?'이어서 관리 · ':'')+'+'+customerReward(m)+'P'));const avatar=guest&&Number.isInteger(guest.avatar)?shopText('div','customer-avatar'):im;if(avatar!==im){avatar.style.backgroundPosition=avatarPosition(guest);avatar.setAttribute('role','img');avatar.setAttribute('aria-label',guest.name+' 고객')}a.append(avatar,copy);host.append(a)});
  $('#customerProgress').textContent=count+' / 3명 완료 · '+day.day;
  const recHost=$('#recordList');recHost.replaceChildren();['skin','ear','beard'].forEach(m=>{const v=recordFor(m),row=shopText('article','record-card');row.append(shopText('h3','',configs[m].title),shopText('p','','누적 제거 '+(v.removed||0)+'개 · 최고 연속 '+(v.combo||0)+'개'),shopText('p','','가장 긴 길이 '+(Number(v.longest)||0).toFixed(1)+'mm · 동시 제거 '+(v.batch||0)+'개'));if(m==='skin')row.append(shopText('p','','최고 케어율 '+(v.care||0)+'%'));recHost.append(row)});
  renderCosmetics();
