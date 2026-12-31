@@ -65,31 +65,36 @@ const Art=(()=>{
   if(!profile)return im;
   let variants=photoVariants.get(im);if(!variants){variants=new Map();photoVariants.set(im,variants)}
   const key=(name||'')+'|'+profile.id;if(variants.has(key))return variants.get(key);
-  const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,c=make(iw,ih),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,iw,ih);
-  const src=x.getImageData(0,0,iw,ih),dst=x.createImageData(iw,ih),a=src.data,b=dst.data;
+  const ow=im.naturalWidth||im.width,oh=im.naturalHeight||im.height,scale=Math.min(1,970/Math.max(ow,oh)),iw=Math.max(1,Math.round(ow*scale)),ih=Math.max(1,Math.round(oh*scale));
+  // Work on a compact raster then restore the full coordinate canvas. This is
+  // important on older Android phones; the profile renderer never runs per frame.
+  const work=make(iw,ih),wctx=work.getContext('2d',{willReadFrequently:true});wctx.drawImage(im,0,0,iw,ih);
+  const src=wctx.getImageData(0,0,iw,ih),dst=wctx.createImageData(iw,ih),a=src.data,b=dst.data;
   const ear=(name||'').includes('EAR'),beard=(name||'').startsWith('beard-'),nose=(name||'').startsWith('NOSE'),chin=(name||'').startsWith('CHIN'),cheek=(name||'').startsWith('CHEEK'),canal=name==='CANAL';
   const adultAge=clamp((profile.age-34)/36,0,1),shape=profile.width||0;
-  const anchor=ear?.424:cheek?.28:beard&&['beard-cheek','beard-mature'].includes(name)?.69:.5;
+  const anchor=ear?.424:cheek?.28:beard&&['beard-cheek','beard-mature'].includes(name)?.69:.5,fac=1.55*shape;
+  const edges=new Float32Array(iw),us=new Float32Array(iw),waves=new Float32Array(iw),noiseX=new Float32Array(iw),unit=t=>t<0?0:t>1?1:t;
+  for(let i=0;i<iw;i++){const u=i/Math.max(1,iw-1);us[i]=u;edges[i]=Math.sin(Math.PI*u)*(u-anchor);waves[i]=Math.sin(i*.073)*Math.cos(i*.029);noiseX[i]=Math.sin(i*1.92)*Math.cos(i*.755)}
+  const [dr,dg,db]=profile.tone,ageTexture=adultAge*1.1,skinTexture=profile.freckle*5;
   for(let y=0;y<ih;y++){
-   const v=y/Math.max(1,ih-1),jaw=beard?clamp((v-.57)*4,0,1):chin?clamp((v-.33)*2.8,0,1):0;
-   const envelope=ear?1:nose?Math.sin(Math.PI*clamp(v/.65,0,1))*.6:beard?jaw:chin?jaw:cheek?.58:.62;
+   const v=y/Math.max(1,ih-1),jaw=beard?unit((v-.57)*4):chin?unit((v-.33)*2.8):0;
+   const envelope=canal?0:ear?1:nose?Math.sin(Math.PI*unit(v/.65))*.6:beard?jaw:chin?jaw:cheek?.58:.62;
+   const gy=Math.sin(y*.041)*Math.cos(y*.047),dy=Math.cos(y*2.45)*Math.sin(y*1.06),holeY=(v-.501)*(v-.501),row=y*iw;
+   const salt=profile.age>=60&&((ear&&v<.19)||((name||'').startsWith('FOREHEAD')&&v<.105));
    for(let i=0;i<iw;i++){
-    const u=i/Math.max(1,iw-1),edge=Math.sin(Math.PI*u),holeProtect=ear?clamp((Math.hypot(u-.424,v-.501)-.12)*6,0,1):1;
-    const offset=(canal?0:shape*(u-anchor)*edge*envelope*holeProtect*1.55),sx=clamp(i+offset*iw,0,iw-1),ix=sx|0,j=Math.min(iw-1,ix+1),t=sx-ix,p=(y*iw+ix)*4,q=(y*iw+j)*4,o=(y*iw+i)*4;
+    const u=us[i],dx=u-.424,holeProtect=ear?unit((dx*dx+holeY-.019)*22):1;
+    const xx=i+fac*edges[i]*envelope*holeProtect*iw,sx=xx<0?0:xx>iw-1?iw-1:xx,ix=sx|0,j=ix+1<iw?ix+1:ix,t=sx-ix,p=(row+ix)*4,q=(row+j)*4,o=(row+i)*4;
     const R=a[p]+(a[q]-a[p])*t,G=a[p+1]+(a[q+1]-a[p+1])*t,B=a[p+2]+(a[q+2]-a[p+2])*t;
-    const lum=(R+G+B)/3,skinWeight=clamp((R-B-9)/28,0,1)*clamp((R-G-1)/12,0,1)*clamp((lum-44)/62,0,1);
-    const n=Math.sin(i*.073+y*.041)*Math.cos(i*.029-y*.047),detail=Math.sin(i*1.92+y*2.45)*Math.cos(i*.755-y*1.06),texture=skinWeight*(adultAge*detail*1.1+profile.freckle*n*5);
-    // Preserve highlights/shadows and emphasize naturally differing skin tones.
-    const toneScale=(.58+.42*lum/255)*skinWeight;
-    b[o]=clamp(R+profile.tone[0]*toneScale+texture,0,255);b[o+1]=clamp(G+profile.tone[1]*toneScale+texture,0,255);b[o+2]=clamp(B+profile.tone[2]*toneScale+texture*.85,0,255);b[o+3]=255;
-    // Salt-and-pepper hair, limited to neutral/dark pixels outside the skin region.
-    if(profile.age>=60&&((ear&&(v<.19||u>.88))||((name||'').startsWith('FOREHEAD')&&v<.105))){const gray=.18*adultAge*(1-skinWeight)*Math.max(0,Math.sin(i*.12+y*.3));for(let k=0;k<3;k++)b[o+k]=clamp(b[o+k]+gray*(184-b[o+k]),0,255)}
+    const lum=(R+G+B)*.333333,skinWeight=unit((R-B-9)*.0357)*unit((R-G-1)*.08333)*unit((lum-44)*.01613);
+    const texture=skinWeight*(ageTexture*noiseX[i]*dy+skinTexture*waves[i]*gy),toneScale=(.58+.001647*lum)*skinWeight;
+    b[o]=R+dr*toneScale+texture;b[o+1]=G+dg*toneScale+texture;b[o+2]=B+db*toneScale+texture*.85;b[o+3]=255;
+    if(salt||(profile.age>=60&&ear&&u>.88)){const gray=.18*adultAge*(1-skinWeight)*unit((waves[i]+1)*.5);b[o]+=gray*(184-b[o]);b[o+1]+=gray*(184-b[o+1]);b[o+2]+=gray*(184-b[o+2])}
    }
   }
-  x.putImageData(dst,0,0);
+  wctx.putImageData(dst,0,0);const c=make(ow,oh),x=c.getContext('2d');x.drawImage(work,0,0,ow,oh);
   // Fine adult expression lines, kept outside the interactive center and not dark
   // enough to be mistaken for a removable object. Forehead is the age showcase.
-  if(adultAge>.25&&!canal){x.save();x.scale(iw/1000,ih/1246);x.lineCap='round';const arc=(a,b,rx,ry,alpha)=>{x.strokeStyle='rgba(101,62,43,'+alpha.toFixed(3)+')';x.lineWidth=1.3+adultAge;x.beginPath();x.moveTo(a-rx,b);x.quadraticCurveTo(a,b-ry,a+rx,b);x.stroke();x.strokeStyle='rgba(255,230,205,'+(alpha*.82).toFixed(3)+')';x.beginPath();x.moveTo(a-rx,b+2.3);x.quadraticCurveTo(a,b-ry+2.3,a+rx,b+2.3);x.stroke()};
+  if(adultAge>.25&&!canal){x.save();x.scale(ow/1000,oh/1246);x.lineCap='round';const arc=(a,b,rx,ry,alpha)=>{x.strokeStyle='rgba(101,62,43,'+alpha.toFixed(3)+')';x.lineWidth=1.3+adultAge;x.beginPath();x.moveTo(a-rx,b);x.quadraticCurveTo(a,b-ry,a+rx,b);x.stroke();x.strokeStyle='rgba(255,230,205,'+(alpha*.82).toFixed(3)+')';x.beginPath();x.moveTo(a-rx,b+2.3);x.quadraticCurveTo(a,b-ry+2.3,a+rx,b+2.3);x.stroke()};
    if((name||'').startsWith('FOREHEAD'))for(let i=0;i<3;i++)arc(500,204+i*38,260-i*17,24-i*3,adultAge*.15);
    if(ear){arc(225,875,55,19,adultAge*.13);arc(765,1090,74,21,adultAge*.10)}
    if(beard&&adultAge>.5){arc(148,690,63,19,.07*adultAge);arc(842,690,59,16,.07*adultAge)}
